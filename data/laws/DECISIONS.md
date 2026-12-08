@@ -5,7 +5,8 @@ Ghi lại các quyết định để sau không phải xét lại. Nguồn và S
 ## 1. Trạng thái văn bản hợp nhất (tại 12/02/2026)
 
 - Văn bản chứa **nội dung đã sửa đổi**, không chỉ ghi chú. Ví dụ Điều 139 khoản 1 là nội dung của Luật Dân số 113/2025 (có hiệu lực 01/07/2026), và chú thích 44 ghi rõ điều đó.
-- Có 12 mốc hiệu lực trong chú thích: 01/01/2021 (luật gốc), 01/01/2026 và 01/07/2026. **Không có mốc nào sau 08/12/2026**, nên nội dung trong văn bản là nội dung đang có hiệu lực.
+- Có 12 mốc hiệu lực trong chú thích: 01/01/2021 (luật gốc), 01/01/2026 và 01/07/2026. Mốc muộn nhất trong chú thích là 01/07/2026.
+- **Kết luận này chỉ đúng với các chú thích trong văn bản, không đúng với toàn bộ luật.** Luật số 52/2026/QH16 (thông qua 21/11/2026, hiệu lực 01/03/2027) sửa Bộ luật Lao động nhưng không nằm trong văn bản hợp nhất. Xem mục 8.
 - Văn bản **không chứa nguyên văn trước các sửa đổi**. Hệ quả: nhóm câu hỏi theo thời gian chỉ trả lời được ở nghĩa "hiện hành". Muốn trả lời cho thời điểm trước 01/07/2026 hoặc 01/01/2026 cần nguồn khác và phải đánh dấu rõ.
 
 ## 2. Cấu trúc amendments
@@ -17,7 +18,8 @@ Ghi lại các quyết định để sau không phải xét lại. Nguồn và S
 
 ## 3. Chú thích cấp chương
 
-- Chú thích 66 nằm ở tiêu đề chương "ĐIỀU KHOẢN THI HÀNH", ngay trước Điều 218. Parser gán nó cho điều đứng sau tiêu đề (Điều 218). Đây là **chú thích cấp chương**, gán theo điều kế tiếp là quy ước, không phải quan hệ pháp lý.
+- Chú thích 66 nằm ở tiêu đề chương "ĐIỀU KHOẢN THI HÀNH", ngay trước Điều 218. Parser gán nó cho điều đứng sau tiêu đề (Điều 218) với `scope: "chapter"`. Scope này cho biết chú thích áp dụng cho cả chương, không chỉ riêng Điều 218. Gán theo điều kế tiếp chỉ là cách lưu trữ, không phải quan hệ pháp lý.
+- `scope` nhận ba giá trị: `clause` (dấu trên số khoản), `article` (dấu trên tiêu đề điều), `chapter` (dấu trên tiêu đề chương hoặc mục).
 - Chú thích 1 nằm ở phần mở đầu, trước Điều 1, nên không gắn vào điều nào. Vẫn có bản ghi trong `footnotes.jsonl`.
 
 ## 4. Cách tách chú thích trong PDF
@@ -47,3 +49,11 @@ Kiểm tra: tập số chú thích trong thân điều bằng đúng tập số 
 
 - Bản quyền văn bản trước khi công khai repo: còn [kiểm tra].
 - Soi tay thêm điều để làm golden set: đã soi 7 điều (3, 36, 59, 61, 139, 154, 218).
+
+## 8. Luật đã thông qua nhưng chưa có hiệu lực
+
+- Luật số 52/2026/QH16, thông qua 21/11/2026, hiệu lực 01/03/2027. Sửa Bộ luật Lao động và bốn luật khác. Ghi trong `data/laws/pending_amendments.json`, **không** gộp vào `amendments` của văn bản hợp nhất.
+- Các điều liên quan: 112 (nghỉ lễ, tết), 73 (thương lượng tập thể), 151 (lao động nước ngoài), 202 (đình công), và Mục 5 (cho thuê lại, Điều 52–58). Chỉ đã đối chiếu tiêu đề điều trong văn bản hợp nhất; nội dung sửa đổi chưa xác minh.
+- Trạng thái: **chưa xác minh bản văn chính thức**. Số hiệu và ngày thông qua khớp giữa các nguồn thứ cấp (thuvienphapluat.vn, luatvietnam.vn, VASEP). Phải đối chiếu Điều 1 của luật này trước khi trả lời như đã xác nhận.
+- Cách dùng khi trả lời: nội dung hiện hành lấy từ văn bản hợp nhất, kèm cảnh báo "sắp thay đổi" nếu điều đó nằm trong `pending`. Ví dụ: "Theo văn bản hợp nhất ngày 12/02/2026. Có luật mới được thông qua ngày 21/11/2026, hiệu lực 01/03/2027, sẽ thay đổi nội dung này."
+- Golden set: nhóm câu hỏi "hiệu lực theo thời gian" đổi thành hai loại, "hiện hành" và "sắp thay đổi". Không có nhóm câu hỏi về nội dung trước sửa đổi, vì văn bản không chứa nội dung đó.

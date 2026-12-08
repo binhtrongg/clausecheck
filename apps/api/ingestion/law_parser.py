@@ -40,6 +40,10 @@ class Amendment:
     raw_text: str
     amending_law: str | None
     effective_dates: list[str] = field(default_factory=list)
+    # "clause": marker on a numbered clause; "article": on the article heading;
+    # "chapter": on a chapter or section heading, so it applies to the chapter, not only to
+    # the article that follows it.
+    scope: str = "clause"
 
 
 @dataclass
@@ -117,6 +121,7 @@ def parse(
     expected_clause = 1
     expected_point = 0
     pending_markers: list[int] = []  # footnotes on chapter/section headings, go to next article
+    heading_nos: set[int] = set()  # footnotes that sit on a chapter or section heading
     pending_heading: tuple[str, str, list[str]] | None = None
 
     for raw in body_lines:
@@ -127,6 +132,7 @@ def parse(
             if not parts or is_caps(line):
                 parts.append(line)
                 pending_markers.extend(markers)
+                heading_nos.update(markers)
                 continue
             title = clean_title(" ".join(parts))
             if kind == "chapter":
@@ -139,10 +145,12 @@ def parse(
         if m := CHAPTER.match(line):
             pending_heading = ("chapter", m.group(1), [])
             pending_markers.extend(markers)
+            heading_nos.update(markers)
             continue
         if m := SECTION.match(line):
             pending_heading = ("section", m.group(1), [])
             pending_markers.extend(markers)
+            heading_nos.update(markers)
             continue
 
         if (m := ARTICLE.match(line)) and int(m.group(1)) == expected_article:
@@ -230,6 +238,7 @@ def parse(
         for number in art.footnote_refs:
             amend = _amendment(amendments_by_no, footnotes, number)
             if amend is not None:
+                amend.scope = "chapter" if number in heading_nos else "article"
                 art.amendments.append(amend)
     # Footnotes outside any article (the preamble) still get a record.
     for number in footnotes:

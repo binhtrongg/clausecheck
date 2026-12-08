@@ -1,0 +1,48 @@
+{
+  "_note": "Luật đã được thông qua nhưng chưa có hiệu lực, không nằm trong văn bản hợp nhất 12/02/2026. Dùng để gắn cảnh báo 'sắp thay đổi' khi trả lời. Khi bản văn chính thức được đối chiếu và luật có hiệu lực, chuyển nội dung sang amendments trong articles.jsonl và xóa mục này.",
+  "pending": [
+    {
+      "law_title": "Luật sửa đổi, bổ sung một số điều của Bộ luật Lao động, Luật Lưu trữ, Luật Bình đẳng giới, Luật Hoạt động chữ thập đỏ và Luật Việc làm",
+      "law_number": "52/2026/QH16",
+      "date_adopted": "2026-11-21",
+      "effective_date": "2027-03-01",
+      "base_law": "Bộ luật Lao động số 45/2019/QH14 (văn bản hợp nhất 18/VBHN-VPQH, 12/02/2026)",
+      "affected_articles": [
+        {
+          "article_no": 112,
+          "reason": "nghỉ lễ, tết: báo chí nêu bổ sung 2 ngày nghỉ hưởng lương (27/7 và 24/11)",
+          "verified": false
+        },
+        {
+          "article_no": 73,
+          "reason": "khoản 4: Hội đồng thương lượng tập thể (theo thuvienphapluat.vn/VASEP)",
+          "verified": false
+        },
+        {
+          "article_no": 151,
+          "reason": "khoản 1: người lao động nước ngoài (theo thuvienphapluat.vn/VASEP)",
+          "verified": false
+        },
+        {
+          "article_no": 202,
+          "reason": "khoản 3: thủ tục đình công, thông báo trước 5 ngày làm việc (theo VASEP)",
+          "verified": false
+        },
+        {
+          "article_no": 52,
+          "reason": "Mục 5 cho thuê lại lao động: các điều 52-58 có thể liên quan, điều cụ thể chưa xác định",
+          "verified": false
+        }
+      ],
+      "summary": "Theo báo chí: thêm 2 ngày nghỉ lễ hưởng lương, từ 01/03/2027 có 13 ngày nghỉ lễ, Tết mỗi năm; sửa quy định cho thuê lại lao động (doanh nghiệp đã hoạt động trước 01/03/2027 không phải thông báo lại; chuyển sang yêu cầu ký quỹ và thông báo).",
+      "sources": [
+        "https://thuvienphapluat.vn/phap-luat-doanh-nghiep/bai-viet/luat-sua-doi-bo-luat-lao-dong-2026-va-diem-moi-luat-so-522026qh16-51343.html",
+        "https://luatvietnam.vn/lao-dong/luat-so-52-2026-qh16-sua-doi-bo-luat-lao-dong-luat-luu-tru-luat-binh-dang-gioi-luat-chu-thap-do-luat-viec-lam-459088-d1.html",
+        "https://vasep.com.vn/van-ban/quoc-hoi/luat-52-2026-qh16-sua-doi-bo-sung-mot-so-dieu-cua-bo-luat-lao-dong-luat-luu-tru-luat-binh-dang-gioi-luat-hoat-dong-chu-thap-do-va-luat-viec-lam-3722.html",
+        "https://www.justepslegal.com/luat-sua-doi-bo-luat-lao-dong-2026-ngay-nghi-le-cho-thue-lai-lao-dong"
+      ],
+      "verification_status": "CHƯA XÁC MINH: chưa có bản văn chính thức (Công báo, Cổng Quốc hội) để đối chiếu Điều 1. Số hiệu và ngày thông qua khớp giữa các nguồn thứ cấp. [kiểm tra] trước khi dùng cho câu trả lời đã xác nhận.",
+      "checked_on": "2026-12-08"
+    }
+  ]
+}
