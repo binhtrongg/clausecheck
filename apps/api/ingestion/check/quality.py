@@ -8,7 +8,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from ingestion.law_parser import POINT_ORDER
+from ingestion.parse.parser import POINT_ORDER
 
 EXPECTED_ARTICLES = 220
 EXPECTED_CHAPTERS = 17

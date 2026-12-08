@@ -18,4 +18,4 @@
 - Kiểm tra lại bản quyền trước khi công khai repo [kiểm tra]: văn bản quy phạm pháp luật thường không thuộc đối tượng bảo hộ bản quyền ở Việt Nam, nhưng cần xác nhận quy định hiện hành.
 - Văn bản thô được trích bằng script từ file này, không trích tay. Đầu ra nằm ở `data/laws/parsed/` và tái tạo được bằng lệnh của script.
 
-Quyết định về cách tách và trạng thái văn bản: xem `../DECISIONS.md`.
+Quyết định về cách tách và trạng thái văn bản: xem `../notes/DECISIONS.md`.
