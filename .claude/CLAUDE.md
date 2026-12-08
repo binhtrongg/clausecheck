@@ -1,6 +1,6 @@
 # CLAUDE.md: Trợ lý hỏi đáp luật lao động
 
-Nguồn sự thật là `DESIGN.md` (đọc trước khi viết code). File này chỉ là quy tắc làm việc.
+Nguồn sự thật là `docs/DESIGN.md` (đọc trước khi viết code). File này chỉ là quy tắc làm việc.
 
 ## Quy tắc bắt buộc
 
@@ -20,6 +20,55 @@ Nguồn sự thật là `DESIGN.md` (đọc trước khi viết code). File này
 - Hạ tầng: Docker Compose (caddy, web, api, qdrant, postgres). Qdrant tự host.
 - Cấu hình bằng biến môi trường và file cấu hình; không đưa khóa vào repo.
 - Commit nhỏ, mỗi commit chạy được test mặc định.
+
+## Coding convention
+
+Áp dụng cho code mới và phần code đang sửa. Code cũ chưa đạt thì sửa khi chạm tới, không refactor lan ra ngoài phạm vi PR.
+
+### Kích thước và độ phức tạp
+
+- File tối đa 300 dòng (test tối đa 400). Vượt thì tách theo trách nhiệm.
+- Hàm tối đa 50 dòng, tối đa 5 tham số (không tính `self`), complexity tối đa 10, lồng tối đa 3 cấp. Dùng early return.
+- Mỗi hàm làm một việc. State machine nhiều biến cờ thì gom state vào class, mỗi loại dòng một handler.
+- Dòng tối đa 100 ký tự.
+
+### Kiểu dữ liệu
+
+- **Không `Any`** (Python) và **không `any`** (TypeScript). JSON chưa biết kiểu dùng `object` hoặc `unknown` rồi thu hẹp kiểu.
+- Dữ liệu có cấu trúc dùng dataclass, Pydantic hoặc `TypedDict`, không truyền `dict[str, ...]` rồi đọc bằng chuỗi khóa. Đọc JSON thì parse thành model ngay tại biên.
+- Không `# type: ignore`, `cast`, `as`, `!` để né lỗi kiểu. Bắt buộc dùng thì ghi lý do ngay cạnh.
+- Không dựng object bằng `**dict` gom sẵn, vì mất kiểm kiểu.
+- Mọi hàm có type hint đầy đủ; mypy `strict` và TypeScript `strict`.
+
+### Cách viết
+
+- Tên nói rõ ý nghĩa, không viết tắt khó hiểu (`art`, `r`, `m` chỉ dùng trong phạm vi rất ngắn).
+- Số và chuỗi có ý nghĩa đặt thành hằng số. URL, `law_id`, tên model, ngưỡng lấy từ cấu hình.
+- Không lặp code: lặp lần thứ hai thì tách hàm.
+- Import ở đầu file. Không sửa `sys.path`.
+- Không nuốt lỗi (`except: pass`), không âm thầm bỏ dữ liệu. Dữ liệu bị loại phải được log hoặc báo cáo.
+- Không để code chết, code bị comment, `print` debug.
+
+### Comment
+
+- Comment và docstring viết bằng **tiếng Anh**; tài liệu viết tiếng Việt.
+- Comment giải thích *vì sao*, không lặp lại code. Sửa code thì sửa comment đi kèm.
+
+### Test
+
+- Sửa bug thì thêm test tái hiện bug đó.
+- Test parser và chunker kiểm cả việc **không mất nội dung**, không chỉ kiểm nội dung còn lại đúng.
+- Tên test mô tả hành vi. Import ở đầu file.
+
+### Kiểm tra trước khi commit
+
+- Trong `apps/api`: `uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest`
+- Trong `apps/web`: `pnpm typecheck && pnpm lint && pnpm test`
+- Sửa `scripts/` (CI chưa kiểm): trong `apps/api` chạy thêm `uv run ruff check --config pyproject.toml ../../scripts`. Lỗi E402 hiện có là do `sys.path`, chưa xử lý.
+
+## Git
+
+- Làm trên nhánh feature và mở PR; không push thẳng `main`.
 
 ## Thứ tự làm (theo mục 15)
 
