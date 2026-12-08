@@ -1,12 +1,11 @@
 """Recording event sink: keeps every emitted event so tests can assert on them."""
 
-from collections.abc import Mapping
-from typing import Any
+from events.schema import Event
 
 
 class RecordingEventSink:
     def __init__(self) -> None:
-        self.events: list[tuple[str, dict[str, Any]]] = []
+        self.events: list[Event] = []
 
-    async def emit(self, run_id: str, event: Mapping[str, Any]) -> None:
-        self.events.append((run_id, dict(event)))
+    async def emit(self, event: Event) -> None:
+        self.events.append(event)

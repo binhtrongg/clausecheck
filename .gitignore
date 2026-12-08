@@ -23,6 +23,9 @@ dist/
 # Build artifacts
 *.tsbuildinfo
 
+# Embedding cache (reproducible, rebuilt on demand)
+data/cache/
+
 # Private data (never commit)
 private/
 

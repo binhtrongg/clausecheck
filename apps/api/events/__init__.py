@@ -1,1 +1,1 @@
-"""SSE event schema (DESIGN section 7). Not implemented yet."""
+"""SSE event protocol (DESIGN section 7)."""

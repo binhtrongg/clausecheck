@@ -3,7 +3,6 @@
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
 
 from ports.errors import CollectionMismatchError, PortError
 from ports.types import Scored
@@ -23,7 +22,7 @@ def _cosine(a: Sequence[float], b: Sequence[float]) -> float:
     return dot / norm if norm else 0.0
 
 
-def _matches(payload: Mapping[str, Any], filters: Mapping[str, Any]) -> bool:
+def _matches(payload: Mapping[str, object], filters: Mapping[str, object]) -> bool:
     return all(key in payload and payload[key] == value for key, value in filters.items())
 
 
@@ -58,7 +57,7 @@ class InMemoryVectorStore:
         collection: str,
         vector: Sequence[float],
         top_k: int,
-        filters: Mapping[str, Any] | None = None,
+        filters: Mapping[str, object] | None = None,
     ) -> list[Scored]:
         coll = self._get(collection)
         conditions = filters or {}
@@ -70,7 +69,7 @@ class InMemoryVectorStore:
         hits.sort(key=lambda h: (-h.score, h.id))
         return hits[:top_k]
 
-    async def delete(self, collection: str, filters: Mapping[str, Any]) -> int:
+    async def delete(self, collection: str, filters: Mapping[str, object]) -> int:
         coll = self._get(collection)
         doomed = [pid for pid, p in coll.points.items() if _matches(p.payload, filters)]
         for pid in doomed:

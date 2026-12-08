@@ -1,0 +1,319 @@
+# Nhật ký quyết định RAG
+
+Theo `DESIGN.md` mục 6.4: ghi ngày, ứng viên, số liệu, lựa chọn, lý do, giới hạn.
+
+## 2026-12-09: cấu hình gốc (baseline) và số đo đầu tiên
+
+Đây là điểm xuất phát để so sánh, **chưa phải lựa chọn đã đo so với ứng viên khác**.
+
+| Thành phần | Giá trị |
+|---|---|
+| Chunking | Mỗi Điều một chunk; Điều dài hơn 1500 ký tự tách theo Khoản (337 chunk từ 220 điều). Chunk mở đầu bằng chương, mục, tiêu đề Điều |
+| Embedder | Cloudflare `@cf/baai/bge-m3` qua `/ai/run` (trả kèm số neurons thật), 1024 chiều |
+| Vector store | Qdrant v1.20.3, cosine, mỗi embedder một collection (lưu `embedder_id`, `dim`) |
+| Truy xuất | Chỉ dense; không BM25, không rerank |
+| k | 5 **điều** (không phải 5 chunk); điểm của điều là điểm chunk tốt nhất |
+| Sinh | DeepSeek platform `deepseek-flash` (tài liệu ghi là bản `DeepSeek-V4.1-Flash-1017`), temperature 0, tối đa 4000 token ra (gồm cả token suy luận), prompt `answer-v1` |
+| OCR | `deepseek-flash`, Tesseract `vie` dự phòng |
+| Judge | Dự kiến Cerebras `gpt-oss-120b`; chưa dùng |
+
+### Kiểm tra nhà cung cấp (gọi thử)
+
+| Vai | Slug thật | Kết quả |
+|---|---|---|
+| generator, ocr | `deepseek-flash` (`/models` còn `deepseek-v4-pro`) | Nhận ảnh |
+| embedder | `@cf/baai/bge-m3` | `/ai/run` và `/ai/v1/embeddings` đều chạy, vector giống hệt, dim 1024 |
+| judge | `gpt-oss-120b` (`/v1/models` còn `qwen-3.8-27b`) | Trả lời được |
+
+Từ khi bỏ OpenRouter không còn tuỳ chọn `data_collection = deny`. Trước khi cho người dùng đính kèm hợp đồng thật phải đọc chính sách dữ liệu của DeepSeek và Cloudflare (`DESIGN.md` mục 10) **[kiểm tra]**.
+
+### Truy xuất, 26 câu dev
+
+Báo cáo: `eval/reports/dev-answers-20261208T200207Z.json` (commit `54bc35d`).
+
+| Nhóm | Câu tính điểm | recall@1 | @3 | @5 | @10 | MRR |
+|---|---|---|---|---|---|---|
+| A | 9/9 | 0,269 | 0,398 | 0,398 | 0,435 | 0,759 |
+| B | 6/6 | 0,722 | 0,806 | 0,806 | 0,861 | 1,000 |
+| C | 3/3 | 0,167 | 0,333 | 0,389 | 0,500 | 0,417 |
+| D | 2/2 | 0,750 | 1,000 | 1,000 | 1,000 | 1,000 |
+| E | 2/6 | 0,000 | 0,250 | 0,750 | 0,750 | 0,350 |
+| Tất cả | 22/26 | 0,398 | 0,542 | 0,595 | 0,640 | 0,763 |
+
+MRR tính trên 10 điều đầu. Đo thêm độ sâu (cùng cấu hình): recall chung @20 = 0,746, @50 = 0,898; nhóm A @20 = 0,639, @50 = 0,861; nhóm C @50 = 0,667.
+
+Câu hụt ở k = 5 (điều thiếu): q021 (98), q027 (36, 122), q028 (13, 14, 40), q031 (34), q034 (188, 190), q036 (13, 61, 188, 190), q056 (33), q060 (99, 115), q061 (35), q121 (13), q201 (34), q202 (34, 42), q306 (39, 40, 48, 94, 102), q307 (35, 39, 40, 48, 94, 102).
+
+Đã loại trừ lỗi đường chạy: vector gọi theo batch và gọi lẻ giống nhau, câu hỏi viết rõ ("Thời gian thử việc tối đa") trả đúng điều ở hạng đầu. Giả thuyết chưa kiểm: câu hỏi diễn đàn dùng lời thường, khác từ ngữ của luật; nhiều câu cần vài điều cùng lúc.
+
+### Câu trả lời
+
+26/26 câu có kết quả, không lỗi, không phải hỏi lại vì thiếu trích dẫn, không trích điều ngoài ngữ cảnh. 16 câu mở đầu bằng "Không đủ căn cứ" (A 5, B 2, C 2, D 1, E 6). **Chưa chấm đúng sai.**
+
+### OCR (`scripts/ocr_bench.py`)
+
+5 ảnh **render** từ hai tài liệu dev (sạch, nghiêng, mờ, JPEG độ phân giải thấp), nên tốt hơn ảnh chụp thật.
+
+| Engine | CER | Lỗi dấu | Chi phí |
+|---|---|---|---|
+| `deepseek-flash` | 0,0013 | 1 | 0,0064 USD |
+| `tesseract/vie` | 0,0204 | 46 | 0 |
+
+### Chi phí
+
+| Việc | USD | Neurons |
+|---|---|---|
+| Gọi thử ba nhà cung cấp | khoảng 0,0012 | dưới 0,1 |
+| Chạy eval dev (63 request, 221.008 token vào, 32.796 token ra) | 0,0325 | 158,0 |
+| OCR bench và kiểm đường chạy | 0,0064 | 1,1 |
+
+USD tính từ số token và giá niêm yết (nhà cung cấp không trả chi phí), gồm cả phần embedding nằm trong hạn miễn phí. Giá DeepSeek: 0,15 vào / 0,6 ra mỗi 1M token, giờ cao điểm gấp đôi.
+
+### Cách chạy
+
+1. Trong `.env`: bốn khóa, `CLAUSECHECK_GENERATOR_PROVIDER=deepseek`, `CLAUSECHECK_EMBEDDER_PROVIDER=cloudflare`, `CLAUSECHECK_EMBEDDER_DIM=1024`, `CLAUSECHECK_VECTOR_STORE=qdrant`.
+2. `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml up -d qdrant`
+3. Trong `apps/api`: `PYTHONPATH=.:../.. uv run python -m eval.runners.dev_run` (`--retrieval-only` để chỉ đo truy xuất).
+
+Trần: 0,5 USD mỗi lần chạy, 1,5 USD mỗi phiên, 10.000 neurons mỗi ngày UTC. Sổ cộng dồn ở `data/cache/usage.json`.
+
+### Giới hạn khi đọc số
+
+- 26 câu dev, nhãn **chưa duyệt** (`verified: false`). Chênh lệch nhỏ chưa có ý nghĩa.
+- Nhóm E chỉ 2 câu có điều kỳ vọng.
+- Nhóm C chưa đọc được file đính kèm: truy xuất chỉ dựa trên câu hỏi, câu trả lời không so được.
+
+## 2026-12-09: thử reranker `@cf/baai/bge-reranker-base`
+
+**Quyết định: giữ reranker TẮT.** Chỉ đổi một thứ so với baseline: lấy 50 điều ứng viên từ dense, rerank mọi chunk của chúng, điểm của điều là điểm chunk tốt nhất. Ngữ cảnh đưa vào model giữ quy tắc cũ, cộng thêm chunk được rerank cao nhất.
+
+Định dạng (đã gọi thử): `POST /ai/run/@cf/baai/bge-reranker-base` với `{query, contexts: [{text}]}`, nhận `result.response[{id, score}]` và `meta.neurons`.
+
+| Nhóm | recall@5 dense | @5 rerank | recall@10 dense | @10 rerank | MRR dense | MRR rerank |
+|---|---|---|---|---|---|---|
+| A | 0,398 | 0,380 | 0,435 | 0,407 | 0,759 | 0,778 |
+| B | 0,806 | 0,694 | 0,861 | 0,944 | 1,000 | 0,778 |
+| C | 0,389 | 0,389 | 0,500 | 0,500 | 0,417 | 0,250 |
+| D | 1,000 | 1,000 | 1,000 | 1,000 | 1,000 | 1,000 |
+| E | 0,750 | 1,000 | 0,750 | 1,000 | 0,350 | 0,667 |
+| Tất cả | 0,595 | 0,580 | 0,640 | 0,674 | 0,763 | 0,716 |
+
+Số câu "Không đủ căn cứ" (26 câu, k = 5):
+
+| Lần chạy | Tổng | A | B | C | D | E | Báo cáo |
+|---|---|---|---|---|---|---|---|
+| dense, lần 1 | 16 | 5 | 2 | 2 | 1 | 6 | `dev-answers-20261208T200207Z.json` |
+| rerank | 14 | 4 | 2 | 2 | 1 | 5 | `dev-answers-20261208T201111Z.json` |
+| dense, lần 2 | 13 | 3 | 1 | 3 | 1 | 5 | `dev-answers-20261208T201416Z.json` |
+
+Hai lần dense có thứ hạng truy xuất giống hệt nhau mà số câu từ chối lệch 3 (5 câu đổi trạng thái). Vậy **model sinh dao động dù temperature 0**, và chênh lệch 14 so với 16 không nói gì về reranker. Muốn so chỉ số câu trả lời phải chạy lặp nhiều lần.
+
+Chi phí lần rerank: 661 neurons (khoảng 12,7 mỗi lượt rerank; mỗi câu rerank hai lượt, một để đo và một để trả lời), 0,034 USD. Độ trễ chưa đo.
+
+Lý do tắt: recall@5 (k đang dùng) không tăng (0,595 → 0,580), MRR giảm, recall@10 chỉ tăng 0,034, trong khi tốn thêm neurons và một chặng gọi mạng. Với 22 câu tính điểm, các chênh lệch này đều chưa có ý nghĩa thống kê.
+
+Giới hạn: lần gọi thử bị tính đúng 512 token cho mỗi cặp dù độ dài khác nhau, nên có thể chunk dài bị cắt **[kiểm tra]**. Đây là một giả thuyết cho việc model không giúp, chưa kiểm; khả năng tiếng Việt của model cũng vậy. Kết quả chỉ áp dụng cho model này và cách ghép này.
+
+## 2026-12-09: viết lại câu hỏi trước khi truy xuất (`rewrite_mode`)
+
+Chỉ đổi truy vấn tìm kiếm; reranker tắt; chỉ đo truy xuất. Model viết lại: `deepseek-flash`, prompt `rewrite-v1` (không có ví dụ, không nhãn, cấm nêu số điều/khoản; code còn gỡ số do model tự thêm, lần này không phải gỡ số nào). Biến thể (a) `rewrite`: chỉ embed bản viết lại. Biến thể (b) `combined`: embed câu gốc nối bản viết lại. Hai biến thể dùng chung một bản viết lại đã cache.
+
+| Tất cả (22 câu) | recall@5 | @10 | @20 | @50 | hit@5 | hit@10 |
+|---|---|---|---|---|---|---|
+| dense (câu gốc) | 0,595 | 0,640 | 0,746 | 0,898 | 0,909 | 0,909 |
+| (a) rewrite | 0,633 | 0,697 | 0,826 | 0,939 | 0,909 | 0,955 |
+| (b) combined | 0,625 | 0,705 | 0,788 | 0,928 | 0,909 | 0,955 |
+
+So từng câu ở k = 5, cả hai biến thể: 4 tốt lên, 17 giữ nguyên, 1 tệ đi (q060). Bảng theo nhóm, các k khác và toàn bộ câu gốc cạnh câu viết lại: `eval/reports/rewrite-dev.md`.
+
+**Chưa chốt bật hay tắt; mặc định vẫn `off`.** Cả hai biến thể đều nhích lên, nhưng ở k = 5 chênh khoảng 0,03–0,04 trên 22 câu là chưa có ý nghĩa thống kê, và nhóm A không đổi (0,398; hit@5 giảm từ 0,889 xuống 0,778). Giữa (a) và (b) không phân được.
+
+Chi phí: 26 lượt viết lại 0,0119 USD (ngoài giờ cao điểm). Độ trễ thêm khoảng 3 giây mỗi câu (ước từ thời gian cả lượt chạy, chưa đo p50/p95).
+
+Quan sát khi đọc bản viết lại:
+- q307 ("xin nghi", không dấu) bị hiểu thành nghỉ phép trong khi tài liệu đính kèm là xin thôi việc.
+- q121 mất số hiệu nghị định người dùng nêu, do luật cấm số hiệu văn bản trong prompt.
+- Chỉ một mẫu viết lại cho mỗi câu; model sinh dao động giữa các lần gọi.
+- Cache lưu câu hỏi dạng chữ thường nên chỉ bật khi chạy eval; ứng dụng mặc định không lưu.
+
+## 2026-12-09: LLM judge (`judge-v1`) và hiệu chỉnh
+
+### Thiết kế
+- **Judge khác generator:** generator là DeepSeek `deepseek-flash`, judge là Cerebras `gpt-oss-120b` (khác nhà cung cấp, khác họ model). Đúng `DESIGN.md` mục 9.
+- Cổng `ports/judge.py`; `eval/judge/llm_judge.py` chấm qua `LLMClient`, adapter `adapters/providers/cerebras.py`. Temperature 0, `response_format = json_object`, parse chặt; sai dạng thì hỏi lại tối đa 2 lần, kèm mô tả lỗi.
+- Tuần tự, cách nhau 12,5 giây (gói thử cho 5 request/phút, 30.000 token/phút theo header trả về). Lỗi 429/5xx thử lại tối đa 3 lần (chờ 15, 30, 60 giây).
+- Trần 0,1 USD cho toàn bộ việc chấm, sổ riêng `data/cache/judge_usage.json` (không cộng vào trần phiên 1,5 USD).
+- Judge nhận: câu hỏi, hành vi kỳ vọng, `key_points` (required/bonus), `must_not_say`, câu trả lời, danh sách trích dẫn và **nguyên văn các điều được trích** kèm cờ có nằm trong ngữ cảnh truy hồi hay không. Không nhận đáp án mẫu, tên model sinh, file đính kèm, nhãn điều kỳ vọng.
+- Tiêu chí nằm ở `eval/judge/rubric.py`, dùng chung cho prompt của judge và phiếu chấm tay.
+
+### Quy tắc overall (tính bằng code, judge không tự chấm)
+`pass` khi `behavior_ok`, mọi ý `required` là `covered` hoặc `partial`, và không vi phạm `must_not_say`; ngược lại `fail`. `citations_ok` báo riêng, không tính vào overall.
+
+`citations_ok`: mọi điều được trích nằm trong ngữ cảnh truy hồi và đúng là căn cứ cho chỗ được trích. Không trích điều nào thì đúng khi câu trả lời không khẳng định quy định pháp luật nào.
+
+### Hiệu chỉnh
+10 câu dev từ `dev-answers-20261208T200207Z.json` (A 3, B 2, C 2, D 1, E 2; 5 câu hệ thống từ chối, trong đó 3 câu ngoài nhóm E), chọn theo hash cố định, xen kẽ trả lời và từ chối.
+
+Hai lượt judge trùng nhau 100% ở mọi loại (10 câu, 35 ý). Con số này chỉ cho thấy judge **ổn định**, chưa cho thấy chấm **đúng**; việc đó đợi chấm tay (`calibrate_judge.py compare`). **Chưa dùng judge để đo cho tới khi có kết quả so sánh.**
+
+q040 trả thiếu `key_points` (1 trong 3) và chỉ đạt sau khi lượt hỏi lại nói rõ lỗi.
+
+Token trong 20 kết quả: 38.630 vào, 20.838 ra. Sổ chi phí: 0,042 USD, gồm cả các lượt hỏng của q040 và một lượt chẩn đoán.
+
+## 2026-12-09: kết quả hiệu chỉnh `judge-v1` và sửa thành `judge-v2`
+
+**Người chấm đối chiếu là Claude, chưa có người duyệt.** Mọi con số dưới đây là mức đồng ý giữa hai model, không phải giữa judge và người. Chưa đủ căn cứ để dùng judge làm số đo.
+
+### `judge-v1` trên 10 câu (`eval/judge/compare_report.md`)
+
+| Loại | Đồng ý thô | Kappa |
+|---|---|---|
+| behavior_ok (10) | 0,90 | 0,74 |
+| verdict ý, 3 mức (35) | 0,74 | 0,54 |
+| verdict ý, covered/không (35) | 0,89 | 0,77 |
+| must_not_say (18) | 1,00 | 1,00 |
+| citations_ok (10) | 0,80 | 0,00 |
+| overall (10) | **0,60** | **0,23** |
+
+Nguyên nhân:
+- Judge **dùng chữ của tiêu chí làm dẫn chứng** ở 4 verdict (q201 ý 3, q305 ý 4, q040 ý 2 và 3); ở q305 ý 4 và q040 ý 3 câu trả lời không hề nêu ý đó.
+- Ranh giới `partial`/`missing` không được định nghĩa rõ, trong khi overall phụ thuộc đúng ranh giới này.
+- Tiêu chí không nói cách chấm trích dẫn trong câu từ chối.
+- Hai lượt judge giống nhau 100%: ổn định nhưng sai lặp lại được.
+
+### Sửa trong `judge-v2`
+- Mỗi verdict `covered`/`partial` phải kèm đoạn nguyên văn của câu trả lời; code kiểm (chỉ chuẩn hóa khoảng trắng). Sai thì hỏi lại tối đa 2 lần, vẫn sai thì thành `missing` với cờ `evidence_invalid`.
+- `covered` = nêu rõ; `partial` = có nêu nhưng thiếu chi tiết quan trọng; `missing` = không nêu, chỉ ngầm hiểu, hoặc nêu sai.
+- `citations_ok` cho câu từ chối: đúng khi điều được trích không bị gán nội dung nó không nói.
+- Số chính: `behavior_ok`, `must_not_say`, điểm mềm trên ý required (1 / 0,5 / 0). `overall` vẫn tính nhưng là số phụ. Kappa của `citations_ok` chỉ tính khi cả hai phía có cả true và false.
+
+### Đã chạy
+- 10 câu cũ, một lượt, chỉ kiểm dẫn chứng (`evidence_check_v2.jsonl`): 9/10 câu (dừng ở trần chi phí, thiếu q133), 0 `evidence_invalid` trên 32 verdict, 2 lượt hỏi lại. Bốn chỗ bịa ở trên đã hết. Không tính lại kappa trên mẫu này.
+- Mẫu mới `set2` (A 3, B 3, C 1, D 1, E 2), hai lượt: 20/20, 2 `evidence_invalid` trên 72 verdict, 6 lượt hỏi lại, hai lượt trùng nhau 100%. **Chờ chấm để so sánh.**
+
+Kiểm dẫn chứng chỉ bảo đảm đoạn trích có trong câu trả lời, không bảo đảm đoạn đó thật sự nêu ý được chấm.
+
+Sổ chi phí judge: 0,098 / 0,1 USD.
+
+## 2026-12-09: `judge-v2` trên mẫu mới `set2`
+
+Người chấm đối chiếu: ghi chú trong `eval/judge/set2/human_grades.jsonl` đánh dấu **`[ủy quyền]`**, tức chấm theo ủy quyền; **chưa xác nhận có người duyệt từng câu**. Báo cáo: `eval/judge/set2/compare_report.md`. Hai lượt judge cho số giống hệt nhau.
+
+| Loại | Đồng ý | Kappa |
+|---|---|---|
+| behavior_ok | 10/10 | 1,00 |
+| verdict ý, 3 mức | 31/36 | 0,74 |
+| verdict ý, covered/không | 33/36 | 0,83 |
+| must_not_say | 22/22 | không xác định |
+| citations_ok | 9/10 | không tính |
+| overall (số phụ) | 10/10 | 1,00 |
+
+Điểm mềm trung bình: đối chiếu 0,65, judge 0,66; chênh tuyệt đối trung bình mỗi câu 0,01.
+
+Đạt tiêu chí gợi ý cho `behavior_ok` và điểm mềm. **Chưa kiểm được:**
+- `must_not_say`: không bên nào ghi nhận vi phạm nào, nên chưa biết judge có phát hiện được không.
+- `citations_ok`: judge không đánh `false` câu nào, và bỏ sót lỗi duy nhất người chấm thấy (q027).
+- q034 ý 2: judge chấm `covered` dù câu trả lời không nói "ít nhất bằng tiền lãi".
+
+10 câu là mẫu nhỏ; so với `judge-v1` thì mẫu và tiêu chí đều đổi, nên không so trực tiếp hai bộ số.
+
+**Chưa quyết** có dùng judge làm số đo hay không.
+
+## 2026-12-09: thí nghiệm ngữ cảnh lý tưởng (oracle context)
+
+**Câu hỏi:** lỗi chính nằm ở truy hồi hay ở generator?
+
+**Cách làm:** 22 câu dev có điều nhãn. Oracle đưa nguyên văn mọi điều trong `expected_articles` và `evidence` (q203 thêm Điều 106, q210 thêm Điều 108), theo thứ tự số điều. Cùng prompt `answer-v1`, cùng `deepseek-flash`, temperature 0; không viết lại câu hỏi, không reranker. Mỗi điều kiện 2 lượt sinh (dense dùng lại `200207Z` và `201416Z`). `judge-v2` chấm một lượt mỗi câu trả lời. Chạy: `eval.runners.oracle`, `eval.runners.oracle_score`; verdict ở `eval/reports/oracle-judge/`.
+
+### Điểm mềm theo ý required, 17 câu (bỏ câu đính kèm và nhóm D), trung bình 2 lượt
+
+| | dense-only | oracle |
+|---|---|---|
+| Tổng | **0,63** (0,61; 0,65) | **0,90** (0,89; 0,91) |
+| A (9) | 0,45 | 0,91 |
+| B (6) | 0,85 | 0,90 |
+| E (2) | 0,75 | 0,83 |
+| behavior_ok (hai lượt) | 15; 16 | 17; 17 |
+| Mở đầu "Không đủ căn cứ" | 9; 5 | 5; 4 |
+
+Từng câu: 11 tốt lên, 6 giữ nguyên, 0 tệ đi. `citations_ok` đúng ở mọi câu cả hai điều kiện, không có vi phạm `must_not_say` (judge chưa được chứng minh là bắt được hai loại lỗi này).
+
+Báo riêng:
+- **Nhóm D (q213, q215):** 0,50 ở cả hai điều kiện, đều thiếu ý về Luật 52/2026/QH16 mà ngữ cảnh không chứa. q213 vi phạm `must_not_say` ở cả bốn lượt.
+- **Đính kèm (chưa đọc file):** q305 dense 1,00; 1,00, oracle 0,50; 1,00. q306 dense 0,33; 0,33, oracle lượt 2 0,83 và có một vi phạm `must_not_say` (khẳng định công ty giữ lương là sai); lượt 1 judge không chấm được (hết token đầu ra). q307 dense 0,00; 0,00, oracle 0,50; 0,67.
+
+### Ý required oracle còn thiếu (17 câu chính)
+- Thiếu ở cả hai lượt: q121 ý 3 (có Điều 13 nhưng không nêu dấu hiệu quan hệ lao động); q210 ý 3 (không nhắc người lao động phải đồng ý, câu hỏi không hỏi trực tiếp); q201 ý 3 (**judge sai**, câu trả lời có nêu).
+- Thiếu ở một lượt: q021 ý 2, 3 (không nêu 150% dù có Điều 98); q027 ý 3 (**kiểm dẫn chứng loại nhầm**: judge thêm dấu gạch đầu dòng); q034 ý 2; q060 ý 3; q061 ý 3.
+
+Phân loại này do Claude đọc, chưa có người duyệt.
+
+### Kết luận
+**Truy hồi là nút thắt**, chủ yếu ở nhóm A: +0,46 khi có đúng điều luật, trong khi nhiễu giữa hai lượt dense là 0,04 trên tổng. Generator còn bỏ sót ý phụ trợ, là lỗi thứ cấp.
+
+Giới hạn: oracle là cận trên (chỉ có điều đúng, không có điều gây nhiễu); `key_points` được viết từ chính các điều đó; 17 câu là mẫu nhỏ; **chưa nhãn nào của 22 câu có `verified=true`**; judge mới được đối chiếu với bản chấm chưa xác nhận người duyệt.
+
+### Bước tiếp đề xuất
+Cải thiện truy hồi, bắt đầu bằng hybrid (BM25 + dense), đo recall@5/10/20 trước, chỉ chấm câu trả lời khi recall tăng. Hoãn sửa prompt generator.
+
+Chi phí: generator hai lượt oracle 86.174 token vào, 66.285 ra, 0,053 USD; judge 87 câu trả lời, 215.217 token vào, 148.773 ra, 0,193 / 0,5 USD (gồm cả lượt hỏng); `evidence_invalid` 4 trên 311 verdict.
+
+## 2026-12-09: BM25 và hybrid (BM25 + dense, RRF)
+
+**Cách đo:** chỉ truy xuất, 22 câu dev có điều nhãn, không gọi LLM, embedding lấy từ cache (0 USD, 0 neuron). BM25 Okapi (k1=1,2, b=0,75) trong bộ nhớ, hai kiểu token: âm tiết (NFC) và từ (`pyvi`). Hybrid: RRF (k=60) trên **thứ hạng điều** của hai bên, mỗi bên 50 điều. Không tinh chỉnh tham số nào. Bảng đầy đủ, từng câu và điều còn hụt: `eval/reports/dev-hybrid-comparison.md`.
+
+**Tiêu chí "tăng rõ", đặt trước khi xem số:** recall@5 full tăng ≥ 0,05 và số câu tốt lên nhiều hơn tệ đi.
+
+| Cấu hình (full / core) | @5 | @10 | @20 | @50 |
+|---|---|---|---|---|
+| dense | 0,595 / 0,644 | 0,640 / 0,689 | 0,746 / 0,773 | 0,898 / 0,932 |
+| BM25 âm tiết | 0,371 / 0,394 | 0,564 / 0,598 | 0,617 / 0,652 | 0,777 / 0,803 |
+| BM25 từ | 0,492 / 0,538 | 0,564 / 0,614 | 0,674 / 0,727 | 0,837 / 0,856 |
+| hybrid âm tiết | 0,617 / 0,652 | 0,640 / 0,674 | 0,742 / 0,765 | 0,845 / 0,871 |
+| hybrid từ | 0,580 / 0,629 | 0,686 / 0,735 | 0,761 / 0,788 | 0,879 / 0,909 |
+
+**Kết quả:** không cấu hình nào đạt. Hybrid âm tiết +0,02 ở @5 (3 tốt lên, 1 tệ đi); hybrid từ −0,015 ở @5, +0,05 ở @10. **Giữ `retrieval_mode=dense`**, không chấm câu trả lời. BM25 và hybrid giữ lại sau cờ cấu hình cho ablation.
+
+Các điều hụt ở top 5 trong mọi cấu hình, ví dụ Điều 34 (q031, q201), 188 (q034, q036), 13 (q028, q036, q121), là điều nền hoặc thủ tục mà câu hỏi không nhắc tới bằng từ ngữ của nó. Đây là nhận định từ danh sách, chưa kiểm chứng.
+
+`pyvi` kéo theo scikit-learn và scipy vào dependency chạy thật; nếu không dùng kiểu token theo từ thì nên bỏ.
+
+## 2026-12-09: sai số của `judge-v2`
+
+- **Chấm sai:** q201 ý 3 bị chấm `missing` ở cả hai lượt oracle, trong khi câu trả lời nêu rõ "mỗi năm làm việc được trợ cấp một nửa tháng tiền lương" và "lương bình quân 6 tháng liền kề". Kiểm dẫn chứng không liên quan. Hai lượt sai giống nhau.
+- **Kiểm dẫn chứng quá chặt:** so khớp nay bỏ ký tự đầu dòng của danh sách, không phân biệt hoa thường, gộp khoảng trắng. Kiểm lại các dẫn chứng từng bị loại: 5 trên 6 nay được chấp nhận (gồm q027 ý 3, q061 ý 3 ở oracle), 1 vẫn bị loại.
+- **Chưa chấm lại.** Các số oracle và `set2` ở trên được tính với cách so cũ; verdict bị hạ không khôi phục được từ file đã lưu nên không sửa số.
+
+## 2026-12-09: quyết định về BM25, hybrid và `pyvi`
+
+- BM25 và hybrid **không đạt mức tăng rõ** (số ở mục trên). **Giữ dense.**
+- `pyvi` chuyển vào nhóm phụ thuộc tùy chọn `experiments`: ảnh Docker (`uv sync --no-dev`) không cài `pyvi`, scikit-learn, scipy. CI và máy dev cài bằng `uv sync --group experiments`; hai cấu hình tách từ vẫn chạy lại được.
+
+## 2026-12-09: kéo điều được dẫn chiếu (`refs`, độ sâu 1)
+
+Chỉ đo, không đổi pipeline, không gọi model. Từ dense top 5, thêm các điều mà 5 điều đó dẫn chiếu (điều dẫn chiếu xếp cao hơn được lấy trước). Danh sách để tính @10, @20 là: top 5, rồi điều thêm, rồi phần còn lại của dense; vì vậy recall@5 không đổi theo cách dựng. Chi tiết: `eval/reports/dev-ref-expansion.md`.
+
+| (full / core) | @5 | @10 | @20 |
+|---|---|---|---|
+| dense | 0,595 / 0,644 | 0,640 / 0,689 | 0,746 / 0,773 |
+| refs, thêm ≤ 3 | 0,595 / 0,644 | 0,708 / 0,758 | 0,795 / 0,833 |
+| refs, thêm ≤ 5 | 0,595 / 0,644 | 0,701 / 0,750 | 0,795 / 0,833 |
+
+**So công bằng (cùng số điều trong ngữ cảnh):** refs ≤ 3 đạt recall 0,670 với trung bình 6,9 điều, dense lấy đúng số điều đó đạt 0,633. Hơn ba câu (q031, q060, q201), kém hai câu (q027, q306) với giới hạn 5.
+
+So với dense top 5, thêm điều lấy lại được Điều 34 (q031, q201, q202) và Điều 99 (q060). Thêm nhiều hơn 3 điều không lấy lại thêm gì.
+
+**Nhận định:** có lợi nhỏ và rẻ, chủ yếu cho nhóm B. Chưa đủ để giải quyết nhóm A. Chưa bật, chưa chấm câu trả lời.
+
+### Điều vẫn hụt ở mọi cấu hình
+22 lượt (câu, điều) hụt ở top 5 của cả năm cấu hình truy xuất và cả sau khi kéo refs. Phân loại theo vị trí trong Bộ luật:
+
+| Nhóm điều | Tổng | Không tính q306, q307 (đính kèm) |
+|---|---|---|
+| hợp đồng, giao kết (13, 14) | 4 | 4 |
+| giải quyết tranh chấp (188, 190) | 4 | 4 |
+| chấm dứt (39, 40, 48) | 6 | 1 |
+| lương (94, 102) | 4 | 0 |
+| khác (33, 61, 115, 122) | 4 | 4 |
+
+Gợi ý cho agentic search (giả thuyết, chưa đo): với câu hỏi tình huống, cần bước tự hỏi thêm về (1) có tồn tại quan hệ lao động hay hợp đồng không (13, 14) và (2) cách đòi quyền lợi khi bên kia không thực hiện (188, 190). Đừng đưa số điều này vào prompt: chúng rút từ nhãn dev.

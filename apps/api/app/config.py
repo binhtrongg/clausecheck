@@ -1,23 +1,90 @@
 """Settings read from environment variables (prefix CLAUSECHECK_) or a local .env file.
 
-Each component selects its adapter by name. Only "fake" and local options exist for now;
-real adapters are added with their own steps.
+Each role has its own provider, base URL and model. Providers default to offline fakes.
 """
 
+from pathlib import Path
 from typing import Literal
 
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="CLAUSECHECK_", env_file=".env", extra="ignore")
+    # Relative paths assume the working directory is apps/api; Docker overrides them.
+    model_config = SettingsConfigDict(
+        env_prefix="CLAUSECHECK_", env_file=("../../.env", ".env"), extra="ignore"
+    )
 
-    embedder: Literal["fake"] = "fake"
-    embedder_dim: int = 8
-    reranker: Literal["none"] = "none"
-    sparse_index: Literal["memory"] = "memory"
-    vector_store: Literal["memory"] = "memory"
-    llm: Literal["fake"] = "fake"
-    vision_ocr: Literal["fake"] = "fake"
+    generator_provider: Literal["fake", "deepseek"] = "fake"
+    generator_base_url: str = "https://api.deepseek.com"
+    generator_model: str = "deepseek-flash"
+    generator_max_output_tokens: int = Field(default=4000, gt=0)  # includes reasoning tokens
+
+    ocr_provider: Literal["fake", "deepseek", "tesseract"] = "fake"
+    ocr_base_url: str = "https://api.deepseek.com"
+    ocr_model: str = "deepseek-flash"
+
+    embedder_provider: Literal["fake", "cloudflare"] = "fake"
+    # "{account_id}" is replaced with cloudflare_account_id.
+    embedder_base_url: str = "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai"
+    embedder_model: str = "@cf/baai/bge-m3"
+    embedder_dim: int = Field(default=1024, gt=0)
+    embedding_cache_dir: Path | None = Path("../../data/cache/embeddings")
+
+    # Off by default until its measurement is accepted.
+    reranker_provider: Literal["none", "cloudflare"] = "none"
+    reranker_base_url: str = "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai"
+    reranker_model: str = "@cf/baai/bge-reranker-base"
+    rerank_candidates: int = Field(default=50, gt=0)  # articles taken from dense search
+
+    # A different model family from the generator, as DESIGN section 9 requires.
+    judge_provider: Literal["none", "cerebras"] = "none"
+    judge_base_url: str = "https://api.cerebras.ai/v1"
+    judge_model: str = "gpt-oss-120b"
+    judge_usd_per_mtok_input: float = 0.35
+    judge_usd_per_mtok_output: float = 0.75
+    judge_max_output_tokens: int = Field(default=3000, gt=0)  # includes reasoning tokens
+    judge_min_interval_s: float = 12.5  # the trial tier allows 5 requests a minute
+    max_judge_usd: float = 0.1  # for all judge work, kept in its own ledger
+    judge_ledger_file: Path | None = Path("../../data/cache/judge_usage.json")
+
+    sparse_index: Literal["memory"] = "memory"  # replaced by BM25 when retrieval uses it
+    retrieval_mode: Literal["dense", "sparse", "hybrid"] = "dense"
+    sparse_tokenizer: Literal["syllable", "word"] = "syllable"
+    hybrid_candidates: int = Field(default=50, gt=0)  # articles taken from each ranking
+    rrf_k: int = Field(default=60, gt=0)
+    vector_store: Literal["memory", "qdrant"] = "memory"
+    qdrant_url: str = "http://localhost:6333"
+    collection_prefix: str = "laws"
     clock: Literal["system"] = "system"
     file_store: Literal["memory"] = "memory"
+
+    deepseek_api_key: SecretStr | None = None
+    cloudflare_account_id: SecretStr | None = None
+    cloudflare_api_token: SecretStr | None = None
+    cerebras_api_key: SecretStr | None = None
+    provider_timeout_s: float = 90.0
+
+    # List prices in USD per million tokens, from the providers' docs on 2026-12-09.
+    # Update them together with the model names.
+    deepseek_input_usd_per_mtok: float = 0.15
+    deepseek_output_usd_per_mtok: float = 0.6
+    deepseek_peak_multiplier: float = 2.0
+    embedder_usd_per_mtok: float = 0.012
+    embedder_neurons_per_mtok: float = 1075
+    reranker_usd_per_mtok: float = 0.003
+    reranker_neurons_per_mtok: float = 283
+
+    max_run_usd: float = 0.5
+    max_session_usd: float = 1.5
+    max_daily_neurons: float = 10_000
+    usage_ledger_file: Path | None = Path("../../data/cache/usage.json")
+
+    law_id: str = "lao-dong-2019"
+    chunks_file: Path = Path("../../data/laws/parsed/chunks.jsonl")
+    top_k: int = Field(default=5, gt=0)
+    # Query rewriting: search with the rewrite, or with the question and the rewrite together.
+    rewrite_mode: Literal["off", "rewrite", "combined"] = "off"
+    # Off by default: the cache stores questions in clear text. The eval runner turns it on.
+    rewrite_cache_dir: Path | None = None

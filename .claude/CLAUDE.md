@@ -62,7 +62,7 @@ Nguồn sự thật là `docs/DESIGN.md` (đọc trước khi viết code). File
 
 ### Kiểm tra trước khi commit
 
-- Trong `apps/api`: `uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest`
+- Trong `apps/api` (cần `uv sync --group experiments` một lần): `uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest`
 - Trong `apps/web`: `pnpm typecheck && pnpm lint && pnpm test`
 - Sửa `scripts/` (CI chưa kiểm): trong `apps/api` chạy thêm `uv run ruff check --config pyproject.toml ../../scripts`. Lỗi E402 hiện có là do `sys.path`, chưa xử lý.
 

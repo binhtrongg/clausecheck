@@ -1,0 +1,6 @@
+# Local development only: publish Qdrant on the loopback interface.
+#   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml up -d qdrant
+services:
+  qdrant:
+    ports:
+      - "127.0.0.1:6333:6333"

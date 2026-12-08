@@ -1,0 +1,57 @@
+{"question_id": "q021", "article": 98, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q021", "article": 107, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q027", "article": 36, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q027", "article": 122, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q027", "article": 125, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q028", "article": 13, "role": "core", "reason": "Phải giao kết hợp đồng trước khi nhận vào làm.", "reviewed": true}
+{"question_id": "q028", "article": 14, "role": "supporting", "reason": "Bổ sung về hình thức văn bản của hợp đồng.", "reviewed": true}
+{"question_id": "q028", "article": 35, "role": "core", "reason": "Thời hạn báo trước khi người lao động nghỉ việc.", "reviewed": true}
+{"question_id": "q028", "article": 40, "role": "core", "reason": "Mức bồi thường nếu nghỉ trái luật, đúng ý câu hỏi.", "reviewed": true}
+{"question_id": "q031", "article": 34, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q031", "article": 46, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q034", "article": 94, "role": "core", "reason": "Nguyên tắc trả lương đầy đủ, đúng hạn.", "reviewed": true}
+{"question_id": "q034", "article": 97, "role": "core", "reason": "Kỳ hạn trả lương và trường hợp được chậm.", "reviewed": true}
+{"question_id": "q034", "article": 188, "role": "core", "reason": "Đường yêu cầu: hòa giải tranh chấp.", "reviewed": true}
+{"question_id": "q034", "article": 190, "role": "supporting", "reason": "Thời hiệu yêu cầu hòa giải.", "reviewed": true}
+{"question_id": "q036", "article": 13, "role": "core", "reason": "Không có văn bản vẫn có thể là hợp đồng lao động.", "reviewed": true}
+{"question_id": "q036", "article": 61, "role": "supporting", "reason": "Chỉ áp dụng nếu thực tập là học nghề, tập nghề.", "reviewed": true}
+{"question_id": "q036", "article": 188, "role": "core", "reason": "Đường đòi tiền: hòa giải rồi trọng tài hoặc tòa án.", "reviewed": true}
+{"question_id": "q036", "article": 190, "role": "supporting", "reason": "Thời hiệu yêu cầu hòa giải.", "reviewed": true}
+{"question_id": "q042", "article": 48, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q056", "article": 29, "role": "core", "reason": "Điều kiện chuyển làm công việc khác và tiền lương.", "reviewed": true}
+{"question_id": "q056", "article": 33, "role": "supporting", "reason": "Chỉ cần nếu coi là thay đổi hợp đồng lâu dài.", "reviewed": true}
+{"question_id": "q060", "article": 30, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q060", "article": 99, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q060", "article": 115, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q061", "article": 35, "role": "supporting", "reason": "Thời hạn báo trước, người hỏi không hỏi trực tiếp.", "reviewed": true}
+{"question_id": "q061", "article": 113, "role": "core", "reason": "Lịch nghỉ hằng năm và thanh toán phép chưa nghỉ.", "reviewed": true}
+{"question_id": "q061", "article": 115, "role": "core", "reason": "Nghỉ không hưởng lương phải thỏa thuận.", "reviewed": true}
+{"question_id": "q121", "article": 13, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q121", "article": 14, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q201", "article": 34, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q201", "article": 46, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q202", "article": 34, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q202", "article": 42, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q202", "article": 47, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q203", "article": 98, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q205", "article": 113, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q205", "article": 114, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q207", "article": 26, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q210", "article": 107, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q213", "article": 112, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q215", "article": 52, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q215", "article": 54, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q305", "article": 40, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q305", "article": 62, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q306", "article": 35, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q306", "article": 39, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q306", "article": 40, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q306", "article": 48, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q306", "article": 94, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q306", "article": 102, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q307", "article": 35, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q307", "article": 39, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q307", "article": 40, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q307", "article": 48, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q307", "article": 94, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}
+{"question_id": "q307", "article": 102, "role": "core", "reason": "Mặc định, chưa duyệt.", "reviewed": false}

@@ -1,0 +1,31 @@
+"""The law chunks on disk, parsed at the boundary and looked up by id."""
+
+from collections.abc import Sequence
+from pathlib import Path
+
+from pydantic import BaseModel
+
+
+class LawChunk(BaseModel):
+    chunk_id: str
+    law_id: str
+    article_no: int
+    clause_no: str | None
+    article_title: str
+    text: str
+
+
+class ChunkCatalog:
+    def __init__(self, chunks: Sequence[LawChunk]) -> None:
+        self.chunks = list(chunks)
+        self._by_id = {chunk.chunk_id: chunk for chunk in self.chunks}
+
+    @classmethod
+    def load(cls, path: Path) -> "ChunkCatalog":
+        lines = path.read_text(encoding="utf-8").splitlines()
+        return cls([LawChunk.model_validate_json(line) for line in lines if line.strip()])
+
+    def get(self, chunk_id: str) -> LawChunk:
+        if chunk_id not in self._by_id:
+            raise KeyError(f"chunk {chunk_id!r} is indexed but not in the catalog: reindex")
+        return self._by_id[chunk_id]

@@ -1,6 +1,6 @@
 # DESIGN: Trợ lý hỏi đáp luật lao động
 
-Trạng thái: bản nháp 5 (08/12/2026). Bản 5 thêm chế độ xử lý file đính kèm theo ngưỡng (nhồi thẳng hoặc RAG) và chiến lược test (mục 10A). Bản 3 thêm: thành phần RAG và nhật ký quyết định, đối chiếu hợp đồng với luật, bộ nhà cung cấp rẻ qua OpenRouter, adapter riêng cho từng thành phần, nguyên tắc eval khác model. Mục đích: tài liệu thiết kế để làm theo và để ôn phỏng vấn.
+Trạng thái: bản nháp 6 (09/12/2026). Bản 6 cập nhật theo thực tế: nhà cung cấp (Cloudflare Workers AI, DeepSeek, Cerebras), kết quả đo truy xuất và oracle, golden set và judge, thứ tự việc còn lại. Bản 5 thêm chế độ xử lý file đính kèm theo ngưỡng (nhồi thẳng hoặc RAG) và chiến lược test (mục 10A). Bản 3 thêm: thành phần RAG và nhật ký quyết định, đối chiếu hợp đồng với luật, bộ nhà cung cấp rẻ qua OpenRouter, adapter riêng cho từng thành phần, nguyên tắc eval khác model. Mục đích: tài liệu thiết kế để làm theo và để ôn phỏng vấn.
 Chỗ nào ghi **[kiểm tra]** là chưa xác minh, cần mở tài liệu hoặc thử thật trước khi dựa vào.
 
 ## 1. Mục tiêu và phạm vi
@@ -31,10 +31,10 @@ Caddy (HTTPS; "/" -> web tĩnh, "/api" -> api)
 API service (FastAPI)
    |- Auth và quota       -> Postgres
    |- Ingestion task      -> Qdrant
-   |- Agent runtime (LangGraph, sự kiện) -> Qdrant, DeepSeek, Langfuse
+   |- Agent runtime (LangGraph, sự kiện) -> Qdrant, DeepSeek, Cloudflare, Langfuse
 ```
 
-Triển khai: một VPS, Docker Compose gồm `caddy`, `web` (build tĩnh), `api`, `qdrant`, `postgres`. Chỉ mở cổng 80/443. Qdrant và Postgres nằm trong mạng nội bộ của Docker. Langfuse dùng bản Cloud (bản self-host nặng). Qdrant tự host bằng Docker (volume + snapshot). Embedding, reranker, LLM và đọc ảnh gọi qua API (OpenRouter, DeepSeek) nên VPS không cần GPU hay RAM lớn; mỗi thành phần nằm sau một cổng riêng (mục 4) nên đổi sang model tự host chỉ là đổi cấu hình.
+Triển khai: một VPS, Docker Compose gồm `caddy`, `web` (build tĩnh), `api`, `qdrant`, `postgres`. Chỉ mở cổng 80/443. Qdrant và Postgres nằm trong mạng nội bộ của Docker. Langfuse dùng bản Cloud (bản self-host nặng). Qdrant tự host bằng Docker (volume + snapshot). Embedding và reranker gọi Cloudflare Workers AI, LLM và đọc ảnh gọi DeepSeek (judge của eval gọi Cerebras) nên VPS không cần GPU hay RAM lớn; mỗi thành phần nằm sau một cổng riêng (mục 4) nên đổi sang model tự host chỉ là đổi cấu hình.
 
 ## 3. Thành phần và trách nhiệm
 
@@ -58,7 +58,7 @@ Mỗi tầng agentic (rewrite, decompose, rerank, web) có **cờ bật/tắt tr
 
 ### 3.4 Ingestion
 - Luật: script chạy một lần (offline), không phải tác vụ nền. Lấy chữ, parse Chương/Mục/Điều/Khoản/Điểm, kiểm tra đủ 220 điều, chunk, nhúng, ghi Qdrant.
-- Đính kèm: tác vụ nền trong API (BackgroundTasks hoặc hàng đợi nhẹ như arq). PDF lấy chữ trực tiếp; ảnh và PDF scan đi qua cổng `VisionOCR`: adapter chính gọi một mô hình đọc ảnh rẻ qua OpenRouter (chọn bằng vài ảnh hợp đồng thật, so lỗi chữ và lỗi số), adapter dự phòng là Tesseract tiếng Việt. DeepSeek chỉ dùng cho sinh câu trả lời, không giả định nó đọc được ảnh **[kiểm tra model vision cụ thể]**. Sau đó chọn chế độ theo **ngưỡng token** (cờ `attachment_mode`: `auto` mặc định, `rag`, `direct`):
+- Đính kèm: tác vụ nền trong API (BackgroundTasks hoặc hàng đợi nhẹ như arq). PDF lấy chữ trực tiếp; ảnh và PDF scan đi qua cổng `VisionOCR`: adapter chính gọi DeepSeek `deepseek-flash` (đã gọi thử, nhận ảnh), adapter dự phòng là Tesseract tiếng Việt. Đo trên 5 ảnh render từ tài liệu giả lập: CER 0,0013 so với 0,0204 của Tesseract; chưa đo trên ảnh chụp thật. Sau đó chọn chế độ theo **ngưỡng token** (cờ `attachment_mode`: `auto` mặc định, `rag`, `direct`):
   - Tổng token của các file đính kèm của người dùng trong cuộc chat **dưới ngưỡng** (đặt bằng cấu hình, khởi điểm vài chục nghìn token, điều chỉnh theo ngữ cảnh model và chi phí đo được): đưa nguyên văn đã chép (kèm số trang) vào ngữ cảnh ở vùng tách biệt, **không nhúng, không ghi Qdrant**. `search_attachment` không cần dùng.
   - **Trên ngưỡng**: làm sạch, chunk (hợp đồng chunk theo điều khoản), nhúng, ghi Qdrant gắn `user_id`, `doc_id`, `page`, `expires_at`; `search_attachment` truy xuất.
   - Chuyển chế độ tự động khi tổng token vượt hoặc giảm qua ngưỡng, tương tự cách Claude Projects và ChatGPT Enterprise xử lý file.
@@ -70,16 +70,17 @@ Mỗi tầng agentic (rewrite, decompose, rerank, web) có **cờ bật/tắt tr
 
 ## 4. Các cổng (ports) và bộ chuyển (adapters)
 
-Mỗi thành phần có **cổng riêng**, giao diện nhỏ (`typing.Protocol`). Không có adapter "tất cả trong một" cho một nhà cung cấp: cùng là OpenRouter nhưng embedding, rerank, LLM và đọc ảnh là bốn adapter độc lập, chỉ dùng chung một HTTP client (timeout, retry, đếm chi phí).
+Mỗi thành phần có **cổng riêng**, giao diện nhỏ (`typing.Protocol`). Không có adapter "tất cả trong một" cho một nhà cung cấp: cùng một nhà cung cấp (ví dụ Cloudflare cho embedding và rerank, DeepSeek cho LLM và đọc ảnh; hoặc thay bằng một adapter OpenRouter) nhưng mỗi việc là một adapter độc lập, chỉ dùng chung một HTTP client (timeout, retry, đếm chi phí).
 
 | Cổng | Việc | Adapter thật (dự kiến) | Adapter giả/so sánh |
 |---|---|---|---|
-| `Embedder` | `embed_query`, `embed_documents`, có `model_id`, `dim` | OpenRouter (bge-m3, Qwen3-Embedding) | bản giả xác định; model tiếng Việt tự host để so sánh |
-| `Reranker` | `rerank(query, docs, top_n)` | OpenRouter `/rerank` | `NoRerank` (giữ thứ tự), model tự host |
-| `SparseIndex` | BM25/sparse + bộ tách từ | Qdrant sparse hoặc BM25 trong bộ nhớ | bản giả |
+| `Embedder` | `embed_query`, `embed_documents`, có `model_id`, `dim` | Cloudflare Workers AI `@cf/baai/bge-m3` (1024 chiều), có cache | bản giả xác định; model khác để so sánh |
+| `Reranker` | `rerank(query, docs, top_n)` | Cloudflare `@cf/baai/bge-reranker-base` (mặc định tắt) | `NoRerank` (giữ thứ tự) |
+| `SparseIndex` | BM25 + bộ tách từ | BM25 trong bộ nhớ (âm tiết, hoặc `pyvi` thuộc nhóm `experiments`); mặc định không dùng | bản giả |
 | `VectorStore` | upsert, search, filter theo metadata | Qdrant (Docker) | in-memory |
-| `LLMClient` | sinh câu trả lời, gọi công cụ | DeepSeek | bản giả; model đắt làm đường tham chiếu |
-| `VisionOCR` | ảnh/PDF scan -> chữ | model vision rẻ qua OpenRouter | Tesseract |
+| `LLMClient` | sinh câu trả lời, gọi công cụ | DeepSeek `deepseek-flash` | bản giả; model đắt làm đường tham chiếu |
+| `VisionOCR` | ảnh/PDF scan -> chữ | DeepSeek `deepseek-flash` | Tesseract |
+| `Judge` | chấm câu trả lời (chỉ trong eval) | Cerebras `gpt-oss-120b` | bản giả |
 | `EventSink` | phát sự kiện | SSE, Langfuse | bản ghi lại cho test |
 | `Clock`, `FileStore` | thời gian, file tạm | thật | giả |
 
@@ -87,7 +88,7 @@ Một điểm lắp ráp duy nhất (composition root) tạo các adapter. Khôn
 
 Quy tắc để kiến trúc này có giá trị thật, không chỉ là hình thức:
 - Mỗi cổng có ít nhất hai adapter (thật hoặc giả), xem bảng trên.
-- Cấu hình chọn adapter **theo từng thành phần**, ví dụ `embedder: openrouter/bge-m3`, `reranker: none`, `llm: deepseek`, `ocr: tesseract`. Đổi một dòng, không sửa code.
+- Cấu hình chọn adapter **theo từng thành phần**, ví dụ `embedder: cloudflare`, `reranker: none`, `generator: deepseek`, `ocr: deepseek`. Đổi một dòng, không sửa code.
 - Agent và retrieval chỉ thấy giao diện; chỉ composition root biết adapter cụ thể.
 - Collection Qdrant ghi `embedder_id` và `dim`. Đổi embedder thì tạo collection mới và đánh chỉ mục lại, không trộn vector của hai model.
 - Chọn adapter bằng cấu hình. Điểm lắp ráp đọc config rồi tạo adapter, nên đổi model hay kho vector chỉ là đổi một dòng.
@@ -123,7 +124,7 @@ law_id, law_title, version, consolidated_doc_no, effective_date,
 chapter, section, article_no, article_title, clause_no, parent_id,
 text, amended_by (từ chú thích hợp nhất), source_url
 ```
-Vector: dense + sparse (BM25), gộp bằng RRF, sau đó rerank; từng tầng bật/tắt bằng cờ. Chọn thành phần cụ thể theo mục 6.4.
+Hiện chỉ dùng vector dense; sparse (BM25), gộp RRF và rerank nằm sau cờ và đang tắt. Chọn thành phần cụ thể theo mục 6.4.
 Thêm trường `refs` (danh sách điều được dẫn tới trong văn bản, như "theo Điều 36") để theo tham chiếu chéo (mục 8.2).
 
 ### 6.2 Qdrant: `attachments`
@@ -145,19 +146,31 @@ Nguyên tắc: **chốt mặc định có lý do, rồi để eval quyết đị
 
 Mặc định và ứng viên:
 - **Chunking:** mỗi Điều một chunk, bắt đầu bằng tiêu đề điều và chương; điều quá dài tách theo Khoản, giữ `parent_id`. Thí nghiệm sau: parent-child.
-- **Embedding:** ứng viên gọi qua OpenRouter: bge-m3 và Qwen3-Embedding (OpenRouter có endpoint embeddings riêng và liệt kê các model này; danh sách đầy đủ lấy bằng `GET /api/v1/embeddings/models`). Ứng viên tự host để so sánh: `AITeamVN/Vietnamese_Embedding` (tinh chỉnh từ BGE-M3, Apache 2.0, 1024 chiều, tối đa 2048 token) và `bqbbao6/vietnamese-legal-embedding` (nền multilingual-e5-base, cần tiền tố `query:`/`passage:`). Model tiếng Việt chuyên biệt không bắt buộc; chỉ giữ nếu đo thấy đáng.
+- **Embedding:** đang dùng `@cf/baai/bge-m3` trên Cloudflare Workers AI; chưa so với model khác. Ứng viên để so sau: model khác trên một adapter thay được (ví dụ OpenRouter với Qwen3-Embedding), hoặc tự host `AITeamVN/Vietnamese_Embedding` (tinh chỉnh từ BGE-M3, Apache 2.0, 1024 chiều, tối đa 2048 token) và `bqbbao6/vietnamese-legal-embedding` (nền multilingual-e5-base, cần tiền tố `query:`/`passage:`). Model tiếng Việt chuyên biệt không bắt buộc; chỉ giữ nếu đo thấy đáng.
 - **Sparse/BM25:** thử hai kiểu token: theo âm tiết (kèm chuẩn hóa Unicode) và theo từ đã tách (pyvi hoặc underthesea). Vấn đề tách từ còn tranh cãi trong tài liệu, nên phải đo. Kiểm tra bộ tách mặc định của Qdrant/fastembed với tiếng Việt **[kiểm tra]**.
 - **Hybrid:** so dense, sparse, hybrid RRF. Một nghiên cứu về luật lao động Việt Nam báo hybrid RRF kém dense trong bối cảnh của họ (truy vấn tiếng Anh sang văn bản tiếng Việt), nên không giả định hybrid luôn tốt hơn.
-- **Rerank:** OpenRouter có endpoint `POST /api/v1/rerank` (ví dụ `cohere/rerank-v3.5`); so với `NoRerank` và với model tự host (`AITeamVN/Vietnamese_Reranker`, khoảng 2,3 GB). Danh sách model rerank hiện có và giá **[kiểm tra]**. Lấy khoảng 20 ứng viên, rerank xuống 5-8.
+- **Rerank:** `@cf/baai/bge-reranker-base` đã đo (bảng dưới), mặc định tắt. Ứng viên khác: adapter rerank của nhà cung cấp khác (ví dụ OpenRouter) hoặc tự host `AITeamVN/Vietnamese_Reranker` (khoảng 2,3 GB).
 - **Tham số khác (đo rồi chốt):** số ứng viên, ngưỡng điểm để từ chối (hiệu chỉnh trên nhóm ngoài phạm vi), cách ghép ngữ cảnh (tiêu đề, văn bản, điều được dẫn tới), chuẩn hóa vector theo đúng model.
 
-Bộ nhà cung cấp rẻ làm mặc định: Qdrant tự host (Docker), embedding và rerank rẻ qua OpenRouter, DeepSeek sinh câu trả lời, model vision nhỏ cho OCR. Giá và giới hạn tốc độ **[kiểm tra]**. Giả thuyết đo được: stack rẻ cho chất lượng gần stack đắt nhờ chunking, metadata, viết lại câu hỏi và ngưỡng từ chối tốt. Nếu số liệu không ủng hộ thì ghi đúng kết quả, không chỉnh cho đẹp.
+Bộ nhà cung cấp mặc định: Qdrant tự host (Docker), embedding và rerank trên Cloudflare Workers AI, DeepSeek sinh câu trả lời và đọc ảnh, Cerebras làm judge. Giá và giới hạn lấy từ cấu hình, xem lại trước khi mở cho người dùng. Giả thuyết đo được: stack rẻ cho chất lượng gần stack đắt nhờ chunking, metadata, viết lại câu hỏi và ngưỡng từ chối tốt. Nếu số liệu không ủng hộ thì ghi đúng kết quả, không chỉnh cho đẹp.
 
 Quy trình chọn (khoảng một ngày):
 1. Tạo bộ gold truy xuất (câu hỏi -> điều luật đúng).
 2. Lưới nhỏ: chunking x embedding x (có/không sparse) x (có/không rerank). Thêm một cấu hình **đắt làm đường tham chiếu** (embedding lớn, reranker mạnh, LLM mạnh) chỉ chạy trên golden set để biết mức trần.
 3. Chọn theo recall@k, MRR, độ trễ p50/p95, chi phí cho 1.000 câu hỏi. Tách tập dev và tập test; không chỉnh tham số trên tập test.
 4. Đóng băng cấu hình, ghi vào `docs/rag-decision-log.md`: ngày, ứng viên, số liệu, lựa chọn, lý do, giới hạn (golden set nhỏ nên chênh lệch bé chưa có ý nghĩa thống kê).
+
+**Kết quả đo đến 09/12/2026** (22 câu dev có điều nhãn, chi tiết ở `docs/rag-decision-log.md`). Dense baseline, recall@5 / @10 / @20 / @50: 0,595 / 0,640 / 0,746 / 0,898.
+
+| Thử nghiệm | Kết quả | Cờ và mặc định | Quyết định |
+|---|---|---|---|
+| Rerank `bge-reranker-base` | recall@5 0,580, @10 0,674 | `reranker_provider=none` | Không giúp, tắt |
+| Viết lại câu hỏi (`rewrite-v1`) | recall@5 0,633 / 0,625 | `rewrite_mode=off` | Giúp nhẹ, chưa đủ ý nghĩa, tắt. `rewrite-v2` chưa đo |
+| BM25, hybrid RRF | hybrid recall@5 0,617 (âm tiết), 0,580 (từ); BM25 một mình thấp hơn | `retrieval_mode=dense`, `sparse_tokenizer` | Không giúp, giữ dense |
+| Kéo điều được dẫn chiếu | +0,03 so với dense lấy cùng số điều | chưa có cờ, mới đo offline | Tắt |
+| Oracle context | điểm mềm 0,90 so với 0,63 của dense (17 câu) | chỉ dùng trong eval | **Truy hồi là nút thắt** |
+
+Giới hạn: tập dev nhỏ, nhãn dev chưa duyệt; chênh lệch bé chưa có ý nghĩa thống kê.
 
 ## 7. Luồng sự kiện (SSE, theo khối)
 
@@ -261,12 +274,12 @@ Eval riêng: vài hợp đồng mẫu tự soạn (có điều khoản cố tìn
 
 ## 9. Đánh giá (eval)
 
-Golden set khoảng 50 câu, mỗi mẫu gồm: `id`, nhóm, câu hỏi, (tài liệu đính kèm nếu có), đáp án mong đợi, các điều luật phải được trích, ghi chú.
+Golden set 50 câu: **dev 26** và **test 24**. Test đóng băng ngày 09/12/2026, tất cả `verified: true`, có mã SHA-256 (`eval/golden/TEST_FROZEN.md`, `scripts/golden_freeze.py`); chỉ chạy một lần ở cuối. Nhãn dev chưa duyệt. Mỗi mẫu gồm: `id`, nhóm, câu hỏi, (tài liệu đính kèm nếu có), hành vi mong đợi, `key_points`, `must_not_say`, các điều luật phải được trích.
 
-Nhóm: tra luật (15), tính toán (10), hỏi về tài liệu đính kèm (10), hiệu lực theo thời gian (5), ngoài phạm vi (10). Ưu tiên câu hỏi thật, có tách tập dev và tập test.
+Nhóm: A tra luật, B tính toán, C hỏi về tài liệu đính kèm, D hiệu lực theo thời gian, E ngoài phạm vi. Số câu dev/test: A 9/6, B 6/4, C 3/7, D 2/3, E 6/4. Ưu tiên câu hỏi thật.
 
 Chỉ số:
-- Truy xuất: recall@k, MRR.
+- Truy xuất: recall@k theo điều, MRR; kèm **core recall** (chỉ tính điều chính, vai trò ghi ở `eval/golden/article_roles_dev.jsonl`) làm số bổ sung. Vai trò được quyết sau khi đã thấy thứ hạng nên core recall có thể lạc quan.
 - Công cụ: gọi đúng công cụ, đúng tham số, đúng số.
 - Câu trả lời: faithfulness (bám căn cứ), có trích dẫn đúng điều.
 - Từ chối đúng (nhóm ngoài phạm vi) và tỉ lệ từ chối nhầm.
@@ -283,13 +296,26 @@ Nguyên tắc:
 - Tự đọc 15-20 ca sai và ghi nguyên nhân vào tài liệu này.
 - Tự kiểm tay code tính metric trên vài ví dụ nhỏ.
 
+### 9.1 Judge (`judge-v2`)
+
+- Judge là Cerebras `gpt-oss-120b`, khác generator (DeepSeek). Chấm `behavior_ok`, từng `key_point` (covered, partial, missing; phải dẫn nguyên văn câu trả lời), `must_not_say`, `citations_ok`.
+- Số chính: `behavior_ok` và **điểm mềm** trên ý bắt buộc (covered 1, partial 0,5, missing 0). `overall` pass/fail chỉ là số phụ.
+- Hiệu chỉnh trên 20 câu dev qua hai vòng (10 câu cho `judge-v1`, 10 câu khác cho `judge-v2`). **Người chấm đối chiếu là Claude theo ủy quyền của chủ dự án, chưa có người duyệt.** `judge-v2` trên 10 câu của nó: `behavior_ok` 10/10, điểm mềm trung bình lệch 0,01.
+- **Dùng cho `behavior_ok` và điểm mềm. Chưa dùng cho `citations_ok` và `must_not_say`** (chưa chứng minh được là bắt được lỗi).
+- Lỗi đã biết: q201 ý 3 bị chấm `missing` dù câu trả lời có nêu. Cách so dẫn chứng đã được nới (dấu đầu dòng, hoa thường, khoảng trắng) sau các số đo nói trên.
+
+### 9.2 Kết quả oracle context
+
+Đưa đúng nguyên văn các điều nhãn vào ngữ cảnh, giữ nguyên generator và prompt, 17 câu dev (bỏ câu đính kèm và nhóm D): điểm mềm **0,90 so với 0,63** của dense-only; nhóm A 0,91 so với 0,45. Kết luận: lỗi chính nằm ở truy hồi. Oracle là cận trên (không có điều gây nhiễu).
+
 ## 10. Bảo mật và riêng tư
 
 - Nội dung file đính kèm là **không đáng tin**: coi là dữ liệu, không phải chỉ thị. Đưa vào prompt ở vùng tách biệt, `guard_input` và `guard_output` kiểm tra, có test prompt injection qua tài liệu.
 - Hợp đồng chứa thông tin cá nhân: chỉ đính kèm khi đã đăng nhập, tự xóa sau thời hạn, không ghi nội dung vào log hay Langfuse, nhắc người dùng che thông tin nhạy cảm.
 - Truy vấn kho đính kèm luôn lọc `user_id` (có test).
 - Khóa LLM chỉ ở server. Client không bao giờ thấy.
-- Embedding, rerank, đọc ảnh gọi bên thứ ba nên nội dung hợp đồng rời khỏi server của mình. Bật tùy chọn của OpenRouter để chặn nhà cung cấp lưu hoặc dùng dữ liệu để huấn luyện **[kiểm tra tên tùy chọn và nhà cung cấp phía sau]**, và nói rõ trong chính sách hiển thị trên giao diện.
+- Nội dung hợp đồng rời khỏi server của mình: tới **DeepSeek** (đọc ảnh, sinh câu trả lời) và **Cloudflare** (embedding, rerank khi bật). **Phải đọc chính sách lưu và dùng dữ liệu của cả hai trước khi có người dùng thật** **[kiểm tra]**, và nói rõ trong chính sách hiển thị trên giao diện. Cerebras chỉ dùng cho eval.
+- Tài liệu mẫu hiện nay (`eval/golden/attachments/`) là tài liệu giả lập, không chứa dữ liệu của người thật.
 - Rate limit theo IP và theo người dùng, giới hạn dung lượng và số trang, hạn mức chi phí toàn cục mỗi ngày.
 - Cookie phiên httpOnly, chung domain với web (không cần CORS rộng).
 - Đăng nhập Google: phát triển dùng `http://localhost` làm redirect URI (không cần domain); production cần domain HTTPS và chuyển màn hình đồng ý từ Testing sang production trước khi cho người ngoài vào **[kiểm tra điều khoản hiện hành]**.
@@ -327,7 +353,7 @@ CI: lint, kiểu, tầng 1-3-4 mỗi lần đẩy; tầng 2 thật và tầng 5 
 ## 11. Độ tin cậy và vận hành
 
 - `restart: unless-stopped`, endpoint `/health`, giám sát uptime miễn phí ping `/health`.
-- LLM, embedding, rerank, OCR: timeout, retry có giới hạn, model dự phòng cho từng cổng; OpenRouter thêm một điểm có thể hỏng và một chặng độ trễ. Thông báo rõ khi hết lượt hoặc lỗi.
+- LLM, embedding, rerank, OCR: timeout, retry có giới hạn, model dự phòng cho từng cổng; mỗi nhà cung cấp là thêm một điểm có thể hỏng và một chặng độ trễ. Thông báo rõ khi hết lượt hoặc lỗi.
 - Qdrant: snapshot định kỳ ra ổ ngoài hoặc đối tượng lưu trữ; kho luật tái tạo được từ script nạp.
 - Câu hỏi gợi ý bấm sẵn, cache câu trả lời của chúng.
 - Trước khi ghi link vào CV: thử từ điện thoại, mạng khác, và sau vài giờ không ai dùng.
@@ -335,6 +361,7 @@ CI: lint, kiểu, tầng 1-3-4 mỗi lần đẩy; tầng 2 thật và tầng 5 
 
 ## 12. Quyết định và đánh đổi
 
+- **LangGraph chỉ điều phối, ports và schema SSE giữ nguyên; không dùng retriever hay vector store của LangChain.**
 - **SSE thay WebSocket:** luồng một chiều, đơn giản, đủ dùng. gRPC bỏ vì trình duyệt cần lớp trung gian.
 - **Sự kiện tự định nghĩa:** FE không phụ thuộc LangGraph hay nhà cung cấp LLM, dễ test.
 - **Không dùng Kafka:** một hợp đồng cho mỗi người dùng là việc nhỏ, tác vụ nền đơn giản là đủ. Kafka chỉ đáng khi tải lớn, nhiều bên tiêu thụ, hoặc cần phát lại sự kiện. Học Kafka riêng bằng bài thực hành nhỏ.
@@ -351,16 +378,18 @@ CI: lint, kiểu, tầng 1-3-4 mỗi lần đẩy; tầng 2 thật và tầng 5 
 
 ## 13. Câu hỏi mở cần kiểm tra
 
-1. Model vision cụ thể cho OCR (rẻ, đọc tốt tiếng Việt, số liệu hợp đồng), so với Tesseract.
-2. Danh sách và giá model embedding, rerank trên OpenRouter; hỗ trợ tiếng Việt của từng model (đo bằng golden set).
-3. Tùy chọn chặn lưu/huấn luyện dữ liệu của OpenRouter và chính sách của nhà cung cấp phía sau.
+1. ~~Model vision cụ thể cho OCR.~~ Đã trả lời: `deepseek-flash`, Tesseract dự phòng (mới đo trên ảnh render).
+2. ~~Model embedding, rerank và nhà cung cấp.~~ Đã trả lời: `bge-m3` trên Cloudflare; rerank tắt. Chưa so với model embedding khác.
+3. Chính sách lưu và dùng dữ liệu của DeepSeek và Cloudflare.
 4. Bộ tách từ cho BM25 và cách Qdrant xử lý tiếng Việt.
 5. Công thức 3 công cụ tính: đối chiếu từng điều trong văn bản hợp nhất.
 6. Giấy phép và định dạng các bộ dữ liệu tiếng Việt định mượn làm một phần golden set.
 7. Thư viện đọc SSE phía client, cấu hình Caddy/gzip để SSE xả liền, và đăng nhập Google khi FE và BE tách.
 8. Nguồn tải văn bản hợp nhất chính thức và điều khoản sử dụng của trang nguồn.
-9. Mức đồng thuận giữa LLM judge và nhãn tay đủ cao chưa.
+9. ~~Mức đồng thuận giữa LLM judge và nhãn tay đủ cao chưa.~~ Đã trả lời một phần (mục 9.1): đủ cho `behavior_ok` và điểm mềm; người chấm là Claude, chưa có người duyệt.
 10. Giá trị ngưỡng token cho `attachment_mode: auto` và ngữ cảnh tối đa của model chat dùng thật.
+11. Tool calling với DeepSeek (cần cho agent): định dạng, độ ổn định.
+12. Giới hạn neurons của Cloudflare (gói miễn phí 10.000 mỗi ngày UTC): đủ cho lưu lượng thật và việc nhúng file đính kèm không, hết hạn mức thì xử lý thế nào.
 
 ## 14. Cấu trúc repo đề xuất
 
@@ -371,7 +400,7 @@ labour-law-assistant/
       app/            main, auth, quota, chat, upload, feedback, health
       agent/          graph, nodes, tools, prompts
       ports/          LLMClient, Embedder, Reranker, SparseIndex, VectorStore, VisionOCR, EventSink, Clock, FileStore
-      adapters/       deepseek, openrouter_embedder, openrouter_reranker, openrouter_vision, qdrant, tesseract, sse, langfuse, fakes
+      adapters/       providers (deepseek, cloudflare, cerebras), qdrant, bm25, tesseract, sse, langfuse, fakes
       ingestion/      law parser, attachment pipeline
       events/         schema (Pydantic union)
       tests/
@@ -386,15 +415,18 @@ labour-law-assistant/
   README.md
 ```
 
-## 15. Ánh xạ sang kế hoạch 10 ngày
+## 15. Thứ tự việc
 
-- Ngày 1-2: parse luật, schema metadata (kể cả `refs`), golden set. Kiểm tra chất lượng dữ liệu bằng script: đủ 220 điều, 17 chương, không chunk rỗng, soi tay 15-20 điều, kiểm `amended_by`. Cổng và adapter giả cho các thành phần chính.
-- Ngày 3-4: truy xuất baseline, bộ chạy eval truy xuất, chạy lưới chọn embedding/chunking/sparse/rerank (mục 6.4) và ghi nhật ký quyết định, sinh câu trả lời có trích dẫn, Langfuse.
-- Ngày 5: agent, giao diện `Tool` chuẩn, công cụ tính, `get_article`, luồng đính kèm (PDF, ảnh qua VisionOCR), EventSink và schema sự kiện theo khối, sinh kiểu TypeScript.
-- Ngày 6: viết lại và tách câu hỏi, thí nghiệm chunking, đọc ca sai.
-- Ngày 7: `check_contract` (chạy song song, sự kiện lồng, hợp đồng mẫu và nhãn tay), đo thêm.
-- Ngày 8: guardrails, từ chối, chạy eval cuối, biểu đồ chất lượng so với chi phí.
-- Ngày 9: FE, auth, quota, deploy, giám sát.
-- Ngày 10: README, GIF, CV, ôn phỏng vấn. Hạn cứng: chưa xong thì chốt phần đang có.
+Đã xong: cổng và adapter giả, bộ tách luật và golden set, lát cắt dọc (truy xuất, trả lời có trích dẫn, SSE), eval truy xuất, judge, oracle context.
+
+Còn lại, theo thứ tự:
+1. Nạp `pending_amendments` để cảnh báo luật sắp thay đổi.
+2. Chế độ `direct` cho file đính kèm.
+3. Agentic search (LangGraph).
+4. Công cụ tính.
+5. Chốt contract SSE và API.
+6. FE.
+7. Chạy tập test **một lần** ở cuối.
+8. README.
 
 Thứ tự cắt nếu trễ: trang Độ tin cậy (đưa vào README), lịch sử chat, thí nghiệm parent-child, tách câu hỏi, ảnh (chỉ giữ PDF), `check_contract` chạy tuần tự thay vì song song. Không cắt eval.

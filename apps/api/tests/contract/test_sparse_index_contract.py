@@ -4,13 +4,19 @@ from collections.abc import Callable
 
 import pytest
 
+from adapters.bm25 import BM25Index, syllables
 from adapters.fakes.sparse_index import InMemorySparseIndex
+from adapters.pyvi_words import words
 from ports.sparse_index import SparseIndex
 
-ADAPTERS: list[Callable[[], SparseIndex]] = [InMemorySparseIndex]
+ADAPTERS: list[Callable[[], SparseIndex]] = [
+    InMemorySparseIndex,
+    lambda: BM25Index(syllables),
+    lambda: BM25Index(words),
+]
 
 
-@pytest.fixture(params=ADAPTERS, ids=["memory"])
+@pytest.fixture(params=ADAPTERS, ids=["memory", "bm25-syllable", "bm25-word"])
 def index(request: pytest.FixtureRequest) -> SparseIndex:
     factory: Callable[[], SparseIndex] = request.param
     return factory()

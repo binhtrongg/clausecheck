@@ -10,6 +10,7 @@ Bộ câu hỏi dùng để đo chất lượng của ClauseCheck (xem `docs/DES
 |---|---|
 | `questions.jsonl` | Câu hỏi và nhãn mô tả. Mỗi dòng một câu. Không chứa URL nguồn. |
 | `labels.jsonl` | Nhãn đáp án, ghép với câu hỏi theo `id`: điều luật cần trích, ý bắt buộc, hành vi mong đợi. |
+| `article_roles_dev.jsonl` | Vai `core`/`supporting` của từng điều nhãn, chỉ cho câu dev, để tính core recall (số bổ sung). `reviewed: false` nghĩa là còn để mặc định `core`. |
 | `TEST_FROZEN.md` | Danh sách 24 câu test đóng băng, mã băm và nhật ký thay đổi. |
 | `attachments/` | Tài liệu mẫu tự soạn, hư cấu, cho câu nhóm C (trường `attachments`). |
 | `doc_findings.md` | Tổng hợp vấn đề trong tài liệu đính kèm theo nhãn nhóm C. |

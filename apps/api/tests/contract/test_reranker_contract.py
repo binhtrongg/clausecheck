@@ -1,16 +1,43 @@
 """Contract tests shared by every Reranker adapter. Add new adapters to ADAPTERS."""
 
+import json
 from collections.abc import Callable
+from datetime import UTC, datetime
 
+import httpx
 import pytest
 
+from adapters.fakes.clock import FixedClock
 from adapters.no_rerank import NoRerank
+from adapters.providers.cloudflare import CloudflareReranker
+from adapters.providers.http import ProviderHttp
+from adapters.providers.usage import Caps, UsageMeter
 from ports.reranker import Reranker
 
-ADAPTERS: list[Callable[[], Reranker]] = [NoRerank]
+
+def _score_by_position(request: httpx.Request) -> httpx.Response:
+    count = len(json.loads(request.content)["contexts"])
+    scores = [{"id": i, "score": 1 / (i + 1)} for i in range(count)]
+    meta = {"cost_metric_value_1": 1, "neurons": 0.1}
+    return httpx.Response(200, json={"result": {"response": scores, "meta": meta}})
 
 
-@pytest.fixture(params=ADAPTERS, ids=["none"])
+def _cloudflare_stubbed() -> Reranker:
+    clock = FixedClock(datetime(2026, 12, 8, tzinfo=UTC))
+    return CloudflareReranker(
+        ProviderHttp(httpx.AsyncClient(transport=httpx.MockTransport(_score_by_position))),
+        UsageMeter(clock, Caps(1, 1, 1), None),
+        base_url="http://cf/ai",
+        model_id="@cf/r",
+        neurons_per_mtok=1,
+        usd_per_mtok=1,
+    )
+
+
+ADAPTERS: list[Callable[[], Reranker]] = [NoRerank, _cloudflare_stubbed]
+
+
+@pytest.fixture(params=ADAPTERS, ids=["none", "cloudflare"])
 def reranker(request: pytest.FixtureRequest) -> Reranker:
     factory: Callable[[], Reranker] = request.param
     return factory()
