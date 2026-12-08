@@ -1,0 +1,15 @@
+# Set SITE_ADDRESS to a domain in production (Caddy then issues HTTPS automatically).
+{$SITE_ADDRESS:localhost} {
+	# SSE: flush every chunk immediately, and never compress the API stream here.
+	handle /api/* {
+		reverse_proxy api:8000 {
+			flush_interval -1
+		}
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
