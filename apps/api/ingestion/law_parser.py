@@ -216,15 +216,8 @@ def parse(
             c.text = " ".join(c.text.split())
             for p in c.points:
                 p.text = " ".join(p.text.split())
-        art.refs = sorted(
-            {
-                int(num)
-                for num, tail in CROSS_REF.findall(_article_full_text(art))
-                if not tail or INTERNAL_MARK.search(tail)  # skip refs to other laws
-            }
-        )
+        art.refs = find_refs(_article_full_text(art))
 
-    # Build amendment records from footnotes and attach them to clauses (or articles).
     for art in articles:
         for number in art.footnote_refs:
             _amendment(amendments_by_no, footnotes, number)
@@ -266,6 +259,17 @@ def _amendment(
             effective_dates=dates,
         )
     return store[number]
+
+
+def find_refs(text: str) -> list[int]:
+    """Article numbers this text cites in this law. References to other laws are skipped."""
+    return sorted(
+        {
+            int(num)
+            for num, tail in CROSS_REF.findall(text)
+            if not tail or INTERNAL_MARK.search(tail)
+        }
+    )
 
 
 def _article_full_text(art: Article) -> str:
