@@ -22,28 +22,26 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "apps/api"))
 
-from ingestion.law_parser import parse
-from ingestion.law_pdf import read_pdf
-
-RAW_PDF = ROOT / "data/laws/raw/18-vbhn-vpqh-2026.pdf"
-OUT_DIR = ROOT / "data/laws/parsed"
+from ingestion.extract.pdf import read_pdf
+from ingestion.parse.parser import parse
+from ingestion.paths import PARSED_DIR, RAW_LAW_PDF
 
 
 def main() -> int:
-    if not RAW_PDF.exists():
-        print(f"missing source file: {RAW_PDF}", file=sys.stderr)
+    if not RAW_LAW_PDF.exists():
+        print(f"missing source file: {RAW_LAW_PDF}", file=sys.stderr)
         return 1
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    PARSED_DIR.mkdir(parents=True, exist_ok=True)
 
-    content = read_pdf(RAW_PDF)
+    content = read_pdf(RAW_LAW_PDF)
     articles, amendments, unattached = parse(content.body_lines, content.footnotes)
     by_no = {a.footnote_no: a for a in amendments}
 
-    with (OUT_DIR / "articles.jsonl").open("w", encoding="utf-8") as fh:
+    with (PARSED_DIR / "articles.jsonl").open("w", encoding="utf-8") as fh:
         for art in articles:
             fh.write(json.dumps(asdict(art), ensure_ascii=False) + "\n")
 
-    with (OUT_DIR / "footnotes.jsonl").open("w", encoding="utf-8") as fh:
+    with (PARSED_DIR / "footnotes.jsonl").open("w", encoding="utf-8") as fh:
         for number in sorted(content.footnotes):
             amend = by_no.get(number)
             record = {
@@ -53,7 +51,7 @@ def main() -> int:
             }
             fh.write(json.dumps(record, ensure_ascii=False) + "\n")
 
-    (OUT_DIR / "body.txt").write_text(
+    (PARSED_DIR / "body.txt").write_text(
         "\n".join(content.body_lines) + "\n", encoding="utf-8"
     )
 

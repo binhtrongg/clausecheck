@@ -1,10 +1,12 @@
 """Regression tests for the law parser. Each test pins a bug found while parsing the real PDF."""
 
-from ingestion.law_parser import clean_title, parse
-from ingestion.law_pdf import _merge_split_digits
+from ingestion.parse.model import Amendment, Article
+from ingestion.parse.parser import clean_title, parse
 
 
-def _parse(lines: list[str], footnotes: dict[int, str] | None = None):  # type: ignore[no-untyped-def]
+def _parse(
+    lines: list[str], footnotes: dict[int, str] | None = None
+) -> tuple[list[Article], list[Amendment], list[int]]:
     return parse(lines, footnotes or {})
 
 
@@ -123,6 +125,53 @@ def test_clause_marker_yields_structured_amendment() -> None:
     assert "Khoản này được sửa đổi" in clause.amendments[0].raw_text
 
 
+def test_article_title_wrapped_onto_next_line_is_kept_whole() -> None:
+    # Bug: "Điều 36" kept only "...của người sử" and put "dụng lao động" into the body.
+    lines = [
+        "Điều 1. Quyền đơn phương chấm dứt hợp đồng lao động của người sử",
+        "dụng lao động",
+        "1. Người sử dụng lao động có quyền đơn phương chấm dứt.",
+    ]
+    articles, _, _ = _parse(lines)
+    assert articles[0].article_title == (
+        "Quyền đơn phương chấm dứt hợp đồng lao động của người sử dụng lao động"
+    )
+    assert articles[0].text == ""
+
+
+def test_quoted_provision_of_another_law_is_kept_as_text_not_structure() -> None:
+    # Bug: clauses quoted from the amended social insurance law became clauses 2-4 of Điều 219.
+    lines = [
+        "Điều 1. Sửa đổi một số điều của các luật",
+        "1. Sửa đổi, bổ sung một số điều của Luật Bảo hiểm xã hội:",
+        "a) Sửa đổi, bổ sung Điều 54 như sau:",
+        "“Điều 54. Điều kiện hưởng lương hưu",
+        "1. Người lao động quy định tại khoản 1 Điều 2 của Luật này.",
+        "2. Điều kiện khác.”;",
+        "2. Sửa đổi, bổ sung Điều 32 của Bộ luật Tố tụng dân sự.",
+    ]
+    articles, _, _ = _parse(lines)
+    art = articles[0]
+    assert [c.clause_no for c in art.clauses] == ["1", "2"]
+    assert art.clauses[1].text == "Sửa đổi, bổ sung Điều 32 của Bộ luật Tố tụng dân sự."
+    assert "Điều 54. Điều kiện hưởng lương hưu" in art.clauses[0].points[0].text
+    assert art.refs == []  # "Điều 54" and "Điều 32" name another law's provisions
+
+
+def test_wrapped_title_line_starting_with_a_number_is_kept() -> None:
+    # Bug: "Điều 147" lost "15 tuổi đến chưa đủ 18 tuổi" because the line starts with a digit.
+    lines = [
+        "Điều 1. Công việc cấm sử dụng người lao động từ đủ",
+        "15 tuổi đến chưa đủ 18 tuổi",
+        "1. Cấm sử dụng người lao động làm các việc nặng.",
+    ]
+    articles, _, _ = _parse(lines)
+    assert articles[0].article_title == (
+        "Công việc cấm sử dụng người lao động từ đủ 15 tuổi đến chưa đủ 18 tuổi"
+    )
+    assert [c.clause_no for c in articles[0].clauses] == ["1"]
+
+
 def test_references_to_other_laws_are_excluded() -> None:
     lines = [
         "Điều 1. A",
@@ -130,15 +179,3 @@ def test_references_to_other_laws_are_excluded() -> None:
     ]
     articles, _, _ = _parse(lines)
     assert articles[0].refs == [36]
-
-
-def test_split_digits_are_merged_into_one_footnote_number() -> None:
-    # Bug: footnote 22 was drawn as two glyph runs "2" and "2" and read as footnote 2.
-    words = [
-        {"text": "a)", "size": 14.0, "x0": 113.0, "x1": 120.0},
-        {"text": "2", "size": 9.0, "x0": 124.0, "x1": 128.0},
-        {"text": "2", "size": 9.0, "x0": 128.5, "x1": 132.5},
-        {"text": "Thành", "size": 14.0, "x0": 137.0, "x1": 160.0},
-    ]
-    merged = _merge_split_digits(words)
-    assert [w["text"] for w in merged] == ["a)", "22", "Thành"]

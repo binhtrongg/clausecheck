@@ -15,14 +15,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "apps/api"))
 
-from ingestion.quality import run_checks
-
-PARSED = ROOT / "data/laws/parsed"
+from ingestion.check.quality import run_checks
+from ingestion.paths import PARSED_DIR
 
 
 def main() -> int:
-    articles_file = PARSED / "articles.jsonl"
-    footnotes_file = PARSED / "footnotes.jsonl"
+    articles_file = PARSED_DIR / "articles.jsonl"
+    footnotes_file = PARSED_DIR / "footnotes.jsonl"
     if not articles_file.exists():
         print("run scripts/ingest_law.py first", file=sys.stderr)
         return 1

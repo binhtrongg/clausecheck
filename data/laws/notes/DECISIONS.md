@@ -45,6 +45,15 @@ Kiểm tra: tập số chú thích trong thân điều bằng đúng tập số 
 - 1.003 đoạn khoản và điểm đều **khớp nguyên văn** với văn bản gốc. Không có chữ nào bị mất hoặc thêm.
 - Viện dẫn: loại các viện dẫn sang luật khác (ví dụ "Điều 328 của Bộ luật Tố tụng hình sự"). Ví dụ Điều 36 có viện dẫn 16, 31, 169, đã đối chiếu.
 
+## 6a. Quy tắc bổ sung sau review PR #2
+
+- Tiêu đề điều dài xuống dòng: dòng tiếp theo được nối vào tiêu đề khi tiêu đề chưa có khoản nào và dòng đó bắt đầu bằng chữ thường hoặc bằng số kèm chữ ("15 tuổi…", Điều 147). Khoản luôn có dấu chấm sau số ("1. Cấm…") nên không bị nhầm. Điều 36, 147 và 219 có test trên PDF thật.
+- Đoạn trích dẫn của luật khác (mở bằng “ và đóng bằng ”) được **giữ làm nội dung** của điều chứa nó (ví dụ phần trích của Điều 219 nằm trong điểm a khoản 1). Không đọc đánh số trong đoạn trích thành khoản của điều này. Test kiểm toàn bộ dòng thân của Điều 219 khớp từng ký tự với nội dung đã parse.
+- Viện dẫn tới luật khác bị loại: nội dung trong “…”, tail "của Bộ luật/Luật …", và viện dẫn đứng ngay sau lệnh sửa đổi ("Sửa đổi, bổ sung Điều X", "Bãi bỏ khoản Y Điều X") ở đầu câu. Viện dẫn trong câu thường có "sửa đổi" (ví dụ "Việc sửa đổi nội quy theo Điều 118") vẫn được giữ.
+- Viện dẫn liệt kê ("các điều 35, 36 và 37") được lấy đủ.
+- Chú thích cấp chương (scope "chapter") áp dụng cho mọi điều cùng chương.
+- 29 trên 220 điều dài hơn 1500 ký tự khi tính tiêu đề. Điều 219 (khoản 1 và 2) và 36, 174 có chunk khoản trên 1500 ký tự. Cần kiểm tra giới hạn đầu vào của embedder trước khi chọn, không tự cắt nhỏ ở bước này.
+
 ## 7. Chưa làm
 
 - Bản quyền văn bản trước khi công khai repo: còn [kiểm tra].
@@ -52,7 +61,7 @@ Kiểm tra: tập số chú thích trong thân điều bằng đúng tập số 
 
 ## 8. Luật đã thông qua nhưng chưa có hiệu lực
 
-- Luật số 52/2026/QH16, thông qua 21/11/2026, hiệu lực 01/03/2027. Sửa Bộ luật Lao động và bốn luật khác. Ghi trong `data/laws/pending_amendments.json`, **không** gộp vào `amendments` của văn bản hợp nhất.
+- Luật số 52/2026/QH16, thông qua 21/11/2026, hiệu lực 01/03/2027. Sửa Bộ luật Lao động và bốn luật khác. Ghi trong `data/laws/notes/pending_amendments.json`, **không** gộp vào `amendments` của văn bản hợp nhất.
 - Các điều liên quan: 112 (nghỉ lễ, tết), 73 (thương lượng tập thể), 151 (lao động nước ngoài), 202 (đình công), và Mục 5 (cho thuê lại, Điều 52–58). Chỉ đã đối chiếu tiêu đề điều trong văn bản hợp nhất; nội dung sửa đổi chưa xác minh.
 - Trạng thái: **chưa xác minh bản văn chính thức**. Số hiệu và ngày thông qua khớp giữa các nguồn thứ cấp (thuvienphapluat.vn, luatvietnam.vn, VASEP). Phải đối chiếu Điều 1 của luật này trước khi trả lời như đã xác nhận.
 - Cách dùng khi trả lời: nội dung hiện hành lấy từ văn bản hợp nhất, kèm cảnh báo "sắp thay đổi" nếu điều đó nằm trong `pending`. Ví dụ: "Theo văn bản hợp nhất ngày 12/02/2026. Có luật mới được thông qua ngày 21/11/2026, hiệu lực 01/03/2027, sẽ thay đổi nội dung này."
