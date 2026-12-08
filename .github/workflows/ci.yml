@@ -24,6 +24,8 @@ jobs:
         run: uv run mypy
       - name: Tests (integration tests excluded by default)
         run: uv run pytest
+      - name: Golden set
+        run: uv run python ../../scripts/check_golden.py
 
   web:
     runs-on: ubuntu-latest

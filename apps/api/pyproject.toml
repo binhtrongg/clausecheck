@@ -31,10 +31,13 @@ select = ["E", "F", "I", "B", "UP", "ASYNC", "SIM"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["app", "ports", "adapters", "agent", "ingestion", "events", "tests"]
+files = ["app", "ports", "adapters", "agent", "ingestion", "events", "tests", "../../eval/golden/calc"]
+mypy_path = "../../scripts:../.."
+explicit_package_bases = true
 
 [tool.pytest.ini_options]
-pythonpath = ["."]
+pythonpath = [".", "../..", "../../scripts"]
+testpaths = ["tests", "../../eval/golden/calc/tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "-m 'not integration'"
