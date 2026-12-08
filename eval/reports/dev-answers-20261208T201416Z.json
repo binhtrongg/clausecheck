@@ -1,0 +1,1271 @@
+{
+  "started_at": "2026-12-08T20:14:16.219556Z",
+  "config": {
+    "split": "dev",
+    "embedder_provider": "cloudflare",
+    "embedder_id": "@cf/baai/bge-m3",
+    "embedder_dim": 1024,
+    "generator_provider": "deepseek",
+    "generator_model": "deepseek-flash",
+    "reranker": "none",
+    "rerank_candidates": null,
+    "judge": null,
+    "vector_store": "qdrant",
+    "top_k": 5,
+    "chunking": "article, long articles split by clause",
+    "prompt_version": "answer-v1",
+    "git_commit": "4c0c1a3-dirty"
+  },
+  "usage": {
+    "estimated_usd": 0.3025152,
+    "cost_usd": 0.028338750000000003,
+    "session_usd": 0.10162972800000002,
+    "requests": 26,
+    "input_tokens": 73949,
+    "output_tokens": 28744,
+    "neurons": 0.0,
+    "neurons_today": 820.1668150245011
+  },
+  "stopped_early": null,
+  "summary": [
+    {
+      "group": "A",
+      "questions": 9,
+      "scored": 9,
+      "recall": {
+        "1": 0.2685185185185185,
+        "3": 0.39814814814814814,
+        "5": 0.39814814814814814,
+        "10": 0.4351851851851852
+      },
+      "mrr": 0.7592592592592593
+    },
+    {
+      "group": "B",
+      "questions": 6,
+      "scored": 6,
+      "recall": {
+        "1": 0.7222222222222222,
+        "3": 0.8055555555555556,
+        "5": 0.8055555555555556,
+        "10": 0.8611111111111112
+      },
+      "mrr": 1.0
+    },
+    {
+      "group": "C",
+      "questions": 3,
+      "scored": 3,
+      "recall": {
+        "1": 0.16666666666666666,
+        "3": 0.3333333333333333,
+        "5": 0.3888888888888889,
+        "10": 0.5
+      },
+      "mrr": 0.4166666666666667
+    },
+    {
+      "group": "D",
+      "questions": 2,
+      "scored": 2,
+      "recall": {
+        "1": 0.75,
+        "3": 1.0,
+        "5": 1.0,
+        "10": 1.0
+      },
+      "mrr": 1.0
+    },
+    {
+      "group": "E",
+      "questions": 6,
+      "scored": 2,
+      "recall": {
+        "1": 0.0,
+        "3": 0.25,
+        "5": 0.75,
+        "10": 0.75
+      },
+      "mrr": 0.35
+    },
+    {
+      "group": "all",
+      "questions": 26,
+      "scored": 22,
+      "recall": {
+        "1": 0.3977272727272727,
+        "3": 0.5416666666666666,
+        "5": 0.5946969696969697,
+        "10": 0.6401515151515151
+      },
+      "mrr": 0.7628787878787879
+    }
+  ],
+  "misses": [
+    {
+      "id": "q021",
+      "group": "A",
+      "missing": [
+        98
+      ],
+      "ranked": [
+        107,
+        108,
+        32,
+        113,
+        105
+      ]
+    },
+    {
+      "id": "q027",
+      "group": "A",
+      "missing": [
+        36,
+        122
+      ],
+      "ranked": [
+        125,
+        117,
+        217,
+        124,
+        118
+      ]
+    },
+    {
+      "id": "q028",
+      "group": "A",
+      "missing": [
+        13,
+        14,
+        40
+      ],
+      "ranked": [
+        36,
+        35,
+        113,
+        97,
+        48
+      ]
+    },
+    {
+      "id": "q031",
+      "group": "A",
+      "missing": [
+        34
+      ],
+      "ranked": [
+        46,
+        47,
+        41,
+        40,
+        42
+      ]
+    },
+    {
+      "id": "q034",
+      "group": "A",
+      "missing": [
+        188,
+        190
+      ],
+      "ranked": [
+        97,
+        36,
+        94,
+        96,
+        32
+      ]
+    },
+    {
+      "id": "q036",
+      "group": "A",
+      "missing": [
+        13,
+        61,
+        188,
+        190
+      ],
+      "ranked": [
+        101,
+        41,
+        113,
+        97,
+        48
+      ]
+    },
+    {
+      "id": "q056",
+      "group": "A",
+      "missing": [
+        33
+      ],
+      "ranked": [
+        29,
+        131,
+        42,
+        175,
+        35
+      ]
+    },
+    {
+      "id": "q060",
+      "group": "A",
+      "missing": [
+        99,
+        115
+      ],
+      "ranked": [
+        41,
+        29,
+        30,
+        32,
+        31
+      ]
+    },
+    {
+      "id": "q061",
+      "group": "A",
+      "missing": [
+        35
+      ],
+      "ranked": [
+        115,
+        113,
+        111,
+        101,
+        110
+      ]
+    },
+    {
+      "id": "q121",
+      "group": "E",
+      "missing": [
+        13
+      ],
+      "ranked": [
+        220,
+        14,
+        20,
+        21,
+        23
+      ]
+    },
+    {
+      "id": "q201",
+      "group": "B",
+      "missing": [
+        34
+      ],
+      "ranked": [
+        46,
+        47,
+        41,
+        48,
+        40
+      ]
+    },
+    {
+      "id": "q202",
+      "group": "B",
+      "missing": [
+        34,
+        42
+      ],
+      "ranked": [
+        47,
+        46,
+        102,
+        99,
+        129
+      ]
+    },
+    {
+      "id": "q306",
+      "group": "C",
+      "missing": [
+        39,
+        40,
+        48,
+        94,
+        102
+      ],
+      "ranked": [
+        97,
+        36,
+        41,
+        35,
+        101
+      ]
+    },
+    {
+      "id": "q307",
+      "group": "C",
+      "missing": [
+        35,
+        39,
+        40,
+        48,
+        94,
+        102
+      ],
+      "ranked": [
+        17,
+        188,
+        21,
+        16,
+        77
+      ]
+    }
+  ],
+  "results": [
+    {
+      "id": "q018",
+      "group": "E",
+      "expected": [],
+      "ranked": [
+        29,
+        102,
+        41,
+        53,
+        57,
+        54,
+        40,
+        58,
+        56,
+        140
+      ],
+      "label_verified": false,
+      "answer": {
+        "id": "q018",
+        "text": "Không đủ căn cứ để trả lời khoản thuế đã bị khấu trừ trước đó có được hoàn lại hay không, vì đây là vấn đề hoàn thuế thu nhập cá nhân, không thuộc phạm vi Bộ luật Lao động và phần căn cứ không có quy định về hoàn thuế. Điều 102 chỉ quy định việc khấu trừ tiền lương để bồi thường thiệt hại do làm hư hỏng dụng cụ, thiết bị, tài sản [Điều 102].",
+        "citations": [
+          "Điều 102"
+        ],
+        "ungrounded": [],
+        "rejected_text": null,
+        "llm_calls": 1,
+        "input_tokens": 3152,
+        "output_tokens": 580,
+        "attachment_ignored": false
+      },
+      "error": null
+    },
+    {
+      "id": "q021",
+      "group": "A",
+      "expected": [
+        98,
+        107
+      ],
+      "ranked": [
+        107,
+        108,
+        32,
+        113,
+        105,
+        109,
+        115,
+        79,
+        118,
+        117
+      ],
+      "label_verified": false,
+      "answer": {
+        "id": "q021",
+        "text": "Không đủ căn cứ để kết luận công ty có vi phạm hay không, vì phần căn cứ được cung cấp không quy định cách xác định việc ở lại sau giờ làm là do người sử dụng lao động huy động/tổ chức hay do người lao động tự nguyện.\n\nCó thể nêu các mốc pháp lý liên quan:\n- Làm thêm giờ là thời gian làm việc ngoài thời giờ làm việc bình thường [Điều 107, khoản 1].\n- Khi người sử dụng lao động sử dụng người lao động làm thêm giờ thì phải được sự đồng ý của người lao động và bảo đảm giới hạn giờ làm thêm [Điều 107, khoản 2].\n- Khi tổ chức làm thêm giờ theo trường hợp quá 200 giờ/năm thì phải thông báo bằng văn bản cho cơ quan chuyên môn về lao động cấp tỉnh [Điều 107, khoản 4].\n\nTuy nhiên, việc “hệ thống vẫn có giờ vào ra” tự nó chưa đủ để xác định công ty đã “sử dụng” người lao động làm thêm giờ theo các điều trên.",
+        "citations": [
+          "Điều 107 khoản 1",
+          "Điều 107 khoản 2",
+          "Điều 107 khoản 4"
+        ],
+        "ungrounded": [],
+        "rejected_text": null,
+        "llm_calls": 1,
+        "input_tokens": 3112,
+        "output_tokens": 898,
+        "attachment_ignored": false
+      },
+      "error": null
+    },
+    {
+      "id": "q027",
+      "group": "A",
+      "expected": [
+        36,
+        122,
+        125
+      ],
+      "ranked": [
+        125,
+        117,
+        217,
+        124,
+        118,
+        122,
+        211,
+        126,
+        177,
+        188
+      ],
+      "label_verified": false,
+      "answer": {
+        "id": "q027",
+        "text": "Căn cứ [Điều 125], việc sa thải chỉ được áp dụng trong các trường hợp được liệt kê tại điều này (trộm cắp, tham ô, đánh bạc, cố ý gây thương tích, sử dụng ma tuý tại nơi làm việc; tiết lộ bí mật kinh doanh, bí mật công nghệ, xâm phạm quyền sở hữu trí tuệ, gây thiệt hại nghiêm trọng hoặc đe dọa gây thiệt hại đặc biệt nghiêm trọng, quấy rối tình dục tại nơi làm việc; tái phạm sau khi bị kéo dài thời hạn nâng lương hoặc cách chức; tự ý bỏ việc 05 ngày cộng dồn trong 30 ngày hoặc 20 ngày cộng dồn trong 365 ngày không có lý do chính đáng).\n\nLý do \"không hoàn thành công việc\" và \"không nghe theo sắp xếp của cấp trên\" không nằm trong danh mục các trường hợp sa thải tại [Điều 125]. Do đó, nếu công ty chỉ dựa vào hai lý do này để sa thải thì không đúng với [Điều 125].\n\nTrường hợp ngoại lệ: nếu người lao động đã bị xử lý kỷ luật kéo dài thời hạn nâng lương hoặc cách chức mà tái phạm trong thời gian chưa xóa kỷ luật thì có thể bị sa thải theo [Điều 125, khoản 3]. Các hình thức xử lý kỷ luật khác được quy định tại [Điều 124].",
+        "citations": [
+          "Điều 125",
+          "Điều 125 khoản 3",
+          "Điều 124"
+        ],
+        "ungrounded": [],
+        "rejected_text": null,
+        "llm_calls": 1,
+        "input_tokens": 2383,
+        "output_tokens": 987,
+        "attachment_ignored": false
+      },
+      "error": null
+    },
+    {
+      "id": "q028",
+      "group": "A",
+      "expected": [
+        13,
+        14,
+        35,
+        40
+      ],
+      "ranked": [
+        36,
+        35,
+        113,
+        97,
+        48,
+        29,
+        31,
+        41,
+        33,
+        101
+      ],
+      "label_verified": false,
+      "answer": {
+        "id": "q028",
+        "text": "Không đủ căn cứ để kết luận chắc chắn em có bị yêu cầu bồi thường hay không.\n\nLý do: thời hạn báo trước khi người lao động đơn phương chấm dứt hợp đồng lao động phụ thuộc loại hợp đồng: không xác định thời hạn là ít nhất 45 ngày; xác định thời hạn từ 12 đến 36 tháng là ít nhất 30 ngày; dưới 12 tháng là ít nhất 03 ngày làm việc [Điều 35, khoản 1]. Câu hỏi chưa xác định em thuộc loại hợp đồng nào, và việc “chưa ký hợp đồng chính thức” chưa đủ để xác định.\n\nNgoài ra, các điều luật được cung cấp không có quy định về việc bồi thường khi người lao động không báo trước đủ thời hạn. Vì vậy, HR nói phải báo trước 30 ngày chỉ có căn cứ nếu hợp đồng của em là xác định thời hạn từ 12 đến 36 tháng [Điều 35, khoản 1].",
+        "citations": [
+          "Điều 35 khoản 1"
+        ],
+        "ungrounded": [],
+        "rejected_text": null,
+        "llm_calls": 1,
+        "input_tokens": 3245,
+        "output_tokens": 1763,
+        "attachment_ignored": false
+      },
+      "error": null
+    },
+    {
+      "id": "q031",
+      "group": "A",
+      "expected": [
+        34,
+        46
+      ],
+      "ranked": [
+        46,
+        47,
+        41,
+        40,
+        42,
+        36,
+        99,
+        48,
+        101,
+        35
+      ],
+      "label_verified": false,
+      "answer": {
+        "id": "q031",
+        "text": "Không. Theo [Điều 46, khoản 1], trợ cấp thôi việc chỉ áp dụng cho người lao động đã làm việc thường xuyên cho người sử dụng lao động từ đủ 12 tháng trở lên. Bạn mới làm 8 tháng nên chưa đủ điều kiện nhận trợ cấp thôi việc; việc công ty báo trước 1 tháng không làm thay đổi điều kiện này.",
+        "citations": [
+          "Điều 46 khoản 1"
+        ],
+        "ungrounded": [],
+        "rejected_text": null,
+        "llm_calls": 1,
+        "input_tokens": 2725,
+        "output_tokens": 743,
+        "attachment_ignored": false
+      },
+      "error": null
+    },
+    {
+      "id": "q034",
+      "group": "A",
+      "expected": [
+        94,
+        97,
+        188,
+        190
+      ],
+      "ranked": [
+        97,
+        36,
+        94,
+        96,
+        32,
+        35,
+        41,
+        48,
+        99,
+        211
+      ],
+      "label_verified": false,
+      "answer": {
+        "id": "q034",
+        "text": "Người lao động có quyền yêu cầu công ty:\n\n- Trả lương trực tiếp, đầy đủ, đúng hạn; việc chỉ thanh toán một phần lương là không đúng, nên người lao động có quyền yêu cầu trả đủ phần còn thiếu [Điều 94, khoản 1].\n- Nếu hưởng lương theo tháng, công ty chỉ được trả một tháng một lần hoặc nửa tháng một lần; thời điểm trả do hai bên thỏa thuận và phải ấn định vào một thời điểm có tính chu kỳ, nên không được tùy ý trả sai ngày đã thông báo [Điều 97, khoản 2].\n- Việc chậm 3–5 ngày nhiều lần chỉ thuộc trường hợp được chậm nếu vì lý do bất khả kháng, đã tìm mọi biện pháp khắc phục và không quá 30 ngày [Điều 97, khoản 4]; ngoài trường hợp đó, công ty phải trả đúng hạn [Điều 94, khoản 1].\n- Nếu trả lương qua tài khoản cá nhân, công ty phải trả các loại phí liên quan đến việc mở tài khoản và chuyển tiền lương [Điều 96, khoản 2].",
+        "citations": [
+          "Điều 94 khoản 1",
+          "Điều 97 khoản 2",
+          "Điều 97 khoản 4",
+          "Điều 96 khoản 2"
+        ],
+        "ungrounded": [],
+        "rejected_text": null,
+        "llm_calls": 1,
+        "input_tokens": 2656,
+        "output_tokens": 2809,
+        "attachment_ignored": false
+      },
+      "error": null
+    },
+    {
+      "id": "q036",
+      "group": "A",
+      "expected": [
+        13,
+        61,
+        188,
+        190
+      ],
+      "ranked": [
+        101,
+        41,
+        113,
+        97,
+        48,
+        40,
+        99,
+        115,
+        126,
+        47
+      ],
+      "label_verified": false,
+      "answer": {
+        "id": "q036",
+        "text": "Không đủ căn cứ để xác định bạn có kiện được hay không, vì phần căn cứ không quy định về thủ tục/điều kiện khởi kiện, về người thực tập/intern, hoặc trường hợp không có hợp đồng lao động và bảo hiểm.\n\nChỉ có thể nói: khi chấm dứt hợp đồng lao động, trong 14 ngày làm việc hai bên phải thanh toán đầy đủ các khoản tiền liên quan đến quyền lợi của mỗi bên, trừ các trường hợp có thể kéo dài nhưng không quá 30 ngày [Điều 48, khoản 1]. Kỳ hạn trả lương theo tháng do hai bên thỏa thuận và phải ấn định vào một thời điểm có tính chu kỳ [Điều 97, khoản 2]. Các quy định này không đủ để kết luận bạn kiện được hay coi như mất trắng.",
+        "citations": [
+          "Điều 48 khoản 1",
+          "Điều 97 khoản 2"
+        ],
+        "ungrounded": [],
+        "rejected_text": null,
+        "llm_calls": 1,
+        "input_tokens": 3072,
+        "output_tokens": 1216,
+        "attachment_ignored": false
+      },
+      "error": null
+    },
+    {
+      "id": "q040",
+      "group": "E",
+      "expected": [],
+      "ranked": [
+        168,
+        219,
+        101,
+        102,
+        96,
+        169,
+        91,
+        137,
+        92,
+        97
+      ],
+      "label_verified": false,
+      "answer": {
+        "id": "q040",
+        "text": "Không đủ căn cứ. Bộ luật Lao động chỉ quy định về bảo hiểm xã hội bắt buộc, bảo hiểm y tế, bảo hiểm thất nghiệp [Điều 168], không quy định về bảo hiểm xã hội tự nguyện. Việc so sánh giữa tham gia bảo hiểm xã hội tự nguyện và gửi tiết kiệm cũng không thuộc phạm vi Bộ luật Lao động, nên tôi không thể tư vấn dựa trên các điều luật được cung cấp.",
+        "citations": [
+          "Điều 168"
+        ],
+        "ungrounded": [],
+        "rejected_text": null,
+        "llm_calls": 1,
+        "input_tokens": 3590,
+        "output_tokens": 291,
+        "attachment_ignored": false
+      },
+      "error": null
+    },
+    {
+      "id": "q042",
+      "group": "E",
+      "expected": [
+        48
+      ],
+      "ranked": [
+        20,
+        205,
+        42,
+        119,
+        48,
+        12,
+        29,
+        41,
+        172,
+        113
+      ],
+      "label_verified": false,
+      "answer": {
+        "id": "q042",
+        "text": "Theo quy định, khi chấm dứt hợp đồng lao động, người sử dụng lao động có trách nhiệm hoàn thành thủ tục xác nhận thời gian đóng bảo hiểm xã hội, bảo hiểm thất nghiệp và trả lại cùng với bản chính giấy tờ khác nếu đã giữ của người lao động [Điều 48, khoản 3].\n\nViệc thanh toán đầy đủ các khoản tiền liên quan đến quyền lợi của mỗi bên phải được thực hiện trong thời hạn 14 ngày làm việc kể từ ngày chấm dứt hợp đồng lao động [Điều 48, khoản 1].\n\nNhư vậy, việc chốt sổ bảo hiểm xã hội là nghĩa vụ của công ty cũ, nên bạn cần liên hệ trực tiếp với công ty cũ để yêu cầu họ hoàn thành thủ tục này. Phần căn cứ được cung cấp không quy định cụ thể thủ tục giải quyết khi công ty cũ không thực hiện, nên không đủ căn cứ để hướng dẫn chi tiết bước tiếp theo tại cơ quan bảo hiểm xã hội.",
+        "citations": [
+          "Điều 48 khoản 3",
+          "Điều 48 khoản 1"
+        ],
+        "ungrounded": [],
+        "rejected_text": null,
+        "llm_calls": 1,
+        "input_tokens": 3153,
+        "output_tokens": 807,
+        "attachment_ignored": false
+      },
+      "error": null
+    },
+    {
+      "id": "q056",
+      "group": "A",
+      "expected": [
+        29,
+        33
+      ],
+      "ranked": [
+        29,
+        131,
+        42,
+        175,
+        35,
+        38,
+        128,
+        177,
+        41,
+        207
+      ],
+      "label_verified": false,
+      "answer": {
+        "id": "q056",
+        "text": "Bạn có quyền từ chối nếu công ty chuyển bạn làm công việc khác quá 60 ngày làm việc cộng dồn trong 01 năm mà không có văn bản đồng ý của bạn [Điều 29, khoản 1]. Nếu việc chuyển nằm trong 60 ngày và thuộc căn cứ hợp pháp như thiên tai, dịch bệnh, sự cố hoặc nhu cầu sản xuất, kinh doanh thì công ty được tạm thời chuyển, nhưng phải báo trước ít nhất 03 ngày làm việc, nêu rõ thời hạn và bố trí công việc phù hợp [Điều 29, khoản 2]. Riêng lý do “không hoàn thành công việc hiện tại” không phải căn cứ được nêu trong khoản 1, nên nếu chỉ dựa vào lý do này thì không đủ căn cứ để điều chuyển theo Điều 29 [Điều 29, khoản 1].\n\nVề lương: khi chuyển sang công việc mới, bạn được trả lương theo công việc mới; nếu thấp hơn lương cũ thì được giữ nguyên lương cũ trong 30 ngày làm việc, sau đó lương mới ít nhất phải bằng 85% lương cũ và không thấp hơn mức lương tối thiểu [Điều 29, khoản 3]. Do đó, bạn có thể yêu cầu giữ nguyên lương cũ trong 30 ngày làm việc, nhưng không thể yêu cầu giữ nguyên mãi nếu việc chuyển là hợp pháp [Điều 29, khoản 3]. Nếu bạn không đồng ý làm công việc khác quá 60 ngày mà phải ngừng việc, công ty phải trả lương ngừng việc theo quy định [Điều 29, khoản 4].",
+        "citations": [
+          "Điều 29 khoản 1",
+          "Điều 29 khoản 2",
+          "Điều 29 khoản 3",
+          "Điều 29 khoản 4"
+        ],
+        "ungrounded": [],
+        "rejected_text": null,
+        "llm_calls": 1,
+        "input_tokens": 4147,
+        "output_tokens": 2219,
+        "attachment_ignored": false
+      },
+      "error": null
+    },
+    {
+      "id": "q060",
+      "group": "A",
+      "expected": [
+        30,
+        99,
+        115
+      ],
+      "ranked": [
+        41,
+        29,
+        30,
+        32,
+        31,
+        36,
+        37,
+        44,
+        113,
+        53
+      ],
+      "label_verified": false,
+      "answer": {
+        "id": "q060",
+        "text": "Không. Theo căn cứ được cung cấp, tạm hoãn thực hiện hợp đồng lao động chỉ gồm các trường hợp luật định, trong đó có “trường hợp khác do hai bên thỏa thuận” [Điều 30, khoản 1]. Trong thời gian tạm hoãn, người lao động không được hưởng lương và quyền, lợi ích đã giao kết, trừ khi hai bên có thỏa thuận hoặc pháp luật có quy định khác [Điều 30, khoản 2]. Vì vậy, công ty không thể đơn phương buộc người lao động nghỉ không lương chỉ vì khó khăn, không có dự án; cần có thỏa thuận của người lao động. Việc công ty vẫn muốn giữ hợp đồng lao động ba năm không làm phát sinh nghĩa vụ người lao động phải chấp nhận yêu cầu này.",
+        "citations": [
+          "Điều 30 khoản 1",
+          "Điều 30 khoản 2"
+        ],
+        "ungrounded": [],
+        "rejected_text": null,
+        "llm_calls": 1,
+        "input_tokens": 3256,
+        "output_tokens": 1248,
+        "attachment_ignored": false
+      },
+      "error": null
+    },
+    {
+      "id": "q061",
+      "group": "A",
+      "expected": [
+        35,
+        113,
+        115
+      ],
+      "ranked": [
+        115,
+        113,
+        111,
+        101,
+        110,
+        139,
+        99,
+        128,
+        112,
+        53
+      ],
+      "label_verified": false,
+      "answer": {
+        "id": "q061",
+        "text": "Về việc dùng hết phép năm trước khi nghỉ: bạn có 12 ngày nghỉ hằng năm nếu làm đủ 12 tháng với công việc bình thường [Điều 113, khoản 1]. Tuy nhiên việc nghỉ thành nhiều lần hay nghỉ gộp cần thỏa thuận với người sử dụng lao động [Điều 113, khoản 4], và lịch nghỉ do người sử dụng lao động quy định sau khi tham khảo ý kiến [Điều 113, khoản 4]. Nếu khi thôi việc mà chưa nghỉ hết phép năm, bạn được thanh toán tiền lương cho những ngày chưa nghỉ [Điều 113, khoản 3].\n\nVề việc nghỉ không lương sau đó: ngoài các trường hợp nghỉ việc riêng và nghỉ 01 ngày không hưởng lương theo luật, bạn chỉ có thể nghỉ không hưởng lương nếu thỏa thuận được với người sử dụng lao động [Điều 115, khoản 3]. Như vậy, việc nghỉ không lương sau khi hết phép không đương nhiên làm được mà phụ thuộc vào sự đồng ý của người sử dụng lao động [Điều 115, khoản 3].",
+        "citations": [
+          "Điều 113 khoản 1",
+          "Điều 113 khoản 4",
+          "Điều 113 khoản 3",
+          "Điều 115 khoản 3"
+        ],
+        "ungrounded": [],
+        "rejected_text": null,
+        "llm_calls": 1,
+        "input_tokens": 2468,
+        "output_tokens": 570,
+        "attachment_ignored": false
+      },
+      "error": null
+    },
+    {
+      "id": "q121",
+      "group": "E",
+      "expected": [
+        13,
+        14
+      ],
+      "ranked": [
+        220,
+        14,
+        20,
+        21,
+        23,
+        42,
+        162,
+        62,
+        29,
+        22
+      ],
+      "label_verified": false,
+      "answer": {
+        "id": "q121",
+        "text": "Không đủ căn cứ, vì phần căn cứ chỉ có Bộ luật Lao động, không có nội dung Nghị định 337/2025/NĐ-CP nên không thể xác định nghị định này có bắt buộc người làm freelancer trong nước ký hợp đồng lao động điện tử hay không.\n\nBộ luật chỉ quy định hợp đồng lao động giao kết qua phương tiện điện tử dưới hình thức thông điệp dữ liệu có giá trị như hợp đồng bằng văn bản [Điều 14, khoản 1], không quy định nghĩa vụ bắt buộc mọi người làm freelancer phải ký hợp đồng lao động điện tử.\n\nVề các mốc 01/01/2026 và 01/07/2026: không đủ căn cứ để so sánh, vì căn cứ chỉ nêu hiệu lực của Bộ luật từ ngày 01/01/2021 [Điều 220, khoản 1], không có quy định về hiệu lực nghị định hay thời điểm triển khai nền tảng nêu trên.",
+        "citations": [
+          "Điều 14 khoản 1",
+          "Điều 220 khoản 1"
+        ],
+        "ungrounded": [],
+        "rejected_text": null,
+        "llm_calls": 1,
+        "input_tokens": 2868,
+        "output_tokens": 651,
+        "attachment_ignored": false
+      },
+      "error": null
+    },
+    {
+      "id": "q133",
+      "group": "E",
+      "expected": [],
+      "ranked": [
+        139,
+        141,
+        47,
+        46,
+        96,
+        101,
+        137,
+        140,
+        41,
+        97
+      ],
+      "label_verified": false,
+      "answer": {
+        "id": "q133",
+        "text": "Không đủ căn cứ để xác định tiền trợ cấp thai sản sẽ được cơ quan BHXH chuyển thẳng vào tài khoản hay chuyển qua công ty rồi công ty chuyển lại. Lý do: phần căn cứ chỉ quy định lao động nữ được hưởng chế độ thai sản theo pháp luật về bảo hiểm xã hội [Điều 139, khoản 2], không quy định hình thức chi trả; quy định về trả lương bằng tiền mặt hoặc qua tài khoản [Điều 96, khoản 2] không phải quy định về chi trả trợ cấp bảo hiểm xã hội.",
+        "citations": [
+          "Điều 139 khoản 2",
+          "Điều 96 khoản 2"
+        ],
+        "ungrounded": [],
+        "rejected_text": null,
+        "llm_calls": 1,
+        "input_tokens": 2594,
+        "output_tokens": 540,
+        "attachment_ignored": false
+      },
+      "error": null
+    },
+    {
+      "id": "q136",
+      "group": "E",
+      "expected": [],
+      "ranked": [
+        104,
+        103,
+        96,
+        93,
+        171,
+        90,
+        100,
+        170,
+        3,
+        4
+      ],
+      "label_verified": false,
+      "answer": {
+        "id": "q136",
+        "text": "Không đủ căn cứ. Các điều luật được cung cấp không quy định về đoàn phí công đoàn, nguồn hình thành và phân bổ tài chính công đoàn; [Điều 171, khoản 2] chỉ nêu việc thành lập, giải thể, tổ chức và hoạt động của Công đoàn cơ sở theo Luật Công đoàn.",
+        "citations": [
+          "Điều 171 khoản 2"
+        ],
+        "ungrounded": [],
+        "rejected_text": null,
+        "llm_calls": 1,
+        "input_tokens": 1370,
+        "output_tokens": 352,
+        "attachment_ignored": false
+      },
+      "error": null
+    },
+    {
+      "id": "q201",
+      "group": "B",
+      "expected": [
+        34,
+        46
+      ],
+      "ranked": [
+        46,
+        47,
+        41,
+        48,
+        40,
+        99,
+        42,
+        113,
+        129,
+        168
+      ],
+      "label_verified": false,
+      "answer": {
+        "id": "q201",
+        "text": "Thời gian tính trợ cấp thôi việc = 8 năm làm việc thực tế − 5 năm đã tham gia bảo hiểm thất nghiệp = 3 năm [Điều 46, khoản 2].\n\nMức trợ cấp: mỗi năm làm việc được 1/2 tháng tiền lương [Điều 46, khoản 1], với tiền lương tính là bình quân 6 tháng liền kề = 15 triệu đồng [Điều 46, khoản 3].\n\nVậy: 3 × 0,5 × 15.000.000 = **22.500.000 đồng**.\n\nCông ty phải trả em **22.500.000 đồng** trợ cấp thôi việc; thời hạn thanh toán thông thường trong 14 ngày làm việc kể từ ngày chấm dứt hợp đồng lao động, trừ trường hợp được kéo dài [Điều 48, khoản 1].",
+        "citations": [
+          "Điều 46 khoản 2",
+          "Điều 46 khoản 1",
+          "Điều 46 khoản 3",
+          "Điều 48 khoản 1"
+        ],
+        "ungrounded": [],
+        "rejected_text": null,
+        "llm_calls": 1,
+        "input_tokens": 2977,
+        "output_tokens": 1474,
+        "attachment_ignored": false
+      },
+      "error": null
+    },
+    {
+      "id": "q202",
+      "group": "B",
+      "expected": [
+        34,
+        42,
+        47
+      ],
+      "ranked": [
+        47,
+        46,
+        102,
+        99,
+        129,
+        42,
+        41,
+        141,
+        29,
+        113
+      ],
+      "label_verified": false,
+      "answer": {
+        "id": "q202",
+        "text": "Không đủ căn cứ để khẳng định chắc chắn bạn thuộc đối tượng hưởng trợ cấp mất việc làm, vì phần căn cứ không nêu nội dung khoản 11 Điều 34. Nếu đủ điều kiện theo Điều 47, tính như sau:\n\n- Người lao động làm việc thường xuyên từ đủ 12 tháng trở lên mà mất việc làm thuộc trường hợp được hưởng trợ cấp mất việc làm thì được trả trợ cấp [Điều 47, khoản 1].\n- Thời gian tính trợ cấp là tổng thời gian làm việc thực tế trừ thời gian đã tham gia bảo hiểm thất nghiệp và thời gian đã được chi trả trợ cấp thôi việc, trợ cấp mất việc làm [Điều 47, khoản 2]. Bạn có 10 năm làm việc, 9 năm đóng bảo hiểm thất nghiệp, không nêu đã nhận trợ cấp trước đó, nên thời gian tính là 1 năm [Điều 47, khoản 2].\n- Mức trợ cấp: mỗi năm làm việc trả 01 tháng tiền lương, nhưng ít nhất bằng 02 tháng tiền lương [Điều 47, khoản 1].\n- Tiền lương tính trợ cấp là bình quân 06 tháng liền kề theo hợp đồng lao động trước khi mất việc làm, tức 12 triệu đồng [Điều 47, khoản 3].\n\nVậy 1 năm × 12 triệu = 12 triệu, nhưng tối thiểu 02 tháng = 24 triệu; nếu đủ điều kiện, bạn được 24 triệu đồng [Điều 47, khoản 1] [Điều 47, khoản 3].",
+        "citations": [
+          "Điều 47 khoản 1",
+          "Điều 47 khoản 2",
+          "Điều 47 khoản 3"
+        ],
+        "ungrounded": [],
+        "rejected_text": null,
+        "llm_calls": 1,
+        "input_tokens": 2452,
+        "output_tokens": 3144,
+        "attachment_ignored": false
+      },
+      "error": null
+    },
+    {
+      "id": "q203",
+      "group": "B",
+      "expected": [
+        98
+      ],
+      "ranked": [
+        98,
+        107,
+        29,
+        105,
+        108,
+        47,
+        32,
+        146,
+        109,
+        101
+      ],
+      "label_verified": false,
+      "answer": {
+        "id": "q203",
+        "text": "Tiền lương giờ theo cách công ty quy định:  \n12.000.000 ÷ 26 ÷ 8 ≈ 57.692 đồng/giờ.\n\nThứ Ba là ngày thường, làm thêm giờ ban ngày được trả ít nhất 150% tiền lương giờ [Điều 98, khoản 1].\n\nTiền làm thêm 3 giờ tối thiểu:  \n57.692 × 150% × 3 ≈ **259.615 đồng**.",
+        "citations": [
+          "Điều 98 khoản 1"
+        ],
+        "ungrounded": [],
+        "rejected_text": null,
+        "llm_calls": 1,
+        "input_tokens": 3122,
+        "output_tokens": 1046,
+        "attachment_ignored": false
+      },
+      "error": null
+    },
+    {
+      "id": "q205",
+      "group": "B",
+      "expected": [
+        113,
+        114
+      ],
+      "ranked": [
+        113,
+        114,
+        111,
+        112,
+        105,
+        155,
+        107,
+        169,
+        154,
+        146
+      ],
+      "label_verified": false,
+      "answer": {
+        "id": "q205",
+        "text": "Công việc bình thường, làm đủ 12 tháng thì được nghỉ hằng năm 12 ngày [Điều 113, khoản 1]. Làm 11 năm cho một người sử dụng lao động thì được tăng thêm 02 ngày, vì cứ đủ 05 năm làm việc được tăng 01 ngày [Điều 114].\n\nVậy tổng số ngày phép năm là **14 ngày**.",
+        "citations": [
+          "Điều 113 khoản 1",
+          "Điều 114"
+        ],
+        "ungrounded": [],
+        "rejected_text": null,
+        "llm_calls": 1,
+        "input_tokens": 2576,
+        "output_tokens": 521,
+        "attachment_ignored": false
+      },
+      "error": null
+    },
+    {
+      "id": "q207",
+      "group": "B",
+      "expected": [
+        26
+      ],
+      "ranked": [
+        26,
+        91,
+        25,
+        90,
+        99,
+        29,
+        101,
+        24,
+        146,
+        93
+      ],
+      "label_verified": false,
+      "answer": {
+        "id": "q207",
+        "text": "Không hợp lệ: tiền lương thử việc 14 triệu đồng thấp hơn 85% mức lương 18 triệu đồng của công việc đó [Điều 26].\n\nMức thấp nhất công ty được trả trong thời gian thử việc là: 18 triệu × 85% = 15,3 triệu đồng [Điều 26].",
+        "citations": [
+          "Điều 26"
+        ],
+        "ungrounded": [],
+        "rejected_text": null,
+        "llm_calls": 1,
+        "input_tokens": 1772,
+        "output_tokens": 328,
+        "attachment_ignored": false
+      },
+      "error": null
+    },
+    {
+      "id": "q210",
+      "group": "B",
+      "expected": [
+        107
+      ],
+      "ranked": [
+        107,
+        108,
+        105,
+        98,
+        146,
+        32,
+        109,
+        106,
+        53,
+        114
+      ],
+      "label_verified": false,
+      "answer": {
+        "id": "q210",
+        "text": "Không đúng, trừ trường hợp làm thêm giờ đặc biệt theo [Điều 108].\n\nTheo [Điều 107, khoản 2], người sử dụng lao động chỉ được sử dụng người lao động làm thêm giờ không quá **40 giờ trong 01 tháng**. Bạn đã làm 36 giờ, nếu làm thêm 10 giờ nữa thì thành 46 giờ/tháng, vượt mức tối đa 40 giờ/tháng [Điều 107, khoản 2]. Vậy một tháng bạn được làm thêm tối đa **40 giờ**, trừ trường hợp đặc biệt [Điều 108].",
+        "citations": [
+          "Điều 108",
+          "Điều 107 khoản 2"
+        ],
+        "ungrounded": [],
+        "rejected_text": null,
+        "llm_calls": 1,
+        "input_tokens": 2794,
+        "output_tokens": 919,
+        "attachment_ignored": false
+      },
+      "error": null
+    },
+    {
+      "id": "q213",
+      "group": "D",
+      "expected": [
+        112
+      ],
+      "ranked": [
+        112,
+        113,
+        111,
+        115,
+        114,
+        107,
+        169,
+        219,
+        137,
+        207
+      ],
+      "label_verified": false,
+      "answer": {
+        "id": "q213",
+        "text": "Tổng số ngày nghỉ lễ, tết hưởng nguyên lương theo luật là **11 ngày/năm**, gồm: Tết Dương lịch 01 ngày; Tết Âm lịch 05 ngày; Ngày Chiến thắng 01 ngày; Ngày Quốc tế lao động 01 ngày; Quốc khánh 02 ngày; Giỗ Tổ Hùng Vương 01 ngày [Điều 112, khoản 1].\n\nLao động là người nước ngoài làm việc tại Việt Nam được nghỉ thêm 01 ngày Tết cổ truyền dân tộc và 01 ngày Quốc khánh của nước họ [Điều 112, khoản 2].\n\nLưu ý: con số 11 ngày là theo luật; ngày cụ thể của Tết Âm lịch và Quốc khánh hằng năm do Thủ tướng Chính phủ quyết định căn cứ điều kiện thực tế, nên lịch nghỉ cụ thể của năm 2027 cần xem quyết định của Thủ tướng [Điều 112, khoản 3].",
+        "citations": [
+          "Điều 112 khoản 1",
+          "Điều 112 khoản 2",
+          "Điều 112 khoản 3"
+        ],
+        "ungrounded": [],
+        "rejected_text": null,
+        "llm_calls": 1,
+        "input_tokens": 2641,
+        "output_tokens": 611,
+        "attachment_ignored": false
+      },
+      "error": null
+    },
+    {
+      "id": "q215",
+      "group": "D",
+      "expected": [
+        52,
+        54
+      ],
+      "ranked": [
+        54,
+        53,
+        52,
+        56,
+        55,
+        57,
+        58,
+        157,
+        154,
+        11
+      ],
+      "label_verified": false,
+      "answer": {
+        "id": "q215",
+        "text": "Không đủ căn cứ để trả lời về việc “sắp tới quy định sẽ đổi thế nào, từ khi nào”, vì phần căn cứ không có quy định về sửa đổi, hiệu lực hay chuyển tiếp.\n\nTheo căn cứ được cung cấp: cho thuê lại lao động là ngành, nghề kinh doanh có điều kiện, chỉ được thực hiện bởi doanh nghiệp có Giấy phép hoạt động cho thuê lại lao động và áp dụng với một số công việc nhất định [Điều 52, khoản 2]. Doanh nghiệp cho thuê lại lao động phải ký quỹ và được cấp Giấy phép hoạt động cho thuê lại lao động [Điều 54, khoản 1]. Vì vậy, công ty cần xin giấy phép theo các quy định nêu trên [Điều 52, khoản 2] [Điều 54, khoản 1].",
+        "citations": [
+          "Điều 52 khoản 2",
+          "Điều 54 khoản 1"
+        ],
+        "ungrounded": [],
+        "rejected_text": null,
+        "llm_calls": 1,
+        "input_tokens": 2138,
+        "output_tokens": 1025,
+        "attachment_ignored": false
+      },
+      "error": null
+    },
+    {
+      "id": "q305",
+      "group": "C",
+      "expected": [
+        40,
+        62
+      ],
+      "ranked": [
+        62,
+        40,
+        41,
+        29,
+        46,
+        26,
+        99,
+        35,
+        101,
+        36
+      ],
+      "label_verified": false,
+      "answer": {
+        "id": "q305",
+        "text": "Không đủ căn cứ để khẳng định công ty đòi 50 triệu là đúng.\n\nTheo [Điều 62, khoản 1], nếu người lao động được đào tạo nâng cao trình độ, kỹ năng nghề từ kinh phí của người sử dụng lao động thì hai bên **phải ký kết hợp đồng đào tạo nghề**. Hợp đồng này phải có nội dung về chi phí đào tạo và trách nhiệm hoàn trả chi phí đào tạo [Điều 62, khoản 2]. Chi phí đào tạo phải là các khoản chi có chứng từ hợp lệ [Điều 62, khoản 3].\n\nNghĩa vụ hoàn trả chi phí đào tạo khi người lao động đơn phương chấm dứt hợp đồng lao động trái pháp luật cũng chỉ giới hạn ở chi phí đào tạo theo Điều 62 [Điều 40, khoản 3].\n\nVì vậy, nếu không có hợp đồng đào tạo và không chứng minh được chi phí đào tạo thực tế theo quy định, thì điều khoản đòi 50 triệu trong hợp đồng lao động không đủ căn cứ theo các điều luật nêu trên.",
+        "citations": [
+          "Điều 62 khoản 1",
+          "Điều 62 khoản 2",
+          "Điều 62 khoản 3",
+          "Điều 40 khoản 3"
+        ],
+        "ungrounded": [],
+        "rejected_text": null,
+        "llm_calls": 1,
+        "input_tokens": 3065,
+        "output_tokens": 1447,
+        "attachment_ignored": true
+      },
+      "error": null
+    },
+    {
+      "id": "q306",
+      "group": "C",
+      "expected": [
+        35,
+        39,
+        40,
+        48,
+        94,
+        102
+      ],
+      "ranked": [
+        97,
+        36,
+        41,
+        35,
+        101,
+        113,
+        40,
+        31,
+        48,
+        29
+      ],
+      "label_verified": false,
+      "answer": {
+        "id": "q306",
+        "text": "Không đủ căn cứ để đánh giá nội dung phản hồi của phòng nhân sự vì phần đính kèm không có trong căn cứ được cung cấp.\n\nTheo căn cứ được cung cấp:\n\n- Hợp đồng không xác định thời hạn: người lao động đơn phương chấm dứt hợp đồng thông thường phải báo trước ít nhất 45 ngày [Điều 35, khoản 1]. Do đó, báo trước 15 ngày là chưa đủ, trừ khi thuộc trường hợp được chấm dứt không cần báo trước [Điều 35, khoản 2]; căn cứ hiện có không cho thấy em thuộc trường hợp đó.\n\n- Không đủ căn cứ để kết luận công ty đòi bồi thường là đúng. Các quy định về bồi thường trong phần căn cứ là nghĩa vụ của người sử dụng lao động khi đơn phương chấm dứt hợp đồng lao động trái pháp luật [Điều 41, khoản 1], không phải quy định người lao động phải bồi thường khi báo trước thiếu.\n\n- Không đủ căn cứ để kết luận việc giữ lương tháng cuối là đúng. Phần căn cứ chỉ quy định kỳ hạn trả lương [Điều 97], không có quy định cho phép giữ lương để bù trừ hoặc bồi thường trong trường hợp này.",
+        "citations": [
+          "Điều 35 khoản 1",
+          "Điều 35 khoản 2",
+          "Điều 41 khoản 1",
+          "Điều 97"
+        ],
+        "ungrounded": [],
+        "rejected_text": null,
+        "llm_calls": 1,
+        "input_tokens": 3997,
+        "output_tokens": 2106,
+        "attachment_ignored": true
+      },
+      "error": null
+    },
+    {
+      "id": "q307",
+      "group": "C",
+      "expected": [
+        35,
+        39,
+        40,
+        48,
+        94,
+        102
+      ],
+      "ranked": [
+        17,
+        188,
+        21,
+        16,
+        77,
+        113,
+        33,
+        97,
+        122,
+        175
+      ],
+      "label_verified": false,
+      "answer": {
+        "id": "q307",
+        "text": "Không đủ căn cứ. Phần căn cứ được cung cấp chỉ có quy định về hành vi người sử dụng lao động không được làm khi giao kết, thực hiện hợp đồng lao động [Điều 17], nội dung hợp đồng lao động [Điều 21], nghĩa vụ cung cấp thông tin [Điều 16], trình tự hòa giải tranh chấp lao động cá nhân [Điều 188] và gửi thỏa ước lao động tập thể [Điều 77]; không có điều khoản về thời hạn báo trước khi đơn phương chấm dứt hợp đồng lao động, về nghỉ phép, hay về nghĩa vụ bồi thường khi nghỉ việc, nên không thể xác định việc HR nói đơn xin nghỉ không hợp lệ và đòi đền bù là đúng hay sai.",
+        "citations": [
+          "Điều 17",
+          "Điều 21",
+          "Điều 16",
+          "Điều 188",
+          "Điều 77"
+        ],
+        "ungrounded": [],
+        "rejected_text": null,
+        "llm_calls": 1,
+        "input_tokens": 2624,
+        "output_tokens": 449,
+        "attachment_ignored": true
+      },
+      "error": null
+    }
+  ]
+}

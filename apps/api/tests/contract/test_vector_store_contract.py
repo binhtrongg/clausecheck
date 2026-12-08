@@ -1,20 +1,64 @@
-"""Contract tests shared by every VectorStore adapter. Add new adapters to ADAPTERS."""
+"""Contract tests shared by every VectorStore adapter. Add new adapters to the fixture."""
 
-from collections.abc import Callable
+import uuid
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 
 import pytest
+from qdrant_client import AsyncQdrantClient
 
 from adapters.fakes.vector_store import InMemoryVectorStore
+from adapters.qdrant_store import QdrantVectorStore
+from app.config import Settings
 from ports.errors import CollectionMismatchError
+from ports.types import Scored
 from ports.vector_store import VectorPoint, VectorStore
 
-ADAPTERS: list[Callable[[], VectorStore]] = [InMemoryVectorStore]
+
+class _IsolatedQdrant(QdrantVectorStore):
+    """Real Qdrant, with a unique prefix per test so runs never share or touch collections."""
+
+    def __init__(self) -> None:
+        super().__init__(AsyncQdrantClient(url=Settings().qdrant_url))
+        self._prefix = f"test-{uuid.uuid4().hex}-"
+        self.created: list[str] = []
+
+    async def ensure_collection(self, name: str, dim: int, embedder_id: str) -> None:
+        full = self._prefix + name
+        await super().ensure_collection(full, dim, embedder_id)
+        self.created.append(full)
+
+    async def upsert(self, collection: str, points: Sequence[VectorPoint]) -> None:
+        await super().upsert(self._prefix + collection, points)
+
+    async def search(
+        self,
+        collection: str,
+        vector: Sequence[float],
+        top_k: int,
+        filters: Mapping[str, object] | None = None,
+    ) -> list[Scored]:
+        return await super().search(self._prefix + collection, vector, top_k, filters)
+
+    async def delete(self, collection: str, filters: Mapping[str, object]) -> int:
+        return await super().delete(self._prefix + collection, filters)
+
+    async def drop(self) -> None:
+        for name in set(self.created):
+            await self._client.delete_collection(name)
 
 
-@pytest.fixture(params=ADAPTERS, ids=["memory"])
-def store(request: pytest.FixtureRequest) -> VectorStore:
+@pytest.fixture(
+    params=[
+        pytest.param(InMemoryVectorStore, id="memory"),
+        pytest.param(_IsolatedQdrant, id="qdrant", marks=pytest.mark.integration),
+    ]
+)
+async def store(request: pytest.FixtureRequest) -> AsyncIterator[VectorStore]:
     factory: Callable[[], VectorStore] = request.param
-    return factory()
+    adapter = factory()
+    yield adapter
+    if isinstance(adapter, _IsolatedQdrant):
+        await adapter.drop()
 
 
 async def test_ensure_collection_is_idempotent(store: VectorStore) -> None:

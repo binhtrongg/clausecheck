@@ -34,7 +34,13 @@ services:
     env_file:
       - ../.env
     environment:
-      CLAUSECHECK_VECTOR_STORE: memory
+      CLAUSECHECK_VECTOR_STORE: qdrant
+      CLAUSECHECK_QDRANT_URL: http://qdrant:6333
+      CLAUSECHECK_CHUNKS_FILE: /data/laws/chunks.jsonl
+      CLAUSECHECK_EMBEDDING_CACHE_DIR: /data/cache/embeddings
+    volumes:
+      - ../data/laws/parsed:/data/laws:ro
+      - embedding_cache:/data/cache/embeddings
     depends_on:
       postgres:
         condition: service_healthy
@@ -66,3 +72,4 @@ volumes:
   caddy_config:
   qdrant_data:
   postgres_data:
+  embedding_cache:

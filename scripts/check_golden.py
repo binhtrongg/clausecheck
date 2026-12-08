@@ -31,6 +31,7 @@ from golden_models import (
     Question,
     read_jsonl,
 )
+from golden_roles import check_roles_file
 
 LINKS = ("http://", "https://")
 # Prose files may name the source_url field, data files may not contain it at all.
@@ -217,6 +218,7 @@ def main() -> int:
     failures += check_public_files(GOLDEN_DIR)
     failures += check_question_fields(GOLDEN_DIR / "questions.jsonl")
     failures += check_freeze(GOLDEN_DIR)
+    failures += check_roles_file(GOLDEN_DIR, questions, labels)
     for question in questions.values():
         failures += check_attachments(question, GOLDEN_DIR)
     for label in labels:

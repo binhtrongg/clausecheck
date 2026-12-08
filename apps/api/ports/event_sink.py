@@ -1,11 +1,20 @@
-"""EventSink port: emits the events of one agent run.
+"""EventSink port: emits the events of one agent run (DESIGN section 7)."""
 
-It takes a plain mapping for now. Step 3 replaces it with the Pydantic union from DESIGN section 7.
-"""
+from collections.abc import AsyncIterator
+from typing import Protocol
 
-from collections.abc import Mapping
-from typing import Any, Protocol
+from events.schema import Event
 
 
 class EventSink(Protocol):
-    async def emit(self, run_id: str, event: Mapping[str, Any]) -> None: ...
+    async def emit(self, event: Event) -> None: ...
+
+
+class StreamingEventSink(EventSink, Protocol):
+    """A sink whose events can be consumed while the run is still producing them."""
+
+    async def close(self) -> None: ...
+
+    def stream(self) -> AsyncIterator[Event]:
+        """Yield events in emit order until `close` is called."""
+        ...

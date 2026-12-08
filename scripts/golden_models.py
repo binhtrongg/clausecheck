@@ -82,6 +82,7 @@ class Question(BaseModel):
     group: Literal["A", "B", "C", "D", "E"]
     status: Literal["keep", "dropped"]
     question: str
+    split: str = ""
     needs_document: bool = False
     attachments: list[str] = []
     messy: bool = False

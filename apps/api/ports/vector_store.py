@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Protocol
 
 from ports.types import Scored
 
@@ -11,7 +11,7 @@ from ports.types import Scored
 class VectorPoint:
     id: str
     vector: Sequence[float]
-    payload: Mapping[str, Any]
+    payload: Mapping[str, object]
 
 
 class VectorStore(Protocol):
@@ -29,11 +29,11 @@ class VectorStore(Protocol):
         collection: str,
         vector: Sequence[float],
         top_k: int,
-        filters: Mapping[str, Any] | None = None,
+        filters: Mapping[str, object] | None = None,
     ) -> list[Scored]:
         """Equality filter on payload: every key in `filters` must match."""
         ...
 
-    async def delete(self, collection: str, filters: Mapping[str, Any]) -> int:
+    async def delete(self, collection: str, filters: Mapping[str, object]) -> int:
         """Delete points matching `filters` and return how many were deleted."""
         ...

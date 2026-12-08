@@ -18,6 +18,8 @@ class LLMResponse:
     text: str
     input_tokens: int
     output_tokens: int
+    # What the provider charged; None when the adapter does not report it.
+    cost_usd: float | None = None
 
 
 class LLMClient(Protocol):

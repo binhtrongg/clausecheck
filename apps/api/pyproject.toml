@@ -8,6 +8,7 @@ dependencies = [
     "langgraph>=1.2.25",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
+    "qdrant-client>=1.20.0",
     "sse-starlette>=3.7.1",
     "uvicorn>=0.56.0",
 ]
@@ -20,6 +21,9 @@ dev = [
     "pytest-asyncio>=1.5.0",
     "ruff>=0.17.6",
 ]
+experiments = [
+    "pyvi>=0.1.1",
+]
 
 [tool.ruff]
 line-length = 100
@@ -31,11 +35,18 @@ select = ["E", "F", "I", "B", "UP", "ASYNC", "SIM"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["app", "ports", "adapters", "agent", "ingestion", "events", "tests", "../../eval/golden/calc"]
+files = ["app", "ports", "adapters", "agent", "ingestion", "events", "retrieval", "tests", "../../eval"]
 mypy_path = "../../scripts:../.."
 explicit_package_bases = true
 
+# pyvi ships no type information.
+[[tool.mypy.overrides]]
+module = ["pyvi"]
+ignore_missing_imports = true
+follow_untyped_imports = false
+
 [tool.pytest.ini_options]
+filterwarnings = ["ignore:invalid escape sequence:SyntaxWarning"]
 pythonpath = [".", "../..", "../../scripts"]
 testpaths = ["tests", "../../eval/golden/calc/tests"]
 asyncio_mode = "auto"
