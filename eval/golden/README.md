@@ -2,14 +2,17 @@
 
 Bộ câu hỏi dùng để đo chất lượng của ClauseCheck (xem `docs/DESIGN.md`, mục 9). Đây là phần quan trọng nhất của dự án: mọi lựa chọn về chunking, embedding, rerank, các tầng agentic đều được quyết định bằng số đo trên bộ này.
 
-**Trạng thái:** bản nháp. Câu hỏi đã được thu thập và phân nhóm. Đáp án và nhãn điều luật đang được soạn và duyệt (`verified: false` cho tới khi được duyệt).
+**Trạng thái:** tập `test` (24 câu) đã duyệt và đóng băng, xem `TEST_FROZEN.md`. Tập `dev` (26 câu) và các câu còn lại chưa duyệt (`verified: false` trong `labels.jsonl`).
 
 ## Các tệp
 
 | Tệp | Nội dung |
 |---|---|
 | `questions.jsonl` | Câu hỏi và nhãn mô tả. Mỗi dòng một câu. Không chứa URL nguồn. |
-| `labels.jsonl` (sẽ có) | Nhãn đáp án, ghép với câu hỏi theo `id`: điều luật cần trích, ý bắt buộc, hành vi mong đợi. |
+| `labels.jsonl` | Nhãn đáp án, ghép với câu hỏi theo `id`: điều luật cần trích, ý bắt buộc, hành vi mong đợi. |
+| `TEST_FROZEN.md` | Danh sách 24 câu test đóng băng, mã băm và nhật ký thay đổi. |
+| `attachments/` | Tài liệu mẫu tự soạn, hư cấu, cho câu nhóm C (trường `attachments`). |
+| `doc_findings.md` | Tổng hợp vấn đề trong tài liệu đính kèm theo nhãn nhóm C. |
 | `README.md` | Tệp này. |
 
 Danh sách URL nguồn của các câu lấy từ diễn đàn **không được lưu trong repo**, chỉ giữ riêng để người duy trì kiểm tra lại.
@@ -35,7 +38,7 @@ Bộ ứng viên hiện lớn hơn mục tiêu để có chỗ chọn. Bộ cu�
 - `source_type`: `reddit`, `voz`, `tinhte`, `baochi`, `authored` (tự soạn), `derived` (tự làm nhiễu từ câu khác).
 - `status`: `keep` hoặc `dropped` (kèm `drop_reason`).
 - `split`: `dev` hoặc `test`. **Tập `test` bị đóng băng** (xem bên dưới).
-- `verified`: đã được người duyệt hay chưa.
+- Trạng thái duyệt (`verified`, `verified_by`, `verified_at`, `verified_note`) **chỉ** nằm trong `labels.jsonl`, không đặt trong `questions.jsonl`.
 
 Nhãn mô tả (có thể có nhiều nhãn trên một câu):
 - `messy`: câu viết lộn xộn (thiếu dấu, viết tắt, nhiều ý), để đo khả năng chịu nhiễu.
@@ -65,10 +68,27 @@ Nhãn mô tả (có thể có nhiều nhãn trên một câu):
 5. Câu cần văn bản ngoài kho được gắn `out_of_corpus`; câu về luật sắp thay đổi chỉ viết sau khi `pending_amendments` được đối chiếu với văn bản chính thức.
 6. Người duyệt đọc toàn bộ tập `test`, các câu độ tin cậy thấp, và một mẫu của tập `dev`, rồi mới đặt `verified: true`.
 
+## Chấm câu tính toán
+
+Câu nhóm B được chấm bằng code, **không** dùng LLM judge: số trong câu trả lời so với `answer_value` theo `answer_tolerance` (`abs`: sai lệch tuyệt đối; `rel`: tỷ lệ của `answer_value`). Xem `Tolerance.accepts` trong `scripts/golden_models.py`.
+
+Câu B thiếu dữ kiện (`clarify`) không có `answer_value`. Chấm chính bằng LLM judge theo rubric là `key_points` (các dữ kiện phải hỏi lại). Code chỉ gắn **cờ cảnh báo** khi câu trả lời nêu số tiền cụ thể (`states_money_amount` trong `scripts/golden_grading.py`), không dùng để chấm đạt hay trượt.
+
+Mỗi phần tử `key_points` là `{"text", "required"}`. `required: true` là ý câu trả lời đúng phải có; `required: false` là điểm cộng, thiếu không bị trừ.
+
+`interpretive: true`: đáp án phụ thuộc cách hiểu còn tranh cãi. `key_points` chỉ giữ ý văn bản ủng hộ chắc chắn, chỗ tranh cãi ghi ở `reviewer_notes`. Các câu này chỉ vào tập test sau khi được duyệt (`verified: true`).
+
 ## Tập dev và tập test
 
+- Chỉ câu `verified: true` mới vào tập test. Đặt bằng `scripts/mark_verified.py` theo chỉ định của chủ dự án; nhãn đã duyệt phải có `verified_by`, kèm `verified_at` và `verified_note`.
+- Phía của mỗi câu được định bằng `hash(seed, id hoặc cụm)`, nên thêm bớt câu không làm câu khác đổi phía. Quyết định tay trong `split_overrides.json` được ưu tiên.
+- Các câu dùng chung một tài liệu đính kèm, và các cụm khai báo trong `split_overrides.json`, phải nằm cùng một phía. Tập test nhóm C chọn tay và phải dùng ít nhất 3 tài liệu.
+- Mức tối thiểu của test (1 `clarify`, 1 `out_of_corpus`, 1 `adjacent`, 2 `mixed`, 3 `messy`) được `scripts/propose_split.py` kiểm và in ra, không tự ép. Phía đã áp dụng là trường `split` trong `questions.jsonl`.
+- Câu `warn_pending_change` chỉ vào test khi điều luật liên quan trong `pending_amendments.json` đã được đối chiếu với văn bản chính thức (`verified: true`).
+
 - Chỉ chỉnh hệ thống dựa trên tập `dev`.
-- Tập `test` bị đóng băng: chỉ chạy khi cần báo cáo kết quả, không xem để chỉnh. Nếu buộc phải sửa một câu test thì ghi lý do vào nhật ký thay đổi.
+- Tập `test` đóng băng theo `corpus_scope`: nhãn có trường này chỉ đúng với kho văn bản ghi ở đó. Khi thêm Luật Dân số 113/2025/QH15 vào kho thì q212 phải xem lại.
+- Tập `test` bị đóng băng: chỉ chạy khi cần báo cáo kết quả, không xem để chỉnh. Nếu buộc phải sửa một câu test thì ghi lý do vào nhật ký thay đổi trong `TEST_FROZEN.md` và cập nhật mã băm; `check_golden.py` báo lỗi khi mã băm không khớp.
 - Không dùng câu trong tập test làm ví dụ mồi trong prompt.
 
 ## Dữ liệu luật và mốc thời gian
@@ -85,7 +105,7 @@ Kho luật là văn bản hợp nhất 18/VBHN-VPQH (12/02/2026), lấy từ Cô
 ## Kiểm tra định dạng
 
 ```
-python scripts/check_golden.py
+uv run --project apps/api python scripts/check_golden.py
 ```
 
 Script kiểm tra: id không trùng, nhóm hợp lệ, số câu theo nhóm, mỗi `expected_articles` tồn tại, mỗi `evidence` khớp nguyên văn, không có `source_url` trong tệp công khai.

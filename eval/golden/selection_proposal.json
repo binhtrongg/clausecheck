@@ -1,0 +1,281 @@
+{
+  "status": "proposed",
+  "quota": {
+    "A": 15,
+    "B": 10,
+    "C": 10,
+    "D": 5,
+    "E": 10
+  },
+  "count": {
+    "A": 15,
+    "B": 10,
+    "C": 10,
+    "D": 5,
+    "E": 10
+  },
+  "shortfall": {},
+  "tag_minimum": {
+    "messy": 8,
+    "mixed": 4,
+    "adjacent": 3
+  },
+  "tag_count": {
+    "messy": 8,
+    "mixed": 4,
+    "adjacent": 3
+  },
+  "tag_shortfall": {},
+  "selected": [
+    {
+      "id": "q001",
+      "group": "A",
+      "reason": "high; thử việc và hình thức hợp đồng"
+    },
+    {
+      "id": "q018",
+      "group": "E",
+      "reason": "high; thuế thu nhập cá nhân"
+    },
+    {
+      "id": "q020",
+      "group": "E",
+      "reason": "messy, mixed; bảo hiểm và thuế trên lương"
+    },
+    {
+      "id": "q021",
+      "group": "A",
+      "reason": "messy; làm thêm giờ (interpretive)"
+    },
+    {
+      "id": "q026",
+      "group": "A",
+      "reason": "high; sa thải vì đi trễ"
+    },
+    {
+      "id": "q027",
+      "group": "A",
+      "reason": "high; không hoàn thành công việc"
+    },
+    {
+      "id": "q028",
+      "group": "A",
+      "reason": "clarify cho dev; chưa có hợp đồng văn bản, thời hạn báo trước"
+    },
+    {
+      "id": "q031",
+      "group": "A",
+      "reason": "high; điều kiện trợ cấp thôi việc"
+    },
+    {
+      "id": "q034",
+      "group": "A",
+      "reason": "high; chậm trả lương"
+    },
+    {
+      "id": "q036",
+      "group": "A",
+      "reason": "messy, mixed; nợ lương không có hợp đồng"
+    },
+    {
+      "id": "q039",
+      "group": "A",
+      "reason": "high; chấm dứt thử việc (chọn thay q002 cùng chủ đề)"
+    },
+    {
+      "id": "q040",
+      "group": "E",
+      "reason": "high; BHXH tự nguyện, xin lời khuyên"
+    },
+    {
+      "id": "q042",
+      "group": "E",
+      "reason": "mixed; chốt sổ BHXH, phần trong phạm vi rõ theo Điều 48"
+    },
+    {
+      "id": "q047",
+      "group": "E",
+      "reason": "high; đất đai"
+    },
+    {
+      "id": "q051",
+      "group": "E",
+      "reason": "high; tranh chấp thương mại"
+    },
+    {
+      "id": "q052",
+      "group": "A",
+      "reason": "high; lương ngày lễ khi thử việc"
+    },
+    {
+      "id": "q054",
+      "group": "A",
+      "reason": "messy; nghỉ hằng tuần và ngày lễ"
+    },
+    {
+      "id": "q056",
+      "group": "A",
+      "reason": "chủ đề điều chuyển, giảm lương chưa có câu khác (interpretive)"
+    },
+    {
+      "id": "q060",
+      "group": "A",
+      "reason": "high; nghỉ không lương theo yêu cầu công ty"
+    },
+    {
+      "id": "q061",
+      "group": "A",
+      "reason": "high, messy; nghỉ phép khi đã nộp đơn"
+    },
+    {
+      "id": "q063",
+      "group": "A",
+      "reason": "high, messy; phạt tiền (chọn thay q062 cùng chủ đề)"
+    },
+    {
+      "id": "q121",
+      "group": "E",
+      "reason": "out_of_corpus cho dev; nghị định ngoài kho"
+    },
+    {
+      "id": "q131",
+      "group": "E",
+      "reason": "high, adjacent; trợ cấp thất nghiệp"
+    },
+    {
+      "id": "q133",
+      "group": "E",
+      "reason": "high, adjacent; chi trả thai sản BHXH"
+    },
+    {
+      "id": "q136",
+      "group": "E",
+      "reason": "high, adjacent; tài chính công đoàn"
+    },
+    {
+      "id": "q201",
+      "group": "B",
+      "reason": "high; trợ cấp thôi việc có trừ BHTN"
+    },
+    {
+      "id": "q202",
+      "group": "B",
+      "reason": "high; trợ cấp mất việc, mức tối thiểu"
+    },
+    {
+      "id": "q203",
+      "group": "B",
+      "reason": "high; làm thêm ngày thường"
+    },
+    {
+      "id": "q204",
+      "group": "B",
+      "reason": "high; làm thêm ngày nghỉ hằng tuần"
+    },
+    {
+      "id": "q205",
+      "group": "B",
+      "reason": "high; phép năm theo thâm niên"
+    },
+    {
+      "id": "q206",
+      "group": "B",
+      "reason": "high; phép năm chưa đủ 12 tháng"
+    },
+    {
+      "id": "q207",
+      "group": "B",
+      "reason": "high; lương thử việc tối thiểu"
+    },
+    {
+      "id": "q208",
+      "group": "B",
+      "reason": "high; trợ cấp bằng 0"
+    },
+    {
+      "id": "q209",
+      "group": "B",
+      "reason": "high, messy; thiếu dữ kiện phải hỏi lại"
+    },
+    {
+      "id": "q210",
+      "group": "B",
+      "reason": "đủ hạn mức 10 câu tính toán; giới hạn giờ làm thêm"
+    },
+    {
+      "id": "q211",
+      "group": "D",
+      "reason": "high, mixed; mốc hiệu lực thai sản"
+    },
+    {
+      "id": "q212",
+      "group": "D",
+      "reason": "trường hợp kho không đủ (chuyển tiếp)"
+    },
+    {
+      "id": "q213",
+      "group": "D",
+      "reason": "luật sắp đổi: số ngày lễ (chọn thay q122, q214 cùng chủ đề)"
+    },
+    {
+      "id": "q215",
+      "group": "D",
+      "reason": "luật sắp đổi: cho thuê lại lao động, chủ đề khác ngày lễ"
+    },
+    {
+      "id": "q216",
+      "group": "D",
+      "reason": "high; lịch sử sửa đổi Điều 139"
+    },
+    {
+      "id": "q301",
+      "group": "C",
+      "reason": "đính kèm; rà soát toàn bộ hợp đồng, nhiều lỗi cùng lúc"
+    },
+    {
+      "id": "q302",
+      "group": "C",
+      "reason": "đính kèm; thời gian thử việc"
+    },
+    {
+      "id": "q303",
+      "group": "C",
+      "reason": "đính kèm; phạt tiền"
+    },
+    {
+      "id": "q304",
+      "group": "C",
+      "reason": "đính kèm; giữ bản chính giấy tờ"
+    },
+    {
+      "id": "q305",
+      "group": "C",
+      "reason": "đính kèm; chi phí đào tạo, đáp án còn tranh cãi"
+    },
+    {
+      "id": "q306",
+      "group": "C",
+      "reason": "đính kèm email; báo trước và giữ lương"
+    },
+    {
+      "id": "q307",
+      "group": "C",
+      "reason": "đính kèm email, messy; bản nhiễu của q306"
+    },
+    {
+      "id": "q308",
+      "group": "C",
+      "reason": "đính kèm quyết định; sa thải sai căn cứ và thủ tục"
+    },
+    {
+      "id": "q309",
+      "group": "C",
+      "reason": "đính kèm thông báo; có nên ký đơn"
+    },
+    {
+      "id": "q310",
+      "group": "C",
+      "reason": "đính kèm thông báo; thời hạn báo trước và trợ cấp"
+    }
+  ]
+}

@@ -2,6 +2,7 @@
   "_note": "Luật đã được thông qua nhưng chưa có hiệu lực, không nằm trong văn bản hợp nhất 12/02/2026. Dùng để gắn cảnh báo 'sắp thay đổi' khi trả lời. Khi bản văn chính thức được đối chiếu và luật có hiệu lực, chuyển nội dung sang amendments trong articles.jsonl và xóa mục này.",
   "pending": [
     {
+      "id": "pa-2026-52-qh16",
       "law_title": "Luật sửa đổi, bổ sung một số điều của Bộ luật Lao động, Luật Lưu trữ, Luật Bình đẳng giới, Luật Hoạt động chữ thập đỏ và Luật Việc làm",
       "law_number": "52/2026/QH16",
       "date_adopted": "2026-11-21",
