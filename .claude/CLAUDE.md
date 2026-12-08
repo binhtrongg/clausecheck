@@ -66,6 +66,14 @@ Nguồn sự thật là `docs/DESIGN.md` (đọc trước khi viết code). File
 - Trong `apps/web`: `pnpm typecheck && pnpm lint && pnpm test`
 - Sửa `scripts/` (CI chưa kiểm): trong `apps/api` chạy thêm `uv run ruff check --config pyproject.toml ../../scripts`. Lỗi E402 hiện có là do `sys.path`, chưa xử lý.
 
+## Dữ liệu đánh giá (eval/golden)
+
+- Không sửa `eval/golden/` khi chỉnh hệ thống. Tập `split=test` bị đóng băng: chỉ sửa khi có lý do và ghi vào nhật ký thay đổi.
+- Không đưa tập test vào prompt làm ví dụ mồi.
+- Đáp án và nhãn không do chính hệ thống đang đo tạo ra; `verified=true` chỉ do tôi đặt sau khi duyệt.
+- Không bao giờ commit file trong `private/` hoặc bất kỳ `source_url` nào của câu hỏi lấy từ diễn đàn.
+- Chỉ dùng văn bản luật trong `data/laws/parsed` khi viết nhãn; không đoán, nếu cần văn bản ngoài kho thì gắn `out_of_corpus`.
+
 ## Git
 
 - Làm trên nhánh feature và mở PR; không push thẳng `main`.
