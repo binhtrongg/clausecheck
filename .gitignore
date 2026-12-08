@@ -22,3 +22,10 @@ dist/
 
 # Build artifacts
 *.tsbuildinfo
+
+# Private data (never commit)
+private/
+
+# Local overrides
+*.local
+.claude/settings.local.json
