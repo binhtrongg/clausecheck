@@ -1,11 +1,12 @@
 import { useSession } from "../session/sessionContext";
 import { LoginLink } from "./LoginLink";
+import { brand } from "../brand";
 
 export function Header() {
   const { me, logout } = useSession();
   return (
     <header className="app-header">
-      <h1>Trợ lý hỏi đáp luật lao động</h1>
+      <h1>{brand.product}</h1>
       <div className="session">
         {me !== null && (
           <span className="quota" role="status">

@@ -1,3 +1,5 @@
+@import "tailwindcss";
+
 /* Plain CSS with custom properties: no styling system existed in the repo, and the UI
    is small enough that a dependency would cost more than it saves. */
 :root {

@@ -5,8 +5,9 @@ import { Header } from "./components/Header";
 import { LoginErrorBanner } from "./components/LoginErrorBanner";
 import { Sidebar } from "./components/Sidebar";
 import { SessionProvider } from "./session/SessionProvider";
+import { brand } from "./brand";
 
-export const DISCLAIMER = "Đây không phải tư vấn pháp lý.";
+export const DISCLAIMER = brand.disclaimer;
 
 export function App() {
   return (
