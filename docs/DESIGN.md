@@ -90,7 +90,8 @@ Quy tắc thực thi, kiểm bằng code chứ không tin vào planner:
 **Trạng thái đến 09/12/2026:**
 - Đã làm: dense baseline; judge `judge-v2`; agentic search sau cờ `agentic`, **mặc định tắt**, cấu hình mặc định `plan-v0` trần 3: `plan` <-> `search_law`/`get_article` (tool calling, tối đa 3 lần gọi), có ngân sách token và thời gian, hết thời gian mà chưa tìm được gì thì tìm dense bằng câu gốc, rồi trả lời như cũ.
 - Đã làm (12/2026): `pending_amendments` (`agent/amendments.py`, cờ `pending_amendments`, mặc định tắt): đưa ghi chú "sửa đổi chờ hiệu lực" vào vùng riêng của prompt trả lời khi điều được tìm thấy nằm trong danh sách; chưa đo trên nhóm D.
-- Chưa làm: planner structured output và thực thi song song ở trên, router theo `intent`, guards (`guard_input`, `guard_output`, che PII), công cụ tính, `check_contract`, `search_attachment`, chế độ `direct` cho file đính kèm.
+- Đã làm (12/2026): công cụ tính `calc_severance` (Điều 46, 47), `calc_overtime` (Điều 98), `calc_leave` (Điều 113, 114) trong `agent/calc/`, đăng ký vào registry sau cờ `calc_tools` (mặc định tắt, cần `agentic`). Kết quả tính vào prompt trả lời ở vùng riêng. **[kiểm tra]** ba chỗ luật giao Chính phủ nên chưa đối chiếu nghị định: làm tròn tháng lẻ (trợ cấp), cách tính 20% làm thêm ban đêm, làm tròn ngày phép lẻ; quy đổi lương tháng ra lương giờ để người dùng cung cấp.
+- Chưa làm: planner structured output và thực thi song song ở trên, router theo `intent`, guards (`guard_input`, `guard_output`, che PII), `check_contract`, `search_attachment`, chế độ `direct` cho file đính kèm.
 
 ### 3.4 Ingestion
 - Luật: script chạy một lần (offline), không phải tác vụ nền. Lấy chữ, parse Chương/Mục/Điều/Khoản/Điểm, kiểm tra đủ 220 điều, chunk, nhúng, ghi Qdrant.

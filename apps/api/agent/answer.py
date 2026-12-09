@@ -98,7 +98,7 @@ class AnswerPipeline:
         history: Sequence[ChatMessage],
     ) -> Answer:
         found = await agent.search(question, emitter)
-        answer = await self._generate(question, list(found.articles), history)
+        answer = await self._generate(question, list(found.articles), history, found.calculations)
         usage = Usage(
             input_tokens=answer.usage.input_tokens + found.input_tokens,
             output_tokens=answer.usage.output_tokens + found.output_tokens,
@@ -123,14 +123,20 @@ class AnswerPipeline:
         return articles
 
     async def _generate(
-        self, question: str, articles: list[RetrievedArticle], history: Sequence[ChatMessage]
+        self,
+        question: str,
+        articles: list[RetrievedArticle],
+        history: Sequence[ChatMessage],
+        calculations: Sequence[str] = (),
     ) -> Answer:
         # Earlier turns only give context to the wording; the laws come from this turn's search.
         notices = self._notices(articles)
         messages = [
             ChatMessage(role="system", content=SYSTEM_PROMPT),
             *history,
-            ChatMessage(role="user", content=user_prompt(question, articles, notices)),
+            ChatMessage(
+                role="user", content=user_prompt(question, articles, notices, calculations)
+            ),
         ]
         response = await self._llm.complete(messages)
         draft = _draft(response.text, articles)

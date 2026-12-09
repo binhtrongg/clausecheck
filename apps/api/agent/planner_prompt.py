@@ -34,8 +34,18 @@ Chỉ thêm câu hỏi phụ nào thật sự liên quan tới câu hỏi.""",
 }
 
 
-def plan_prompt(version: PlanPromptVersion, max_tool_calls: int) -> str:
-    parts = (_ROLE, _GUIDANCE[version], _TOOL_USE.format(max_tool_calls=max_tool_calls))
+_CALC_USE = """\
+Với câu hỏi cần tính số tiền hoặc số ngày, gọi công cụ calc_* với đúng số liệu người dùng đã nêu,
+đừng tự tính. Thiếu số liệu thì không gọi công cụ tính; vẫn tra điều luật liên quan."""
+
+
+def plan_prompt(version: PlanPromptVersion, max_tool_calls: int, with_calc: bool = False) -> str:
+    parts = (
+        _ROLE,
+        _GUIDANCE[version],
+        _TOOL_USE.format(max_tool_calls=max_tool_calls),
+        _CALC_USE if with_calc else "",
+    )
     return "\n\n".join(part for part in parts if part)
 
 

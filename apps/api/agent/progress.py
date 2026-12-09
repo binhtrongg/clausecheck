@@ -27,6 +27,7 @@ class ToolStarted:
 class ToolFinished:
     request: ToolRequest
     articles: tuple[RetrievedArticle, ...]
+    calculation: str | None = None
 
 
 Progress = PlanStarted | PlanFinished | ToolStarted | ToolFinished

@@ -7,6 +7,7 @@ from adapters.fakes.sparse_index import InMemorySparseIndex
 from agent.agentic import AgenticSearch
 from agent.amendments import PendingAmendments, load_pending
 from agent.answer import AnswerPipeline
+from agent.calc.tools import build_calc_tools
 from agent.graph import SearchLimits
 from agent.rewrite import QueryRewriter
 from agent.tools import GetArticleTool, SearchLawTool, Tool
@@ -57,6 +58,8 @@ def build_agent(
     settings: Settings, llm: ToolLLMClient, dense: Retriever, catalog: ChunkCatalog
 ) -> AgenticSearch | None:
     """Also used by the eval, to build prompt variants over one container's adapters."""
+    if settings.calc_tools and not settings.agentic:
+        raise ValueError("calc_tools needs agentic search, which offers the tools")
     if not settings.agentic:
         return None
     plain = settings.retrieval_mode == "dense" and settings.reranker_provider == "none"
@@ -70,6 +73,8 @@ def build_agent(
         max_refs=settings.agent_max_refs,
     )
     tools: dict[str, Tool] = {search.spec.name: search, article.spec.name: article}
+    if settings.calc_tools:
+        tools.update(build_calc_tools(article.article))
     limits = SearchLimits(
         max_tool_calls=settings.agent_max_tool_calls,
         max_planner_tokens=settings.agent_max_planner_tokens,
@@ -83,6 +88,7 @@ def build_agent(
         fallback_top_k=settings.top_k,
         limits=limits,
         prompt_version=settings.agent_prompt_version,
+        with_calc=settings.calc_tools,
     )
 
 

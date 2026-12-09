@@ -89,7 +89,9 @@ class _Nodes:
         write = get_stream_writer()
         write(ToolStarted(request))
         result = await tool.run(request, ToolContext())
-        write(ToolFinished(request, result.articles))
+        write(ToolFinished(request, result.articles, result.calculation))
+        if result.calculation is not None:
+            return result.calculation
         return tool_result_text(result.articles, self._limits.preview_chars)
 
     def after_plan(self, state: SearchState) -> Literal["act", "__end__"]:

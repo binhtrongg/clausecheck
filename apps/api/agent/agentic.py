@@ -10,7 +10,7 @@ from typing import Literal
 from agent.graph import SearchLimits, SearchState, build_search_graph
 from agent.planner_prompt import PlanPromptVersion, plan_prompt
 from agent.progress import PlanFinished, PlanStarted, Progress, ToolFinished, ToolStarted
-from agent.tools import Tool, ToolName
+from agent.tools import Tool, ToolName, step_kind
 from events.emitter import RunEmitter
 from events.schema import StatusDelta, StepBlock
 from ports.errors import BudgetExceededError, PortError
@@ -38,6 +38,8 @@ class SearchOutcome:
     input_tokens: int
     output_tokens: int
     stop_reason: StopReason
+    # Texts of the calculators' results, which the answer must use as they are.
+    calculations: tuple[str, ...] = ()
     # Set when nothing was found because the search was cut short: dense search was used.
     used_fallback: bool = False
 
@@ -64,10 +66,15 @@ class _Run:
                 asked = progress.tool_calls
                 await self._close(f"cần tra {asked} lượt" if asked else "đã đủ căn cứ")
             case ToolStarted(request=request):
-                await self._open(StepBlock(kind=request.name, label=request.label))
+                await self._open(StepBlock(kind=step_kind(request.name), label=request.label))
             case ToolFinished():
                 self.found.append(progress)
-                await self._close(f"tìm được {len(progress.articles)} điều")
+                done = (
+                    "đã tính xong"
+                    if progress.calculation
+                    else f"tìm được {len(progress.articles)} điều"
+                )
+                await self._close(done)
 
     async def _open(self, block: StepBlock) -> None:
         self.open_block = await self.emitter.open_block(block)
@@ -114,7 +121,9 @@ class AgenticSearch:
         fallback_top_k: int,
         limits: SearchLimits,
         prompt_version: PlanPromptVersion = "plan-v0",
+        with_calc: bool = False,
     ) -> None:
+        self.with_calc = with_calc
         self.limits = limits
         self.prompt_version = prompt_version
         self._graph = build_search_graph(llm, tools, limits)
@@ -142,12 +151,13 @@ class AgenticSearch:
             input_tokens=run.input_tokens,
             output_tokens=run.output_tokens,
             stop_reason=failure or self._finished_because(run),
+            calculations=tuple(r.calculation for r in run.found if r.calculation),
             used_fallback=use_fallback,
         )
 
     async def _drive(self, question: str, run: _Run) -> StopReason | None:
         """Consume the graph's stream; return why it was cut short, if it was."""
-        prompt = plan_prompt(self.prompt_version, self.limits.max_tool_calls)
+        prompt = plan_prompt(self.prompt_version, self.limits.max_tool_calls, self.with_calc)
         state = SearchState(
             messages=[
                 ChatMessage(role="system", content=prompt),
