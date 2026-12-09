@@ -11,7 +11,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from agent.prompts import REFUSAL_PREFIX
+from agent.prompts import is_refusal
 from app.config import Settings
 from app.providers import build_judge_llm
 from eval.judge.cases import CaseSource
@@ -89,7 +89,7 @@ def score(name: str, records: Sequence[JudgeRecord]) -> dict[str, Scored]:
         scores[record.question_id] = Scored(
             soft=soft,
             behavior_ok=judged.behavior_ok,
-            refused=case.answer.lstrip().startswith(REFUSAL_PREFIX),
+            refused=is_refusal(case.answer),
             violations=len(judged.violations),
             citations_ok=judged.citations_ok,
         )

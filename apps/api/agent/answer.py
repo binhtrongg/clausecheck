@@ -9,7 +9,13 @@ from agent.amendments import AmendmentNotice, PendingAmendments
 from agent.answer_stream import stream_text
 from agent.citations import Citation, find_citations
 from agent.context import RunContext, SearchContext, attachment_meta
-from agent.prompts import CITATION_REMINDER, REFUSAL_PREFIX, SYSTEM_PROMPT, user_prompt
+from agent.prompts import (
+    CITATION_REMINDER,
+    REFUSAL_PREFIX,
+    SYSTEM_PROMPT,
+    is_refusal,
+    user_prompt,
+)
 from agent.rewrite import QueryRewriter
 from events.emitter import RunEmitter
 from events.schema import CitationBlock, StatusDelta, StepBlock, TextBlock, TextDelta, Usage
@@ -58,7 +64,7 @@ class _Draft:
 
     @property
     def acceptable(self) -> bool:
-        return bool(self.citations) or self.text.lstrip().startswith(REFUSAL_PREFIX)
+        return bool(self.citations) or is_refusal(self.text)
 
 
 def _draft(text: str, articles: Sequence[RetrievedArticle]) -> _Draft:

@@ -3,19 +3,19 @@
 import hashlib
 from collections.abc import Collection, Mapping
 
+from agent.prompts import is_refusal
 from eval.judge.cases import CaseSource
 from eval.judge.grades import HumanGrade, PointGrade
 from eval.judge.rubric import BEHAVIORS, CITATION_RULE, COVERAGE, OVERALL_RULE, RUBRIC_VERSION
 from ports.judge import JudgeCase
 
-REFUSAL_PREFIX = "Không đủ căn cứ"
 GROUP_QUOTAS: Mapping[str, int] = {"A": 3, "B": 2, "C": 2, "D": 1, "E": 2}
 SEED = "judge-calibration-v1"
 
 
 def refused(source: CaseSource, question_id: str) -> bool:
     answer = source.result(question_id).answer
-    return answer is not None and answer.text.lstrip().startswith(REFUSAL_PREFIX)
+    return answer is not None and is_refusal(answer.text)
 
 
 def _order(question_id: str) -> str:

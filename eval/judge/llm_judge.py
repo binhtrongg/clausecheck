@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from eval.judge.rubric import SYSTEM_PROMPT, user_prompt
+from eval.judge.rubric import system_prompt, user_prompt
 from ports.errors import PortError
 from ports.judge import (
     Coverage,
@@ -138,7 +138,7 @@ class LLMJudge:
     async def judge(self, case: JudgeCase) -> JudgeResult:
         started = time.monotonic()
         base = [
-            ChatMessage(role="system", content=SYSTEM_PROMPT),
+            ChatMessage(role="system", content=system_prompt(case)),
             ChatMessage(role="user", content=user_prompt(case)),
         ]
         messages, spent = base, _Spent()

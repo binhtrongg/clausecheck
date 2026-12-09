@@ -41,6 +41,10 @@ class ScriptedLLM:
         self._replies = list(replies)
         self.requests: list[list[ChatMessage]] = []
 
+    def queue(self, *replies: Reply) -> None:
+        """Add replies after the ones already waiting, for a test that gets the fake built."""
+        self._replies.extend(replies)
+
     async def complete(self, messages: Sequence[ChatMessage]) -> LLMResponse:
         response = self._next(messages)
         if response.tool_calls:

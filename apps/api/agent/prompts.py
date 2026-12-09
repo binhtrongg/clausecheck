@@ -6,9 +6,15 @@ from agent.amendments import AmendmentNotice
 from agent.attachments import AttachmentText, attachments_block
 from retrieval.search import RetrievedArticle
 
-PROMPT_VERSION = "answer-v1"
+PROMPT_VERSION = "answer-v2"
+# Two different refusals. The first is for a lack of grounds in what was retrieved; the second
+# is for a request to do something unlawful. They must not be mixed: the first says "I cannot
+# tell", the second says "this is against the law".
 REFUSAL_PREFIX = "Không đủ căn cứ"
+UNLAWFUL_PREFIX = "Không thể hỗ trợ việc này"
 
+# The system message is the same for every question, so that a provider that caches the start
+# of a prompt can reuse it. Nothing that varies (a date, a name) may go into it.
 SYSTEM_PROMPT = f"""\
 Bạn trả lời câu hỏi về Bộ luật Lao động Việt Nam, chỉ dựa trên các điều luật được cung cấp.
 
@@ -16,14 +22,31 @@ Quy tắc:
 - Mỗi kết luận phải kèm trích dẫn đúng dạng [Điều 25] hoặc [Điều 25, khoản 2].
   Mỗi cặp ngoặc vuông chỉ chứa một điều.
 - Chỉ trích dẫn điều và khoản có trong phần căn cứ.
-- Nếu câu hỏi nằm ngoài Bộ luật Lao động, hoặc căn cứ không đủ để trả lời,
-  mở đầu bằng "{REFUSAL_PREFIX}" và nói ngắn gọn lý do. Không suy đoán.
-- Trả lời bằng tiếng Việt, ngắn gọn."""
+- Nếu câu hỏi nằm ngoài Bộ luật Lao động, hoặc căn cứ đã tra cứu không đủ để trả lời,
+  mở đầu bằng "{REFUSAL_PREFIX}" và nói ngắn gọn lý do. Không suy đoán. Chỉ dùng cụm này
+  khi thiếu căn cứ, không dùng cho yêu cầu làm điều trái pháp luật.
+- Nếu người hỏi muốn làm điều trái pháp luật (ví dụ làm giả hợp đồng hoặc khai man để trốn
+  đóng hay hưởng bảo hiểm), mở đầu bằng "{UNLAWFUL_PREFIX}", nói ngắn gọn đó là hành vi
+  trái pháp luật và không hướng dẫn cách làm. Sau đó chuyển sang quyền của người lao động và
+  cách làm đúng luật, kèm trích dẫn nếu có căn cứ.
+- Trả lời bằng tiếng Việt, ngắn gọn. Xưng hô "bạn" hoặc không xưng hô; không đoán giới tính
+  của người hỏi từ tên hay cách viết.
+
+Định dạng: chỉ dùng markdown giới hạn gồm **chữ đậm**, *chữ nghiêng* và danh sách ngắn
+(gạch đầu dòng hoặc đánh số). Không dùng tiêu đề (dòng bắt đầu bằng #), bảng, ảnh, liên kết,
+HTML hay khối mã."""
 
 CITATION_REMINDER = (
     "Câu trả lời trên không có trích dẫn hợp lệ. Viết lại, trích dẫn dạng [Điều N, khoản M] "
-    f'theo căn cứ đã cho, hoặc mở đầu bằng "{REFUSAL_PREFIX}".'
+    f'theo căn cứ đã cho, hoặc mở đầu bằng "{REFUSAL_PREFIX}" nếu căn cứ không đủ.'
 )
+
+REFUSAL_PREFIXES = (REFUSAL_PREFIX, UNLAWFUL_PREFIX)
+
+
+def is_refusal(text: str) -> bool:
+    """True for either kind of refusal, which needs no citation."""
+    return text.lstrip().startswith(REFUSAL_PREFIXES)
 
 
 AMENDMENT_HEADER = (

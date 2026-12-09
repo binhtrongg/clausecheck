@@ -10,7 +10,7 @@ import argparse
 
 from adapters.fakes.event_sink import RecordingEventSink
 from agent.answer import Answer
-from events.schema import BlockDelta, TextDelta
+from events.schema import BlockDelta, BlockStart, StepBlock, TextDelta
 
 WHOLE_ANSWER_HELP = (
     "legacy path: no streaming, the answer is checked whole and asked again once. "
@@ -39,3 +39,12 @@ def shown_text(sink: RecordingEventSink) -> str:
 def answer_text(answer: Answer, sink: RecordingEventSink) -> str:
     """What was shown when the answer was streamed; the pipeline's own text otherwise."""
     return shown_text(sink) if answer.streamed else answer.text
+
+
+def step_kinds(sink: RecordingEventSink) -> list[str]:
+    """The steps a client would have seen, in order, to keep with the answer."""
+    return [
+        event.block.kind
+        for event in sink.events
+        if isinstance(event, BlockStart) and isinstance(event.block, StepBlock)
+    ]

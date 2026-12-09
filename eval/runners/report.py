@@ -78,6 +78,8 @@ class AnswerRecord(BaseModel):
     seconds: float | None = None
     cost_usd: float | None = None
     search: SearchRecord | None = None
+    # The kinds of step the run showed, in order (guard, plan, search_law, calc, ...).
+    steps: list[str] = []
     # Generation attempts, when a truncated reply was retried.
     attempts: int = 1
 
