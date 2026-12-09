@@ -2,7 +2,8 @@ import type { Citation } from "../api/types";
 import { lazy, Suspense } from "react";
 import { splitCitationMarkers } from "../chat/citationMarkers";
 
-const Markdown = lazy(() => import("./MessageMarkdown").then((module) => ({ default: module.MessageMarkdown })));
+export const preloadMarkdown = () => import("./MessageMarkdown");
+const Markdown = lazy(() => preloadMarkdown().then((module) => ({ default: module.MessageMarkdown })));
 
 interface Props {
   text: string;
