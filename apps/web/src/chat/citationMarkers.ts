@@ -19,7 +19,9 @@ export function splitCitationMarkers(
   for (const match of text.matchAll(MARKER)) {
     const citation = citations.find((item) => item.article_no === Number(match[1]));
     if (citation === undefined) continue;
-    if (match.index > cursor) segments.push({ kind: "text", text: text.slice(cursor, match.index) });
+    if (match.index > cursor) {
+      segments.push({ kind: "text", text: text.slice(cursor, match.index) });
+    }
     segments.push({ kind: "citation", text: match[0], citation });
     cursor = match.index + match[0].length;
   }

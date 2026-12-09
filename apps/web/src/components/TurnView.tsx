@@ -38,7 +38,11 @@ export function TurnView({ turn, onOpenCitation }: Props) {
   return (
     <article className="turn">
       <p className="bubble bubble-user">{turn.question}</p>
-      <div className="bubble bubble-assistant" aria-live="polite" aria-busy={run.status === "running"}>
+      <div
+        className="bubble bubble-assistant"
+        aria-live="polite"
+        aria-busy={run.status === "running"}
+      >
         <Timeline run={run} />
         {text !== "" && (
           <AnswerText text={text} citations={cited} onOpenCitation={onOpenCitation} />
