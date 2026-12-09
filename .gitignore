@@ -26,6 +26,10 @@ dist/
 # Embedding cache (reproducible, rebuilt on demand)
 data/cache/
 
+# Raw per-run eval results; the .md summaries stay tracked.
+eval/reports/*.json
+eval/reports/*-judge/
+
 # Private data (never commit)
 private/
 

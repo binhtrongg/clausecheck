@@ -15,6 +15,18 @@ class LawChunk(BaseModel):
     text: str
 
 
+class _ArticleRefs(BaseModel):
+    article_no: int
+    refs: list[int]
+
+
+def load_refs(path: Path) -> dict[int, list[int]]:
+    """Which articles each article cites, from the parsed law."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    found = [_ArticleRefs.model_validate_json(line) for line in lines if line.strip()]
+    return {article.article_no: article.refs for article in found}
+
+
 class ChunkCatalog:
     def __init__(self, chunks: Sequence[LawChunk]) -> None:
         self.chunks = list(chunks)

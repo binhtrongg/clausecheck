@@ -20,7 +20,7 @@ class _Event(BaseModel):
 
 class StepBlock(BaseModel):
     type: Literal["step"] = "step"
-    kind: Literal["rewrite_query", "search_law"]
+    kind: Literal["rewrite_query", "plan", "search_law", "get_article"]
     label: str
 
 

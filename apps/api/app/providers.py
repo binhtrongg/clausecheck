@@ -20,7 +20,7 @@ from adapters.tesseract_ocr import TesseractOCR
 from app.config import Settings
 from ports.clock import Clock
 from ports.embedder import Embedder
-from ports.llm_client import LLMClient
+from ports.llm_client import LLMClient, ToolLLMClient
 from ports.reranker import Reranker
 from ports.vision_ocr import VisionOCR
 
@@ -126,7 +126,7 @@ def _deepseek(
     )
 
 
-def build_llm(settings: Settings, meter: UsageMeter, clock: Clock) -> LLMClient:
+def build_llm(settings: Settings, meter: UsageMeter, clock: Clock) -> ToolLLMClient:
     if settings.generator_provider == "fake":
         return ScriptedLLM(replies=[])
     chat = _deepseek(settings, meter, clock, settings.generator_base_url, settings.generator_model)
