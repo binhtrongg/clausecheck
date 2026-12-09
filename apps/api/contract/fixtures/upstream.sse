@@ -8,11 +8,11 @@ data: {"v":1,"run_id":"r_upstream","seq":2,"ts":"2026-01-01T00:00:00Z","type":"q
 
 id: 3
 event: block_start
-data: {"v":1,"run_id":"r_upstream","seq":3,"ts":"2026-01-01T00:00:00Z","type":"block_start","id":"b1","parent_id":null,"block":{"type":"step","kind":"search_law","label":"Đang tìm điều luật"}}
+data: {"v":1,"run_id":"r_upstream","seq":3,"ts":"2026-01-01T00:00:00Z","type":"block_start","id":"b1","parent_id":null,"block":{"type":"step","kind":"search_law","label":"Đang tìm điều luật","status":"running"}}
 
 id: 4
 event: block_delta
-data: {"v":1,"run_id":"r_upstream","seq":4,"ts":"2026-01-01T00:00:00Z","type":"block_delta","id":"b1","delta":{"type":"status","text":"tìm được 1 điều"}}
+data: {"v":1,"run_id":"r_upstream","seq":4,"ts":"2026-01-01T00:00:00Z","type":"block_delta","id":"b1","delta":{"type":"status","text":"tìm được 1 điều","label":null,"step_status":null}}
 
 id: 5
 event: block_stop

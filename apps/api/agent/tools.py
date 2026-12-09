@@ -7,7 +7,7 @@ from typing import Literal, Protocol
 
 from pydantic import BaseModel, Field, ValidationError
 
-from events.schema import StepKind
+from events.step_labels import StepName, shorten_query
 from ports.llm_client import ToolSpec
 from retrieval.catalog import ChunkCatalog
 from retrieval.search import RetrievedArticle, Retriever
@@ -15,16 +15,15 @@ from retrieval.search import RetrievedArticle, Retriever
 logger = logging.getLogger(__name__)
 
 ToolName = Literal["search_law", "get_article", "calc_severance", "calc_overtime", "calc_leave"]
-LABEL_CHARS = 80
 
 
-def step_kind(name: ToolName) -> StepKind:
-    """The event kind of a tool's step: all three calculators share `calc`."""
+def step_name(name: ToolName) -> StepName:
+    """The step a tool is reported as: all three calculators share `calc`."""
     match name:
         case "search_law":
-            return "search_law"
+            return "search"
         case "get_article":
-            return "get_article"
+            return "article"
         case "calc_severance" | "calc_overtime" | "calc_leave":
             return "calc"
 
@@ -40,7 +39,8 @@ class ToolRequest:
     """Validated arguments, ready to run."""
 
     name: ToolName
-    label: str
+    # What a step label says about the call: a shortened query, "Điều 25", a calculation's name.
+    subject: str
     # What was asked for: the query, or the article number.
     argument: str
     follow_refs: bool = False
@@ -88,7 +88,7 @@ class SearchLawTool:
             query = _SearchArgs.model_validate_json(arguments).query
         except ValidationError:
             return None
-        return ToolRequest("search_law", f"Đang tìm: {query[:LABEL_CHARS]}", query)
+        return ToolRequest("search_law", shorten_query(query), query)
 
     async def run(self, request: ToolRequest, ctx: ToolContext) -> ToolResult:
         return ToolResult(tuple(await self._retriever.search(request.argument, self._top_k)))
@@ -121,7 +121,7 @@ class GetArticleTool:
             return None
         return ToolRequest(
             "get_article",
-            f"Đang đọc Điều {args.article_no}",
+            f"Điều {args.article_no}",
             str(args.article_no),
             follow_refs=args.follow_refs,
         )

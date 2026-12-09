@@ -77,10 +77,16 @@ export interface TextDelta {
   type: "text_delta";
 }
 /**
+ * The detail line of a block. A step also sends its closing label and status here.
+ *
+ * `label` and `step_status` are optional so that the older form, `text` alone, stays valid.
+ *
  * This interface was referenced by `ApiContract`'s JSON-Schema
  * via the `definition` "StatusDelta".
  */
 export interface StatusDelta {
+  label?: string | null;
+  step_status?: ("running" | "done" | "error") | null;
   text: string;
   type: "status";
 }
@@ -107,6 +113,7 @@ export interface StepBlock {
     | "guard"
     | "rewrite_query"
     | "plan"
+    | "evaluate"
     | "search_law"
     | "get_article"
     | "search_attachment"
@@ -114,6 +121,7 @@ export interface StepBlock {
     | "verify"
     | "web_search";
   label: string;
+  status?: "running" | "done" | "error";
   type: "step";
 }
 /**
@@ -125,6 +133,7 @@ export interface ToolCallBlock {
     | "guard"
     | "rewrite_query"
     | "plan"
+    | "evaluate"
     | "search_law"
     | "get_article"
     | "search_attachment"

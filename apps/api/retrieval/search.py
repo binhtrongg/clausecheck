@@ -19,6 +19,11 @@ class RetrievedArticle:
     chunks: tuple[LawChunk, ...]
 
 
+def article_numbers(articles: Sequence[RetrievedArticle]) -> list[int]:
+    """The article numbers, in rank order: what a step reports as found."""
+    return [article.article_no for article in articles]
+
+
 class Retriever(Protocol):
     law_id: str
 

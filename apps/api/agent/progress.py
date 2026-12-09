@@ -8,7 +8,9 @@ from retrieval.search import RetrievedArticle
 
 @dataclass(frozen=True)
 class PlanStarted:
-    pass
+    # True when tool results are already in hand: the call then weighs them (an "evaluate"
+    # step) rather than plans the first searches.
+    evaluating: bool = False
 
 
 @dataclass(frozen=True)
@@ -16,6 +18,7 @@ class PlanFinished:
     tool_calls: int
     input_tokens: int
     output_tokens: int
+    evaluating: bool = False
 
 
 @dataclass(frozen=True)

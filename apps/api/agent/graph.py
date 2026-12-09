@@ -56,10 +56,15 @@ class _Nodes:
 
     async def plan(self, state: SearchState) -> SearchState:
         write = get_stream_writer()
-        write(PlanStarted())
+        evaluating = any(message.role == "tool" for message in state["messages"])
+        write(PlanStarted(evaluating))
         specs = [tool.spec for tool in self._tools.values()]
         response = await self._llm.choose_tools(state["messages"], specs)
-        write(PlanFinished(len(response.tool_calls), response.input_tokens, response.output_tokens))
+        write(
+            PlanFinished(
+                len(response.tool_calls), response.input_tokens, response.output_tokens, evaluating
+            )
+        )
         # The planner's own text is never shown or kept for the answer.
         asked = ChatMessage(role="assistant", content="", tool_calls=response.tool_calls)
         return SearchState(

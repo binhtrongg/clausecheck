@@ -11,17 +11,16 @@ from agent.context import SearchContext
 from agent.graph import SearchLimits, SearchState, build_search_graph
 from agent.planner_prompt import PlanPromptVersion, plan_prompt
 from agent.progress import PlanFinished, PlanStarted, Progress, ToolFinished, ToolStarted
-from agent.tools import Tool, ToolName, step_kind
+from agent.tools import Tool, ToolName, step_name
 from events.emitter import RunEmitter
-from events.schema import StatusDelta, StepBlock
+from events.step_labels import StepName, evaluate_detail, plan_detail
 from ports.errors import BudgetExceededError, PortError
 from ports.llm_client import ChatMessage, ToolLLMClient
-from retrieval.search import RetrievedArticle, Retriever
+from retrieval.search import RetrievedArticle, Retriever, article_numbers
 
 logger = logging.getLogger(__name__)
 
 StopReason = Literal["enough", "tool_limit", "token_budget", "time_budget", "planner_error"]
-PLAN_LABEL = "Đang xác định vấn đề cần tra cứu"
 
 
 @dataclass(frozen=True)
@@ -60,38 +59,38 @@ class _Run:
 
     async def handle(self, progress: Progress) -> None:
         match progress:
-            case PlanStarted():
-                await self._open(StepBlock(kind="plan", label=PLAN_LABEL))
+            case PlanStarted(evaluating=evaluating):
+                await self._open("evaluate" if evaluating else "plan")
             case PlanFinished():
                 self.planner_calls += 1
                 self.input_tokens += progress.input_tokens
                 self.output_tokens += progress.output_tokens
                 asked = progress.tool_calls
-                await self._close(f"cần tra {asked} lượt" if asked else "đã đủ căn cứ")
+                detail = evaluate_detail(bool(asked)) if progress.evaluating else plan_detail(asked)
+                await self._close(detail=detail)
             case ToolStarted(request=request):
-                await self._open(StepBlock(kind=step_kind(request.name), label=request.label))
+                await self._open(step_name(request.name), request.subject)
             case ToolFinished():
                 self.found.append(progress)
-                done = (
-                    "đã tính xong"
-                    if progress.calculation
-                    else f"tìm được {len(progress.articles)} điều"
-                )
-                await self._close(done)
+                articles = None if progress.calculation else article_numbers(progress.articles)
+                await self._close(articles=articles)
 
-    async def _open(self, block: StepBlock) -> None:
-        self.open_block = await self.emitter.open_block(block)
+    async def _open(self, step: StepName, subject: str | None = None) -> None:
+        self.open_block = await self.emitter.begin_step(step, subject)
 
-    async def _close(self, status: str) -> None:
+    async def _close(
+        self, *, detail: str | None = None, articles: Sequence[int] | None = None
+    ) -> None:
         if self.open_block is None:
             return
-        await self.emitter.delta(self.open_block, StatusDelta(text=status))
+        await self.emitter.end_step(self.open_block, articles=articles, detail=detail)
         await self.emitter.close_block(self.open_block)
         self.open_block = None
 
     async def abandon(self) -> None:
         """Close a step that was interrupted: every block_start needs a block_stop."""
         if self.open_block is not None:
+            await self.emitter.end_step(self.open_block, status="error")
             await self.emitter.close_block(self.open_block)
             self.open_block = None
 
@@ -215,8 +214,7 @@ class AgenticSearch:
         return "enough"
 
     async def _search_directly(self, question: str, emitter: RunEmitter) -> list[RetrievedArticle]:
-        step = StepBlock(kind="search_law", label="Đang tìm điều luật liên quan")
-        async with emitter.block(step) as block_id:
+        async with emitter.step("search_direct") as block_id:
             articles = await self._fallback.search(question, self._fallback_top_k)
-            await emitter.delta(block_id, StatusDelta(text=f"tìm được {len(articles)} điều"))
+            await emitter.end_step(block_id, articles=article_numbers(articles))
         return articles

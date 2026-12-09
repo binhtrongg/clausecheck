@@ -1,6 +1,6 @@
 """Numbers and timestamps the events of one run, and guarantees blocks are closed."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from datetime import datetime
 
@@ -17,9 +17,21 @@ from events.schema import (
     RunDelta,
     RunStart,
     RunStop,
+    StatusDelta,
+    StepBlock,
+    StepStatus,
     TitleEvent,
     Usage,
 )
+from events.step_labels import (
+    NOTHING_FOUND_DETAIL,
+    NOTHING_FOUND_LABEL,
+    STEP_KINDS,
+    StepName,
+    articles_detail,
+    found_articles,
+)
+from events.step_narrator import StepNarrator, StepTicket
 from ports.clock import Clock
 from ports.event_sink import EventSink
 
@@ -32,6 +44,9 @@ class RunEmitter:
         self._seq = 0
         self._blocks = 0
         self._started = False
+        self._narrator = StepNarrator(run_id)
+        self._tickets: dict[str, StepTicket] = {}
+        self._ended: set[str] = set()
 
     def _next(self) -> tuple[int, datetime]:
         self._seq += 1
@@ -114,3 +129,66 @@ class RunEmitter:
     async def close_block(self, block_id: str) -> None:
         seq, ts = self._next()
         await self._sink.emit(BlockStop(run_id=self.run_id, seq=seq, ts=ts, id=block_id))
+
+    async def begin_step(
+        self, step: StepName, subject: str | None = None, parent_id: str | None = None
+    ) -> str:
+        """Open a step with its "running" wording; end it with `end_step`, then close it."""
+        ticket = self._narrator.pick(step, subject)
+        block = StepBlock(
+            kind=STEP_KINDS[step], label=self._narrator.running_label(ticket), status="running"
+        )
+        block_id = await self.open_block(block, parent_id)
+        self._tickets[block_id] = ticket
+        return block_id
+
+    async def end_step(
+        self,
+        block_id: str,
+        *,
+        articles: Sequence[int] | None = None,
+        detail: str | None = None,
+        status: StepStatus = "done",
+    ) -> None:
+        """Say how a step ended, on the same block id. `articles` are the numbers it found."""
+        if block_id in self._ended:
+            return
+        self._ended.add(block_id)
+        ticket = self._tickets[block_id]
+        if status == "error":
+            label = self._narrator.error_label(ticket)
+        elif articles is not None and not articles:
+            label, detail = NOTHING_FOUND_LABEL, NOTHING_FOUND_DETAIL
+        elif articles is not None:
+            label = self._narrator.done_label(ticket, found_articles(len(articles)))
+            detail = articles_detail(articles)
+        else:
+            label = self._narrator.done_label(ticket)
+        await self.delta(block_id, StatusDelta(text=detail or "", label=label, step_status=status))
+
+    async def end_step_with(
+        self, block_id: str, label: str, detail: str, status: StepStatus
+    ) -> None:
+        """End a step with a fixed sentence: a refusal or a warning has no variants."""
+        if block_id in self._ended:
+            return
+        self._ended.add(block_id)
+        await self.delta(block_id, StatusDelta(text=detail, label=label, step_status=status))
+
+    @asynccontextmanager
+    async def step(
+        self, step: StepName, subject: str | None = None, parent_id: str | None = None
+    ) -> AsyncIterator[str]:
+        """A step that ends as "error" when its body raises, and is always closed.
+
+        The error status is written only if the body has not ended the step itself.
+        """
+        block_id = await self.begin_step(step, subject, parent_id)
+        try:
+            yield block_id
+            await self.end_step(block_id)  # no-op when the body already ended it
+        except BaseException:
+            await self.end_step(block_id, status="error")
+            raise
+        finally:
+            await self.close_block(block_id)
