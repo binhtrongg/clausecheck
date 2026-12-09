@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
@@ -24,7 +24,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("chat", () => {
   it("shows steps, the streamed answer and a citation, and opens the article panel", async () => {
     await ask("Thử việc bao lâu?", { "POST /api/chat": chatStream("answer") });
-    expect(await screen.findByText(/Thời gian thử việc xem/)).toBeVisible();
+    await waitFor(() => expect(screen.getByText(/Thời gian thử việc xem/)).toBeVisible());
     expect(screen.getByText("Thử việc bao lâu?")).toBeVisible();
     expect(screen.getByText("Các bước đã thực hiện (1)")).toBeInTheDocument();
 
@@ -76,13 +76,13 @@ describe("failures", () => {
   it("upstream error after text keeps the text, marks it partial and offers a retry", async () => {
     await ask("hỏi", { "POST /api/chat": chatStream("upstream") });
     expect(await screen.findByText(/Dịch vụ xử lý đang gặp sự cố/)).toBeVisible();
-    expect(screen.getByText(/Đây là câu trả lời giả/)).toBeVisible();
+    await waitFor(() => expect(screen.getByText(/Đây là câu trả lời giả/)).toBeVisible());
     expect(screen.getByText("Câu trả lời bị gián đoạn giữa chừng.")).toBeVisible();
 
     const answered = chatStream("answer");
     stubApi({ "POST /api/chat": answered });
     await userEvent.click(screen.getByRole("button", { name: "Thử lại" }));
-    expect(await screen.findByText(/Thời gian thử việc xem/)).toBeVisible();
+    await waitFor(() => expect(screen.getByText(/Thời gian thử việc xem/)).toBeVisible());
     expect(screen.getAllByText("hỏi")).toHaveLength(1);
   });
 
