@@ -18,6 +18,7 @@ from agent.answer import Answer, AnswerPipeline
 from app.composition import Container, build_agent, build_container
 from app.config import Settings
 from eval.runners.dataset import DevQuestion, load_dev
+from eval.runners.delivery import add_delivery_argument, answer_text, streaming_for
 from eval.runners.dev_run import EVAL_DIR, _config, _record
 from eval.runners.report import (
     QuestionResult,
@@ -91,7 +92,8 @@ async def _answer(
 ) -> Answer | None:
     """Run one question, filling in `result` with the answer and what it cost."""
     for attempt in range(1, ATTEMPTS + 1):
-        emitter = RunEmitter(RecordingEventSink(), container.clock, run_id=question.id)
+        sink = RecordingEventSink()
+        emitter = RunEmitter(sink, container.clock, run_id=question.id)
         cost_before = container.meter.run.cost_usd
         started = time.monotonic()
         try:
@@ -105,7 +107,7 @@ async def _answer(
     else:
         return None
     result.error = None
-    record = _record(question, answer)
+    record = _record(question, answer, answer_text(answer, sink))
     record.attempts = attempt
     record.seconds = round(time.monotonic() - started, 2)
     record.cost_usd = container.meter.run.cost_usd - cost_before
@@ -140,6 +142,7 @@ def _build(settings: Settings, args: argparse.Namespace) -> _Setup:
             container.llm,
             top_k=settings.top_k,
             agent=build_agent(v.settings(settings), container.llm, retriever, container.catalog),
+            stream=settings.streaming,
         )
         for v in variants
     }
@@ -169,7 +172,9 @@ async def _question(
             same.error = "no agentic answer to match"
             continue
         size = max(len(found.retrieved), 1)
-        matched = AnswerPipeline(container.pipeline.retriever, container.llm, top_k=size)
+        matched = AnswerPipeline(
+            container.pipeline.retriever, container.llm, top_k=size, stream=setup.settings.streaming
+        )
         await _answer(container, matched, question, same)
     return results
 
@@ -237,10 +242,11 @@ def main() -> None:
     parser.add_argument("--variant", action="append", required=True, help="prompt[:max_calls]")
     parser.add_argument("--dense", action="store_true", help="also run plain dense")
     parser.add_argument("--no-same-size", action="store_true")
+    add_delivery_argument(parser)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    settings = Settings(streaming=False)  # eval measures the checked, whole answer
+    settings = Settings(streaming=streaming_for(args))
     if "fake" in (settings.embedder_provider, settings.generator_provider):
         raise SystemExit("refusing to measure fake adapters: set the real providers")
     asyncio.run(run(_build(settings, args), args.run))

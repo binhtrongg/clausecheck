@@ -494,3 +494,12 @@ Hạn chế:
 - Số trên dev lạc quan: việc làm agentic search và thiết kế đồ thị được quyết sau khi đã nhìn lỗi trên dev.
 - Trần 4 chưa có điểm judge; "dense cùng số điều" của `plan-v2` chưa chấm đủ. Cả hai không được chấm tiếp.
 - Tập test chưa đụng tới.
+
+## 2026-12-09: đường đo sau khi bật streaming
+
+Cấu hình giao hàng hiện **bật streaming** (`streaming=true`, PR #33). Các số đo trước đây (dense, `plan-v0`, `plan-v1`, `plan-v2`, `plan-v0` trần 4) đều chạy trên đường **không streaming**: câu trả lời được kiểm tra trích dẫn khi đủ, hỏi lại model một lần nếu không có trích dẫn hợp lệ, và thay bằng câu từ chối nếu vẫn không có. Đường streaming không hỏi lại và không thay câu, chỉ thêm đoạn lưu ý cố định ở cuối. Vì vậy **các số cũ không so sánh trực tiếp với cấu hình giao hàng**: số lần gọi LLM, chi phí, độ trễ (chữ đầu ra sớm hơn nhiều), tỉ lệ câu bị thay bằng từ chối và điểm judge (đoạn lưu ý nằm trong văn bản được chấm) đều có thể khác. Recall truy hồi không đổi vì nó không phụ thuộc bước trả lời.
+
+Quy tắc đo từ đây:
+- Runner (`dev_run`, `agentic_run`, `oracle`) mặc định đo cấu hình giao hàng: chữ được ghi là các delta gom lại như người dùng thấy (`streamed: true` trong báo cáo, `streaming: true` trong cấu hình chạy). Đường cũ giữ lại sau cờ `--whole-answer`; báo cáo chạy bằng cờ này ghi `streaming: false`.
+- Mọi lần đo mới, kể cả lần đo planner, chạy ở cấu hình giao hàng. Nếu cần so với số cũ thì chạy lại điều kiện cũ cùng cấu hình, không lấy số cũ.
+- Hạn chế: chưa có lần đo nào trên đường streaming; chi phí luồng đứt là ước lượng (hệ số 3 ký tự mỗi token, chưa đối chiếu).

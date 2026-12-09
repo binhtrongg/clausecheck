@@ -100,8 +100,10 @@ class UsageMeter:
         cost_usd: float,
         output_tokens: int = 0,
         neurons: float = 0.0,
+        estimated: bool = False,
     ) -> None:
         self.run.requests += 1
+        self.run.estimated_requests += int(estimated)
         self.run.input_tokens += input_tokens
         self.run.output_tokens += output_tokens
         self.run.cost_usd += cost_usd

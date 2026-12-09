@@ -123,6 +123,7 @@ def _deepseek(
         model_id=model,
         price=deepseek_price(settings),
         max_output_tokens=settings.generator_max_output_tokens,
+        chars_per_token=settings.llm_chars_per_token,
     )
 
 

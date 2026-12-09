@@ -28,6 +28,8 @@ class RunConfig(BaseModel):
     prompt_version: str
     # Planner prompt and limits, when agentic search is on.
     agent: str | None = None
+    # True when answers are the delivery configuration's streamed text; older reports are not.
+    streaming: bool = False
     git_commit: str
 
 
@@ -68,6 +70,8 @@ class AnswerRecord(BaseModel):
     output_tokens: int
     # The pipeline cannot read attachments yet, so such answers are not comparable.
     attachment_ignored: bool
+    # Text is what was streamed to the user, not the whole checked answer.
+    streamed: bool = False
     # Measured by the agentic comparison only.
     context: list[int] = []
     context_chars: int | None = None

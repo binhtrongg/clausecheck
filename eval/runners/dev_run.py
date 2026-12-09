@@ -20,6 +20,7 @@ from app.providers import deepseek_price
 from eval.metrics.retrieval import Ranking, misses, summarize
 from eval.runners import budget
 from eval.runners.dataset import DevQuestion, load_dev
+from eval.runners.delivery import add_delivery_argument, answer_text, streaming_for
 from eval.runners.report import AnswerRecord, QuestionResult, Report, RunConfig, Usage
 from events.emitter import RunEmitter
 from ingestion.index.law_index import index_law
@@ -77,10 +78,11 @@ async def _retrieve(
     return results, prompt_chars
 
 
-def _record(question: DevQuestion, answer: Answer) -> AnswerRecord:
+def _record(question: DevQuestion, answer: Answer, text: str) -> AnswerRecord:
     return AnswerRecord(
         id=question.id,
-        text=answer.text,
+        text=text,
+        streamed=answer.streamed,
         citations=[
             f"Điều {c.article_no}" + (f" khoản {c.clause_no}" if c.clause_no else "")
             for c in answer.citations
@@ -99,7 +101,8 @@ async def answer_all(
 ) -> str | None:
     """Fill in answers; return why the run stopped early, if it did."""
     for question, result in zip(questions, results, strict=True):
-        emitter = RunEmitter(RecordingEventSink(), container.clock, run_id=question.id)
+        sink = RecordingEventSink()
+        emitter = RunEmitter(sink, container.clock, run_id=question.id)
         try:
             answer = await container.pipeline.run(question.question, emitter)
         except BudgetExceededError as exc:
@@ -108,7 +111,7 @@ async def answer_all(
             logger.error("%s: %s", question.id, exc)
             result.error = str(exc)
             continue
-        result.answer = _record(question, answer)
+        result.answer = _record(question, answer, answer_text(answer, sink))
     return None
 
 
@@ -142,6 +145,7 @@ def _config(container: Container, settings: Settings) -> RunConfig:
         rewrite_prompt_version=(REWRITE_PROMPT_VERSION if settings.rewrite_mode != "off" else None),
         chunking="article, long articles split by clause",
         prompt_version=PROMPT_VERSION,
+        streaming=settings.streaming,
         git_commit=git_commit(),
     )
 
@@ -200,10 +204,11 @@ async def run(settings: Settings, *, retrieval_only: bool) -> Report:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--retrieval-only", action="store_true")
+    add_delivery_argument(parser)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    settings = Settings(rewrite_cache_dir=REWRITE_CACHE_DIR, streaming=False)
+    settings = Settings(rewrite_cache_dir=REWRITE_CACHE_DIR, streaming=streaming_for(args))
     if "fake" in (settings.embedder_provider, settings.generator_provider):
         raise SystemExit("refusing to measure fake adapters: set the real providers")
 
