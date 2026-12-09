@@ -62,10 +62,12 @@ class DocumentRow(Base):
     status: Mapped[str]
     error_code: Mapped[str | None]
     pages: Mapped[int | None]
+    pages_done: Mapped[int] = mapped_column(server_default="0")
     tokens: Mapped[int | None]
     sha256: Mapped[str]
     created_at: Mapped[datetime]
     expires_at: Mapped[datetime] = mapped_column(index=True)
+    filename: Mapped[str] = mapped_column(server_default="")
 
 
 class ConversationRow(Base):

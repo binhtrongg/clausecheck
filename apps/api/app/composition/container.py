@@ -3,7 +3,6 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from adapters.fakes.file_store import InMemoryFileStore
 from adapters.providers.usage import Caps, UsageMeter
 from adapters.queue_event_sink import QueueEventSink
 from adapters.system_clock import SystemClock
@@ -11,7 +10,12 @@ from agent.answer import AnswerPipeline
 from app.composition.ai import RetrievalParts, build_pipeline, build_sparse_index
 from app.composition.auth import build_identity_provider
 from app.composition.guard import build_input_guard
-from app.composition.storage import Repositories, build_repositories, build_vector_store
+from app.composition.storage import (
+    Repositories,
+    build_file_store,
+    build_repositories,
+    build_vector_store,
+)
 from app.config import Settings
 from app.providers import build_embedder, build_llm, build_ocr, build_reranker
 from ingestion.index.law_index import collection_name
@@ -92,7 +96,7 @@ def build_container(
         vision_ocr=build_ocr(settings, meter, clock),
         new_event_sink=QueueEventSink,
         clock=clock,
-        file_store=InMemoryFileStore(),
+        file_store=build_file_store(settings),
         catalog=catalog,
         collection=collection,
         pipeline=build_pipeline(settings, llm, parts, clock),

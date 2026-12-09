@@ -197,3 +197,18 @@ Endpoint `law/` làm thật ở bước 3; `InputGuard` cho chat ở bước 6, 
 - `messages` lưu văn bản gốc. Placeholder được khôi phục trong văn bản câu trả lời trước khi phát, nên bản lưu giống bản người dùng thấy. Câu trả lời hiện phát một `text_delta`, nên chưa cần giữ đuôi; phải làm khi chuyển sang phát từng đoạn.
 - Mã số đánh theo thứ tự xuất hiện trong lịch sử đang nạp. Lịch sử chỉ gồm các lượt `complete` trong ngân sách token, nên số có thể đổi giữa hai lượt khi lịch sử bị cắt; trong một lượt thì nhất quán.
 - Giới hạn đã biết: số điện thoại nhận theo định dạng nên một con số 10 chữ số bắt đầu bằng 03/05/07/08/09 (có số 0 đứng đầu) bị che, kể cả khi là tiền; không ai viết tiền kiểu đó nên chấp nhận. Đầu số lấy từ trí nhớ **[kiểm tra]**. Số đứng không nhãn (CCCD, MST) không bị che. Chưa làm: giới hạn số lượt hội thoại, CMND/BHXH/hộ chiếu/địa chỉ/ngày sinh/họ tên (heuristic), guard cho file (chờ `upload`), chuyển `flags` cho planner (chờ PR planner).
+
+## Ghi chú cài đặt upload (chế độ direct)
+
+- `POST /api/upload` (202): chỉ người dùng đăng nhập (khách 401). Kiểm theo thứ tự: dung lượng và loại thật theo magic bytes, PDF có `/Encrypt`, `/JavaScript`, `/JS`, `/EmbeddedFile`, `/Launch` (quét byte thô, bỏ sót tên nằm trong object stream), số trang, số điểm ảnh; hỏng loại thì 415 `unsupported_file`, quá lớn thì 413 `payload_too_large`. File bị từ chối không tốn lượt; sau đó mới trừ lượt `uploads` (hết thì 429 `quota_exceeded` kèm `Retry-After` tới 00:00 UTC) và hoàn lượt nếu không lưu được file.
+- Nạp nền trong tiến trình: PDF lấy chữ trực tiếp, trang dưới `attachment_min_text_chars` ký tự được vẽ ra ảnh và qua cổng `VisionOCR` (song song có giới hạn), ảnh qua OCR. Trạng thái `pending` -> `ready` | `failed` (`ocr_failed`, `internal_error`); `pages_done` cập nhật theo trang. Cache theo `(user_id, sha256)`, xóa cùng tài liệu. Khởi động lại thì `pending` cũ thành `failed`.
+- File gốc và chữ ở `FileStore` (`file_store=local` trong compose, volume `attachment_files`); `expires_at` sau `attachment_ttl_hours` (24), tác vụ dọn xóa bản ghi và file.
+- Chat: `document_ids` kiểm trước khi mở stream: không phải của mình hoặc không có thì 404, chưa `ready` thì 409 `document_not_ready`, tổng token quá `attachment_direct_max_tokens` thì 422 `invalid_request` (thông báo tiếng Việt cố định nằm ở `ATTACHMENTS_TOO_LARGE_MESSAGE`; thân lỗi theo hợp đồng chỉ có `code`). Chữ của file được che bằng cùng `PlaceholderMap` của câu hỏi, đi vào vùng `<tai_lieu>` kèm lời nhắc là dữ liệu không đáng tin, ký tự `<` `>` được escape. Planner không nhận chữ của file.
+- Chi phí OCR: tác vụ nạp nền chạy trong phạm vi đo riêng (`run_scope`), xong thì cộng vào `daily_cost` cả khi lỗi; trần ngày (`max_daily_usd`) tính chung chat và OCR vì cùng một `UsageMeter`. `attachment_ocr_max_pages` (10) giới hạn số trang gửi OCR mỗi tài liệu, quá thì `failed` (`ocr_failed`) trước khi trả tiền. Trang có lớp chữ không tính.
+- Guard cho chữ của file chạy lúc chat (nơi chữ rời server), không lúc nạp: chỉ gắn cờ, chưa chuyển cờ cho planner.
+- Migration 0006 thêm `documents.filename` và `documents.pages_done`.
+
+### Việc còn lại (upload)
+
+- Test hợp đồng chung chạy trên server thật: phản hồi các route mới (`/api/upload`, `/api/docs/{id}`, lỗi 404/409/413/415/422/429) khớp OpenAPI. Làm sau PR planner nếu còn thời gian.
+- Mã lỗi riêng `attachments_too_large` (đổi hợp đồng, sinh lại kiểu ở `apps/web`).

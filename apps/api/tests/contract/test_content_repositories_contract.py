@@ -24,7 +24,7 @@ UNTIL = NOW + timedelta(minutes=5)
 
 
 def _document(doc_id: str, user_id: str = "u1") -> DocumentRecord:
-    return DocumentRecord(doc_id, user_id, "pending", "hash", NOW, LATER)
+    return DocumentRecord(doc_id, user_id, "pending", "hash", NOW, LATER, filename="hợp đồng.pdf")
 
 
 def _conversation(key: str, subject_id: str = "u1", minutes: int = 0) -> ConversationRecord:
@@ -56,11 +56,11 @@ async def test_documents_update_fail_and_expire(repositories: Repositories) -> N
     documents = repositories.documents
     await documents.add(_document("d1"))
     await documents.add(_document("d2"))
-    ready = replace(_document("d1"), status="ready", pages=2, tokens=50)
+    ready = replace(_document("d1"), status="ready", pages=2, pages_done=2, tokens=50)
     await documents.update(ready)
     assert await documents.fail_pending("internal_error") == 1
     assert await documents.get("d1", "u1") == ready
-    assert sorted(await documents.delete_expired(LATER)) == ["d1", "d2"]
+    assert sorted(d.doc_id for d in await documents.delete_expired(LATER)) == ["d1", "d2"]
 
 
 async def test_someone_elses_conversation_looks_missing(repositories: Repositories) -> None:

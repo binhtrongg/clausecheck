@@ -23,6 +23,7 @@ class InMemoryDocumentRepository:
             stored,
             status=document.status,
             pages=document.pages,
+            pages_done=document.pages_done,
             tokens=document.tokens,
             error_code=document.error_code,
         )
@@ -35,8 +36,8 @@ class InMemoryDocumentRepository:
             )
         return len(pending)
 
-    async def delete_expired(self, now: datetime) -> list[str]:
-        expired = [d.doc_id for d in self._documents.values() if d.expires_at <= now]
-        for doc_id in expired:
-            del self._documents[doc_id]
+    async def delete_expired(self, now: datetime) -> list[DocumentRecord]:
+        expired = [d for d in self._documents.values() if d.expires_at <= now]
+        for document in expired:
+            del self._documents[document.doc_id]
         return expired

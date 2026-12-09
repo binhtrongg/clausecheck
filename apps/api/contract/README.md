@@ -43,6 +43,18 @@ Lỗi tải tệp mà server giả tạo được:
 | tên file chứa `toolarge` (hoặc thật sự trên 10 MB) | 413 `payload_too_large` |
 | gửi lần thứ 6 (hết 5 lượt) | 429 `quota_exceeded` kèm `Retry-After` là số giây thật tới 00:00 UTC, lúc lượt reset |
 
+### Lỗi của chat có tài liệu đính kèm
+
+Thân lỗi chỉ có `code` và `request_id`; chuỗi tiếng Việt do FE chọn theo mã.
+
+| HTTP | `code` | Khi nào | Chuỗi FE hiển thị |
+|---|---|---|---|
+| 404 | `not_found` | `doc_id` không có hoặc không phải của mình | "Không tìm thấy tài liệu." |
+| 409 | `document_not_ready` | tài liệu còn `pending` hoặc đã `failed` | "Tài liệu chưa xử lý xong." |
+| 422 | `invalid_request` | tổng chữ của tài liệu vượt trần chế độ `direct` | "Tài liệu quá dài để hỏi trực tiếp. Hãy chọn tài liệu ngắn hơn." |
+
+Hiện trường hợp 422 dùng chung `invalid_request` với các lỗi định dạng khác. Mã riêng `attachments_too_large` chưa có trong `ApiErrorCode`: thêm nó là đổi hợp đồng và phải sinh lại kiểu ở `apps/web`, nên để bước sau khi FE sẵn sàng. Từ đó FE chọn chuỗi theo mã mà không phải đoán từ ngữ cảnh. Thông báo cố định nằm ở `ATTACHMENTS_TOO_LARGE_MESSAGE` trong `app/upload/errors.py` và chỉ dùng cho log.
+
 ## Fixture SSE
 
 `fixtures/*.sse` đúng định dạng trên đường truyền (CRLF, `id` bằng `seq`, `ping` là comment), dùng để test reducer. Sinh lại: `uv run python -m contract.record`.
