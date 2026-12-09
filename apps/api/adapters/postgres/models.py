@@ -52,6 +52,7 @@ class FeedbackRow(Base):
     subject_id: Mapped[str]
     value: Mapped[str]
     created_at: Mapped[datetime]
+    note: Mapped[str | None]
 
 
 class DocumentRow(Base):

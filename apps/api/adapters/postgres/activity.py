@@ -58,12 +58,17 @@ class PostgresFeedbackRepository:
             subject_id=feedback.subject_id,
             value=feedback.value,
             created_at=feedback.created_at,
+            note=feedback.note,
         )
         async with self._sessions.begin() as session:
             await session.execute(
                 statement.on_conflict_do_update(
                     index_elements=["run_id"],
-                    set_={"value": feedback.value, "created_at": feedback.created_at},
+                    set_={
+                        "value": feedback.value,
+                        "created_at": feedback.created_at,
+                        "note": feedback.note,
+                    },
                 )
             )
 
@@ -73,4 +78,4 @@ class PostgresFeedbackRepository:
         if row is None:
             return None
         value: Rating = literal(row.value, get_args(Rating))
-        return Feedback(row.run_id, row.subject_id, value, row.created_at)
+        return Feedback(row.run_id, row.subject_id, value, row.created_at, row.note)

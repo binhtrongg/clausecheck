@@ -351,6 +351,7 @@ export interface RunStop {
  * via the `definition` "FeedbackRequest".
  */
 export interface FeedbackRequest {
+  note?: string | null;
   run_id: string;
   value: "up" | "down";
 }

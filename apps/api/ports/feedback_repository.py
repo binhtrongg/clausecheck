@@ -13,6 +13,7 @@ class Feedback:
     subject_id: str
     value: Rating
     created_at: datetime
+    note: str | None = None
 
 
 class FeedbackRepository(Protocol):

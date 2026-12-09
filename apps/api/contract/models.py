@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 MAX_QUESTION_CHARS = 4000
 MAX_DOCUMENTS = 5
+MAX_FEEDBACK_NOTE_CHARS = 500
 
 RETRY_AFTER_HEADER = "Retry-After"
 # Every 429 carries this header: whole seconds after which the same request may succeed.
@@ -69,6 +70,8 @@ class Document(BaseModel):
 class FeedbackRequest(BaseModel):
     run_id: str
     value: Literal["up", "down"]
+    # Optional, short, free text. Never logged.
+    note: str | None = Field(default=None, max_length=MAX_FEEDBACK_NOTE_CHARS)
 
 
 class ConversationSummary(BaseModel):

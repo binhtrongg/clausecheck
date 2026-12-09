@@ -734,6 +734,18 @@
       },
       "FeedbackRequest": {
         "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
           "run_id": {
             "title": "Run Id",
             "type": "string"
