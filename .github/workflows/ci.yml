@@ -27,6 +27,51 @@ jobs:
       - name: Golden set
         run: uv run python ../../scripts/check_golden.py
 
+  api-postgres:
+    # Integration tests that need only a real Postgres: free, no paid service is called.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    services:
+      postgres:
+        image: postgres:18.7-alpine
+        env:
+          POSTGRES_USER: clausecheck
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: clausecheck_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U clausecheck -d clausecheck_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # The tests drop every table: a throwaway database, named with "test", wiped only here.
+      ALLOW_DB_WIPE: "1"
+      DATABASE_URL: postgresql+asyncpg://clausecheck:ci-only-password@localhost:5432/clausecheck_test
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install uv
+        run: pip install --retries 10 uv==0.13.13
+      - name: Install dependencies
+        run: uv sync --frozen --group experiments
+      # Before the tests: they build tables with create_all and would hide a bad migration.
+      - name: Migrations apply to an empty database and match the models
+        env:
+          CLAUSECHECK_STORAGE: postgres
+          POSTGRES_USER: clausecheck
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: clausecheck_test
+        run: |
+          uv run alembic upgrade head
+          uv run alembic check
+      - name: Repository contract tests and the Postgres probe
+        run: >-
+          uv run pytest -m integration
+          tests/contract/test_account_repositories_contract.py
+          tests/contract/test_content_repositories_contract.py
+          tests/test_postgres_probe.py
+
   web:
     runs-on: ubuntu-latest
     defaults:

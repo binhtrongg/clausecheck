@@ -4,6 +4,33 @@
 class PortError(Exception):
     """An adapter could not complete the operation."""
 
+    # Whether trying again can help; the chat run reports it to the client.
+    retryable = True
+
+
+class VectorStoreError(PortError):
+    """The vector store failed. The text is fixed per reason so that no internal detail leaks."""
+
+    messages = {
+        "unreachable": "Không kết nối được kho vector.",
+        "timeout": "Kho vector không trả lời kịp.",
+        "index_missing": "Chỉ mục điều luật chưa được nạp.",
+        "failed": "Kho vector gặp lỗi.",
+    }
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(self.messages[reason])
+        self.reason = reason
+
+
+class IndexMissingError(VectorStoreError):
+    """The law index does not exist: retrying cannot help until it is loaded."""
+
+    retryable = False
+
+    def __init__(self) -> None:
+        super().__init__("index_missing")
+
 
 class CollectionMismatchError(PortError):
     """The collection exists but has a different dim or embedder_id."""

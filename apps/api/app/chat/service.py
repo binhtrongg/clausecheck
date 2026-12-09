@@ -171,7 +171,7 @@ class ChatService:
             await self._fail(emitter, run, "budget_exceeded", retryable=False)
         except PortError as exc:
             logger.error("run %s: upstream failure: %s", run.opened.run_id, exc)
-            await self._fail(emitter, run, "upstream_error", retryable=True)
+            await self._fail(emitter, run, "upstream_error", retryable=exc.retryable)
         except Exception as exc:
             # Only the type is logged: messages of unexpected errors may quote user content.
             logger.error("run %s failed: %s", run.opened.run_id, type(exc).__name__)
