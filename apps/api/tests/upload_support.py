@@ -10,6 +10,7 @@ from adapters.fakes.clock import FixedClock
 from adapters.fakes.ocr import FakeOCR
 from app.auth.subject import Subject
 from app.composition import Container, build_container, upload_service
+from app.composition.container import api_caps
 from app.config import Settings
 from app.upload.service import UploadService
 from ports.vision_ocr import VisionOCR
@@ -71,7 +72,9 @@ def container_with(
 ) -> tuple[Container, FixedClock]:
     clock = FixedClock(START)
     container = replace(
-        build_container(settings or Settings(), persist_ledger=False),
+        build_container(
+            settings or Settings(), api_caps(settings or Settings()), persist_ledger=False
+        ),
         vision_ocr=ocr or FakeOCR(),
         clock=clock,
     )

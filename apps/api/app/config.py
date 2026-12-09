@@ -78,6 +78,8 @@ class Settings(BaseSettings):
     attachment_min_text_chars: int = Field(default=20, gt=0)
     attachment_render_dpi: int = Field(default=150, gt=0)
     attachment_ocr_concurrency: int = Field(default=3, gt=0)
+    # Pages of one document that may be sent to paid OCR.
+    attachment_ocr_max_pages: int = Field(default=10, gt=0)
     attachment_chars_per_token: float = Field(default=3.0, gt=0)
     # Direct mode puts the whole text in the prompt, up to this many tokens in all.
     attachment_direct_max_tokens: int = Field(default=30_000, gt=0)

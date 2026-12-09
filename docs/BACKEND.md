@@ -204,5 +204,11 @@ Endpoint `law/` làm thật ở bước 3; `InputGuard` cho chat ở bước 6, 
 - Nạp nền trong tiến trình: PDF lấy chữ trực tiếp, trang dưới `attachment_min_text_chars` ký tự được vẽ ra ảnh và qua cổng `VisionOCR` (song song có giới hạn), ảnh qua OCR. Trạng thái `pending` -> `ready` | `failed` (`ocr_failed`, `internal_error`); `pages_done` cập nhật theo trang. Cache theo `(user_id, sha256)`, xóa cùng tài liệu. Khởi động lại thì `pending` cũ thành `failed`.
 - File gốc và chữ ở `FileStore` (`file_store=local` trong compose, volume `attachment_files`); `expires_at` sau `attachment_ttl_hours` (24), tác vụ dọn xóa bản ghi và file.
 - Chat: `document_ids` kiểm trước khi mở stream: không phải của mình hoặc không có thì 404, chưa `ready` thì 409 `document_not_ready`, tổng token quá `attachment_direct_max_tokens` thì 422 `invalid_request` (thông báo tiếng Việt cố định nằm ở `ATTACHMENTS_TOO_LARGE_MESSAGE`; thân lỗi theo hợp đồng chỉ có `code`). Chữ của file được che bằng cùng `PlaceholderMap` của câu hỏi, đi vào vùng `<tai_lieu>` kèm lời nhắc là dữ liệu không đáng tin, ký tự `<` `>` được escape. Planner không nhận chữ của file.
-- Guard cho chữ của file chạy lúc chat (nơi chữ rời server), không lúc nạp: chỉ gắn cờ, chưa chuyển cờ cho planner. Chi phí OCR chưa được cộng vào bảng chi phí ngày (chạy ngoài một lượt chat) **[kiểm tra]** trước khi bật OCR thật.
+- Chi phí OCR: tác vụ nạp nền chạy trong phạm vi đo riêng (`run_scope`), xong thì cộng vào `daily_cost` cả khi lỗi; trần ngày (`max_daily_usd`) tính chung chat và OCR vì cùng một `UsageMeter`. `attachment_ocr_max_pages` (10) giới hạn số trang gửi OCR mỗi tài liệu, quá thì `failed` (`ocr_failed`) trước khi trả tiền. Trang có lớp chữ không tính.
+- Guard cho chữ của file chạy lúc chat (nơi chữ rời server), không lúc nạp: chỉ gắn cờ, chưa chuyển cờ cho planner.
 - Migration 0006 thêm `documents.filename` và `documents.pages_done`.
+
+### Việc còn lại (upload)
+
+- Test hợp đồng chung chạy trên server thật: phản hồi các route mới (`/api/upload`, `/api/docs/{id}`, lỗi 404/409/413/415/422/429) khớp OpenAPI. Làm sau PR planner nếu còn thời gian.
+- Mã lỗi riêng `attachments_too_large` (đổi hợp đồng, sinh lại kiểu ở `apps/web`).

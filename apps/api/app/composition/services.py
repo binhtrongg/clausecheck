@@ -10,7 +10,7 @@ from app.conversation.policy import ConversationPolicy, HistoryPolicy, Retention
 from app.conversation.service import ConversationService
 from app.feedback.service import FeedbackService
 from app.quota.service import QuotaService
-from app.upload.ingest import Ingestor, IngestSettings
+from app.upload.ingest import CostBooking, Ingestor, IngestSettings
 from app.upload.service import UploadService
 from ingestion.attachments.inspect import UploadLimits
 from ingestion.attachments.reader import AttachmentReader, ReaderSettings
@@ -71,6 +71,7 @@ def upload_service(container: Container, quota: QuotaService, settings: Settings
             settings.attachment_min_text_chars,
             settings.attachment_render_dpi,
             settings.attachment_ocr_concurrency,
+            settings.attachment_ocr_max_pages,
         ),
     )
     documents = container.repositories.documents
@@ -79,6 +80,7 @@ def upload_service(container: Container, quota: QuotaService, settings: Settings
         container.file_store,
         documents,
         IngestSettings(settings.attachment_chars_per_token),
+        CostBooking(container.meter, container.repositories.daily_cost, container.clock),
     )
     limits = UploadLimits(
         settings.upload_max_bytes, settings.upload_max_pages, settings.upload_max_image_pixels

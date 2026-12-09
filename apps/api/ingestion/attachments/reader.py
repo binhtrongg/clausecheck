@@ -21,6 +21,12 @@ class ReaderSettings:
     render_dpi: int
     # Pages sent to OCR at the same time.
     ocr_concurrency: int
+    # Most pages of one document that may go to OCR; more is refused before any call is paid.
+    ocr_max_pages: int
+
+
+class OcrPageLimitError(Exception):
+    """The document needs more OCR pages than the configured limit."""
 
 
 @dataclass(frozen=True)
@@ -58,6 +64,11 @@ class AttachmentReader:
             await on_page(1)
             return [PageText(1, text)]
         raw = await asyncio.to_thread(_read_pdf_pages, data, self._settings)
+        needed = sum(1 for page in raw if page.image_png is not None)
+        if needed > self._settings.ocr_max_pages:
+            raise OcrPageLimitError(
+                f"{needed} pages need OCR, limit {self._settings.ocr_max_pages}"
+            )
         gate = asyncio.Semaphore(self._settings.ocr_concurrency)
         finished = 0
 
