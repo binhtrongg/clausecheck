@@ -15,6 +15,7 @@ import { TurnView } from "./TurnView";
 import {
   Conversation,
   ConversationContent,
+  ConversationScrollReset,
   ConversationScrollButton,
 } from "./ai-elements/conversation";
 
@@ -44,9 +45,10 @@ export function ChatView() {
 
   return (
     <div className="flex min-h-0 flex-1">
+      <h1 className="sr-only">Trợ lý hỏi đáp luật lao động</h1>
       <section className="flex min-w-0 flex-1 flex-col" aria-label="Hội thoại">
-        {/* Keyed so that opening another conversation starts at its newest message. */}
-        <Conversation key={conversationId ?? "new"} aria-label="Nội dung hội thoại" tabIndex={0}>
+        <Conversation aria-label="Nội dung hội thoại">
+          <ConversationScrollReset resetKey={turns[0]?.id} />
           <ConversationContent className="mx-auto min-h-full w-full max-w-180 px-4 pt-10">
             {turns.length === 0 && (
               <EmptyState disabled={busy || attachments.hasPending} onPick={submit} />

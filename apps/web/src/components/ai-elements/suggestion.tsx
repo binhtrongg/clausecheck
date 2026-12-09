@@ -1,4 +1,4 @@
-import { useCallback, type ComponentProps } from "react";
+import type { ComponentProps } from "react";
 import { Button } from "@/components/ui/button";
 
 export type SuggestionProps = Omit<ComponentProps<typeof Button>, "onClick"> & {
@@ -7,11 +7,8 @@ export type SuggestionProps = Omit<ComponentProps<typeof Button>, "onClick"> & {
 };
 
 /** One tappable example question. */
-export const Suggestion = ({ suggestion, onClick, children, ...props }: SuggestionProps) => {
-  const handleClick = useCallback(() => onClick?.(suggestion), [onClick, suggestion]);
-  return (
-    <Button onClick={handleClick} type="button" variant="ghost" {...props}>
-      {children ?? suggestion}
-    </Button>
-  );
-};
+export const Suggestion = ({ suggestion, onClick, children, ...props }: SuggestionProps) => (
+  <Button onClick={() => onClick?.(suggestion)} type="button" variant="ghost" {...props}>
+    {children ?? suggestion}
+  </Button>
+);

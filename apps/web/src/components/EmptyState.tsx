@@ -20,7 +20,7 @@ export function EmptyState({ disabled, onPick }: Props) {
     <div className="my-auto flex flex-col gap-7">
       <div className="flex flex-col gap-2">
         <Mascot size={112} className="-ml-1.5" />
-        <h1 className="text-3xl leading-tight font-semibold">{brand.greeting}</h1>
+        <h2 className="text-3xl leading-tight font-semibold">{brand.greeting}</h2>
         <p className="text-muted-foreground">{brand.intro}</p>
       </div>
       <div className="flex flex-col border-t" aria-label="Câu hỏi gợi ý" role="group">

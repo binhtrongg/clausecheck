@@ -59,9 +59,9 @@ export function ArticlePanel({ citation, onClose }: Props) {
       onKeyDown={(event) => event.key === "Escape" && onClose()}
       aria-label={`Nguyên văn ${citationLabel(citation)}`}
       // A bottom sheet on phones, a side column from md up.
-      className="fixed inset-x-0 top-[20dvh] bottom-0 z-30 flex flex-col overflow-y-auto rounded-t-xl border-t bg-background shadow-lg outline-none md:static md:z-auto md:w-100 md:shrink-0 md:rounded-none md:border-t-0 md:border-l md:shadow-none"
+      className="fixed inset-x-0 top-[20dvh] bottom-0 z-30 flex flex-col rounded-t-xl border-t bg-background shadow-lg outline-none md:static md:z-auto md:w-100 md:shrink-0 md:rounded-none md:border-t-0 md:border-l md:shadow-none"
     >
-      <div className="flex items-start justify-between px-5 pt-5 pb-3">
+      <div className="flex flex-none items-start justify-between px-5 pt-5 pb-3">
         <h2 className="text-lg font-semibold leading-snug">{citationLabel(citation)}</h2>
         <Button
           type="button"
@@ -74,7 +74,7 @@ export function ArticlePanel({ citation, onClose }: Props) {
           <XIcon />
         </Button>
       </div>
-      <div className="flex flex-col gap-1 px-5 pb-5">
+      <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain px-5 pb-5">
         {state.status === "loading" && <p role="status">Đang tải điều luật…</p>}
         {state.status === "error" && (
           <p role="alert">Không tải được nguyên văn điều luật. Vui lòng thử lại sau.</p>

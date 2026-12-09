@@ -31,10 +31,13 @@ const isSettled = (document: Document) => document.status !== "pending";
 export function useAttachments(): Attachments {
   const [items, setItems] = useState<readonly Attachment[]>([]);
   const counterRef = useRef(0);
-  const controllerRef = useRef(new AbortController());
+  const controllerRef = useRef<AbortController | null>(null);
 
+  // Created inside the effect so that StrictMode's mount/unmount/mount does not leave
+  // the component holding an already aborted controller.
   useEffect(() => {
-    const controller = controllerRef.current;
+    const controller = new AbortController();
+    controllerRef.current = controller;
     return () => controller.abort();
   }, []);
 
@@ -46,7 +49,8 @@ export function useAttachments(): Attachments {
 
   const poll = useCallback(
     async (key: string, docId: string) => {
-      const { signal } = controllerRef.current;
+      const signal = controllerRef.current?.signal;
+      if (signal === undefined) return;
       for (;;) {
         await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
         if (signal.aborted) return;
@@ -60,19 +64,21 @@ export function useAttachments(): Attachments {
 
   const add = useCallback(
     (file: File) => {
+      const signal = controllerRef.current?.signal;
+      if (signal === undefined) return;
       counterRef.current += 1;
       const key = `file-${counterRef.current}`;
       setItems((current) => [
         ...current,
         { key, filename: file.name, document: null, uploadError: null },
       ]);
-      uploadDocument(file, controllerRef.current.signal)
+      uploadDocument(file, signal)
         .then((document) => {
           patch(key, { document });
           return isSettled(document) ? undefined : poll(key, document.doc_id);
         })
         .catch((error: unknown) => {
-          if (controllerRef.current.signal.aborted) return;
+          if (signal.aborted) return;
           const failure = error instanceof Error ? error : new Error(String(error));
           patch(key, { uploadError: failure });
         });

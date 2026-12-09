@@ -1,5 +1,5 @@
 import { ArrowDownIcon } from "lucide-react";
-import type { ComponentProps } from "react";
+import { useEffect, type ComponentProps } from "react";
 import { StickToBottom, useStickToBottomContext } from "use-stick-to-bottom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -12,7 +12,8 @@ export const Conversation = ({ className, ...props }: ConversationProps) => (
     className={cn("relative flex-1 overflow-y-hidden", className)}
     initial="instant"
     resize="smooth"
-    role="log"
+    // Not role="log": that implies a polite live region, which would read out every streamed chunk.
+    role="region"
     {...props}
   />
 );
@@ -41,4 +42,13 @@ export const ConversationScrollButton = ({
       <ArrowDownIcon />
     </Button>
   );
+};
+
+/** Jumps to the newest message whenever `resetKey` changes, e.g. another conversation opens. */
+export const ConversationScrollReset = ({ resetKey }: { resetKey: string | undefined }) => {
+  const { scrollToBottom } = useStickToBottomContext();
+  useEffect(() => {
+    void scrollToBottom("instant");
+  }, [resetKey, scrollToBottom]);
+  return null;
 };

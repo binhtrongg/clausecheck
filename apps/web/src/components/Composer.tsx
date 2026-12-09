@@ -48,6 +48,7 @@ export function Composer({ draft, onDraftChange, busy, attachments, onSend, onCa
           value={draft}
           rows={1}
           placeholder="Hỏi về luật lao động"
+          // Preloading is an optimisation; if it fails the renderer loads on first use.
           onFocus={() => void preloadMarkdown().catch(() => undefined)}
           onChange={(event) => onDraftChange(event.target.value)}
           onKeyDown={onKeyDown}
