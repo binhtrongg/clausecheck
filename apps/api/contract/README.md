@@ -85,6 +85,7 @@ Thân lỗi HTTP chỉ có `code` và `request_id`; FE giữ bảng chuỗi hi�
 | `not_found` | 404 | Không có hoặc không phải của người gọi (hội thoại, tài liệu, lượt cho feedback) |
 | `conversation_busy` | 409 | Hội thoại đang có lượt chạy |
 | `document_not_ready` | 409 | Tài liệu đính kèm chưa `ready` |
+| `attachments_too_large` | 422 | Các tài liệu đính kèm của câu hỏi vượt trần token; bỏ bớt tài liệu rồi gửi lại. Server giả: đính kèm tài liệu đã `ready` có tên chứa `huge`. Server thật dùng mã này thay cho `invalid_request` ở trường hợp đó |
 | `payload_too_large` | 413 | Tệp quá lớn |
 | `unsupported_file` | 415 | Kiểu tệp không hỗ trợ |
 | `input_blocked` | không dùng làm HTTP hiện nay | Bị guard chặn; xuất hiện trong luồng chat và ở `Document.error_code` |

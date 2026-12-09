@@ -122,3 +122,19 @@ async def test_a_spent_upload_quota_is_a_429_whose_retry_after_is_the_time_to_th
     assert ErrorBody.model_validate(spent.json()).code == "quota_exceeded"
     seconds = int(spent.headers["retry-after"])
     assert 1 <= seconds <= 24 * 3600
+
+
+async def test_attachments_over_the_token_ceiling_are_a_422_with_their_own_code(
+    client: httpx.AsyncClient,
+) -> None:
+    file = {"file": ("huge-hop-dong.pdf", b"%PDF-", "application/pdf")}
+    document = (await client.post("/api/upload", files=file, headers=SIGNED_IN)).json()
+    for _ in range(2):  # the second status poll makes it ready
+        await client.get(f"/api/docs/{document['doc_id']}", headers=SIGNED_IN)
+    reply = await client.post(
+        "/api/chat",
+        json={"question": "hỏi", "document_ids": [document["doc_id"]]},
+        headers=SIGNED_IN,
+    )
+    assert reply.status_code == 422
+    assert ErrorBody.model_validate(reply.json()).code == "attachments_too_large"

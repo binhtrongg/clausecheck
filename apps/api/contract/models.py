@@ -37,6 +37,7 @@ ApiErrorCode = Literal[
     "not_found",
     "conversation_busy",
     "document_not_ready",
+    "attachments_too_large",
     "payload_too_large",
     "unsupported_file",
     "input_blocked",
