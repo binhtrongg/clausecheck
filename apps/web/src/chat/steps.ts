@@ -1,5 +1,4 @@
 import type { BlockNode, RunState } from "./runState";
-import { citations } from "./selectors";
 
 const STEP_TYPES: ReadonlySet<string> = new Set(["step", "tool_call", "subagent"]);
 
@@ -32,7 +31,7 @@ export function hasRunningStep(run: RunState): boolean {
   return stepIds(run).some((id) => run.blocks[id].stepStatus === "running");
 }
 
-/** Articles the answer cites: what the server counted as looked up and used. */
-export function citedArticleCount(run: RunState): number {
-  return new Set(citations(run).map((citation) => citation.article_no)).size;
+/** How many different articles the searches of the turn found, as the server counted them. */
+export function foundArticleCount(run: RunState): number {
+  return run.foundArticleNos.size;
 }

@@ -36,6 +36,8 @@ export interface RunState {
   blocks: Readonly<Record<string, BlockNode>>;
   /** Top-level blocks in start order. */
   rootIds: readonly string[];
+  /** Articles the search steps found, across all searches of the turn, without repeats. */
+  foundArticleNos: ReadonlySet<number>;
   quotaRemaining: number | null;
   usage: Usage | null;
   error: ErrorEvent | null;
@@ -50,6 +52,7 @@ export const initialRunState: RunState = {
   lastSeq: 0,
   blocks: {},
   rootIds: [],
+  foundArticleNos: new Set(),
   quotaRemaining: null,
   usage: null,
   error: null,

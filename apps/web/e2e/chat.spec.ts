@@ -29,7 +29,7 @@ test("ask, see the steps, see the citation, open the article and send feedback",
   await ask(page, "mock:answer");
 
   await expect(page.getByText(/Thời gian thử việc xem/)).toBeVisible();
-  await expect(page.getByRole("button", { name: /Đã tra cứu 1 điều luật/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Đã thực hiện 1 bước/ })).toBeVisible();
 
   const citation = page.getByRole("button", { name: "Điều 25", exact: true }).first();
   await citation.click();
