@@ -97,6 +97,13 @@ test("does not pull a reader down while a reply streams", async ({ page }) => {
   expect(await scroller.evaluate((element) => element.scrollTop)).toBeLessThan(10);
   await page.getByRole("button", { name: "Xuống cuối" }).click();
   await expect(page.getByRole("button", { name: "Xuống cuối" })).toBeHidden();
+  await scroller.evaluate((element) => { element.scrollTop = 0; element.dispatchEvent(new Event("scroll")); });
+  await page.getByRole("button", { name: "Dừng" }).click();
+  await expect(page.getByRole("button", { name: "Dừng" })).toBeHidden();
+  await page.getByRole("button", { name: "+ Hội thoại mới" }).click();
+  await page.getByRole("navigation", { name: "Lịch sử hội thoại" }).getByRole("button", { name: "mock:answer", exact: true }).first().click();
+  await expect(page.getByText("mock:long", { exact: true })).toBeAttached();
+  expect(await scroller.evaluate((element) => element.scrollTop)).toBeLessThan(10);
 });
 
 test("fits a 360 px screen with reduced motion", async ({ page }) => {

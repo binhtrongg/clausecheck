@@ -235,13 +235,17 @@ button:disabled {
   margin: 0.25rem 0 0;
 }
 
-.composer {
+.chat-controls {
   position: sticky;
   bottom: 0;
+  z-index: 2;
+  background: var(--color-bg);
+}
+
+.composer {
   display: flex;
   gap: 0.5rem;
   padding: 0.5rem 0;
-  background: var(--color-bg);
 }
 
 .composer textarea {
@@ -446,6 +450,15 @@ button:disabled {
   .login-link {
     min-height: 44px;
   }
+}
+
+@media (max-width: 600px) {
+  .app-header, .sidebar, .app-main { padding: var(--space-3); }
+  .chat-empty { padding: var(--space-4) 0; }
+  .chat-empty h2 { font-size: 2rem; }
+  .suggestions { margin-top: var(--space-4); }
+  .suggestions button { padding: var(--space-3); }
+  .empty-disclaimer { margin-top: var(--space-4); }
 }
 
 @media (prefers-reduced-motion: reduce) {

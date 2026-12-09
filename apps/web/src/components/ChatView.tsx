@@ -38,29 +38,29 @@ export function ChatView() {
     element.scrollTop = previous ?? 0;
     const nearBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 96;
     followRef.current = previous === undefined || nearBottom;
-    return () => { positions.set(conversationKey, element.scrollTop); };
   }, [conversationKey]);
 
   useLayoutEffect(() => {
     const element = scrollRef.current;
-    if (followRef.current && element) element.scrollTop = element.scrollHeight;
+    if (turns.length > 0 && followRef.current && element) element.scrollTop = element.scrollHeight;
   }, [turns]);
 
   useEffect(() => {
     const content = contentRef.current;
-    if (!content || typeof ResizeObserver === "undefined") return;
+    if (!content || turns.length === 0 || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => {
       const element = scrollRef.current;
       if (followRef.current && element) element.scrollTop = element.scrollHeight;
     });
     observer.observe(content);
     return () => observer.disconnect();
-  }, []);
+  }, [turns.length]);
 
   const onScroll = () => {
     const element = scrollRef.current;
     if (!element) return;
     const nearBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 96;
+    scrollPositions.current.set(conversationKey, element.scrollTop);
     followRef.current = nearBottom;
     setAwayFromBottom(!nearBottom);
   };
@@ -115,6 +115,7 @@ export function ChatView() {
         ))}
         </div></div>
         {awayFromBottom && <button className="scroll-to-bottom" type="button" onClick={() => { const element = scrollRef.current; followRef.current = true; if (element) element.scrollTop = element.scrollHeight; setAwayFromBottom(false); }}>↓ Xuống cuối</button>}
+        <div className="chat-controls">
         <AttachmentBar attachments={attachments} />
         <Composer
           draft={draft}
@@ -124,6 +125,7 @@ export function ChatView() {
           onSend={submit}
           onCancel={cancel}
         />
+        </div>
       </section>
       {openCitation !== null && (
         <ArticlePanel citation={openCitation} onClose={() => setOpenCitation(null)} />
