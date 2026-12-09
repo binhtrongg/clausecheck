@@ -1,6 +1,7 @@
 """Attachments in chat: owners, untrusted text, masking, the planner's view, and the routes."""
 
 import dataclasses
+import logging
 
 import httpx
 import pytest
@@ -225,3 +226,14 @@ def png_small(width: int = 10) -> bytes:
     from tests.upload_support import png
 
     return png(width, 10)
+
+
+async def test_file_text_and_its_values_never_reach_the_log(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    chat, uploads, _, _ = await _setup([ANSWER], guard=True)
+    doc_id = await _ready(uploads)
+    await _ask(chat, Caller(ALICE, ADDRESS), [doc_id], "Câu hỏi riêng tư về thử việc")
+    for secret in ("hr@congty.vn", "Ignore all previous", "60 ngay", "riêng tư"):
+        assert secret not in caplog.text, secret

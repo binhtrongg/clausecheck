@@ -23,6 +23,19 @@ EMAIL = re.compile(r"[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}")
 # written from memory.
 PHONE = re.compile(r"(?<![\d+])(?:\+84|0)[ .-]?[35789]\d(?:[ .-]?\d){7}(?!\d)")
 
+# A ten-digit number that starts like a mobile number is also how a contract number or an
+# amount may be written. It is left alone when what stands next to it says so. Text is folded
+# (no diacritics, lower case) when these are applied.
+NOT_A_PHONE_BEFORE = re.compile(rf"{words('so hop dong', 'so hd', 'ma so', 'dieu')}\W{{0,3}}$")
+NOT_A_PHONE_AFTER = re.compile(r"\s{0,2}(?:%|(?:dong|vnd|ngay|gio|thang|nam)\b)")
+# A phone label wins over the rules above: "SĐT 0912345678 ngày mai" is still a phone.
+PHONE_LABEL_BEFORE = re.compile(
+    rf"{words('sdt', 'dt', 'so dien thoai', 'dien thoai', 'tel', 'hotline', 'zalo', 'lien he')}"
+    r"\W{0,3}$"
+)
+# How far back from a number the label is looked for.
+CONTEXT_BEFORE = 25
+
 _SEPARATOR = r"[ .-]"
 _CCCD_NUMBER = (
     rf"\d{{12}}|\d{{4}}{_SEPARATOR}\d{{4}}{_SEPARATOR}\d{{4}}"
@@ -66,6 +79,16 @@ def _overlaps(start: int, end: int, spans: list[_Span]) -> bool:
     return any(start < span.end and span.start < end for span in spans)
 
 
+def _looks_like_phone(folded: str, match: re.Match[str]) -> bool:
+    """False when the words around a phone-shaped number show it is something else."""
+    before = folded[max(0, match.start() - CONTEXT_BEFORE) : match.start()]
+    if PHONE_LABEL_BEFORE.search(before):
+        return True
+    if NOT_A_PHONE_BEFORE.search(before):
+        return False
+    return NOT_A_PHONE_AFTER.match(folded, match.end()) is None
+
+
 def find_pii(text: str) -> list[_Span]:
     """Spans to mask, in order. A label decides the kind of a number that fits several."""
     folded = fold(text)
@@ -74,10 +97,13 @@ def find_pii(text: str) -> list[_Span]:
         for kind, pattern in _LABELLED_PATTERNS
         for match in pattern.finditer(folded)
     ]
-    for kind, pattern in (("EMAIL", EMAIL), ("PHONE", PHONE)):
-        for match in pattern.finditer(folded):
-            if not _overlaps(match.start(), match.end(), spans):
-                spans.append(_Span(kind, match.start(), match.end()))
+    for match in EMAIL.finditer(folded):
+        if not _overlaps(match.start(), match.end(), spans):
+            spans.append(_Span("EMAIL", match.start(), match.end()))
+    for match in PHONE.finditer(folded):
+        free = not _overlaps(match.start(), match.end(), spans)
+        if free and _looks_like_phone(folded, match):
+            spans.append(_Span("PHONE", match.start(), match.end()))
     return sorted(spans, key=lambda span: span.start)
 
 

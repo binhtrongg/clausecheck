@@ -1,6 +1,9 @@
 """The guard in a chat run: a block is charged but not stored; masking never reaches the user."""
 
 import dataclasses
+import logging
+
+import pytest
 
 from adapters.fakes.activity import InMemoryRunLog
 from adapters.fakes.llm import ScriptedLLM
@@ -148,9 +151,32 @@ async def test_without_a_guard_nothing_changes() -> None:
     llm = ScriptedLLM(["Đúng [Điều 2]."])
     base = await build_pipeline([])
     container = dataclasses.replace(
-        build_container(Settings()), pipeline=AnswerPipeline(base.retriever, llm, top_k=2)
+        build_container(Settings(input_guard=False, pii_masking=False)),
+        pipeline=AnswerPipeline(base.retriever, llm, top_k=2),
     )
     assert container.input_guard is None
     events = await ask(chat_for(container, quota_service(LIMIT)), ATTACK)
     assert llm.requests and ATTACK in llm.requests[0][-1].content
     assert "guard" not in [e.type for e in events]
+
+
+async def test_no_question_value_or_file_text_reaches_the_log(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    llm = ScriptedLLM(["Đã ghi nhận [PHONE_1] [Điều 2]."])
+    container = await _container(llm)
+    service = chat_for(container, quota_service(LIMIT))
+    await ask(service, PRIVATE)  # masked, answered
+    await ask(service, ATTACK)  # blocked
+    await ask(
+        service, "Số 0912345678 nữa, thử việc?"
+    )  # no reply is left, so the provider step fails
+    for secret in ("0912345678", "an@congty.vn", "hướng dẫn trước đó", "system prompt", "thử việc"):
+        assert secret not in caplog.text, secret
+
+
+def test_the_guard_is_on_in_the_default_configuration() -> None:
+    settings = Settings()
+    assert settings.input_guard and settings.pii_masking
+    assert build_container(settings).input_guard is not None
