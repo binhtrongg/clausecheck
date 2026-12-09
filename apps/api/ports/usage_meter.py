@@ -12,6 +12,8 @@ class RunUsage:
     output_tokens: int = 0
     cost_usd: float = 0.0
     neurons: float = 0.0
+    # Requests whose tokens were estimated because the provider never reported them.
+    estimated_requests: int = 0
 
 
 class RunMeter(Protocol):

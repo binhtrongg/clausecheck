@@ -4,6 +4,7 @@ Separates retrieval errors from generation errors. The generator receives articl
 From apps/api: PYTHONPATH=.:../.. uv run python -m eval.runners.oracle
 """
 
+import argparse
 import asyncio
 import dataclasses
 import logging
@@ -17,6 +18,7 @@ from agent.prompts import PROMPT_VERSION
 from app.composition import build_container
 from app.config import Settings
 from eval.runners.dataset import DevQuestion, load_dev
+from eval.runners.delivery import add_delivery_argument, streaming_for
 from eval.runners.dev_run import EVAL_DIR, answer_all, git_commit
 from eval.runners.report import QuestionResult, Report, RunConfig, Usage
 from retrieval.catalog import ChunkCatalog
@@ -96,7 +98,9 @@ async def run_once(settings: Settings) -> Report:
     retriever = OracleRetriever(
         container.catalog, {q.question: articles[q.id] for q in questions}, settings.law_id
     )
-    pipeline = AnswerPipeline(retriever, container.llm, top_k=settings.top_k)
+    pipeline = AnswerPipeline(
+        retriever, container.llm, top_k=settings.top_k, stream=settings.streaming
+    )
     config = RunConfig(
         embedder_provider="none",
         embedder_id="oracle",
@@ -108,6 +112,7 @@ async def run_once(settings: Settings) -> Report:
         top_k=settings.top_k,
         chunking="oracle: whole labelled articles",
         prompt_version=PROMPT_VERSION,
+        streaming=settings.streaming,
         git_commit=git_commit(),
     )
     results = [_result(q, articles[q.id]) for q in questions]
@@ -153,9 +158,12 @@ async def run_all(settings: Settings) -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    add_delivery_argument(parser)
+    args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    settings = Settings(streaming=False)  # eval measures the checked, whole answer
+    settings = Settings(streaming=streaming_for(args))
     if settings.generator_provider == "fake":
         raise SystemExit("refusing to measure a fake generator")
     asyncio.run(run_all(settings))

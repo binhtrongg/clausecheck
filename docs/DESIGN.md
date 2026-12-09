@@ -479,7 +479,12 @@ Chạy sau `answer`, tách khỏi `guard_input`:
 - Quét lại PII rò rỉ: PII không đến từ chính dữ liệu của người dùng trong phiên thì che.
 - Không lộ system prompt hay nội dung nội bộ (thẻ bọc, mã quy tắc, tên công cụ nội bộ).
 
-Câu trả lời đang được stream, nên kiểm tra sau khi sinh xong không thu hồi được chữ đã gửi. Giữ đệm theo đoạn hay chấp nhận cảnh báo sau: chưa chốt (mục 13).
+Câu trả lời được stream từng đoạn, nên kiểm tra sau khi sinh xong không thu hồi được chữ đã gửi. **Đã chốt (12/2026): chấp nhận đoạn lưu ý cố định ở cuối khối `text`** thay vì giữ đệm cả câu hay thay câu trả lời:
+- Khối `citation` chỉ phát sau khi model viết xong và chỉ cho điều nằm trong ngữ cảnh đã truy hồi; điều ngoài ngữ cảnh không có khối.
+- Nếu câu trả lời không dẫn được điều nào hợp lệ, hoặc nhắc điều ngoài ngữ cảnh, cuối khối `text` có một đoạn lưu ý cố định (liệt kê điều chưa được xác minh). Không hỏi lại model và không thay bằng câu từ chối, vì làm vậy phải giữ cả câu trả lời tới khi sinh xong, mất lợi ích của stream.
+- Placeholder PII bị cắt ngang giữa hai đoạn được giữ đuôi ngắn rồi khôi phục (`agent/streaming.py`).
+- Đánh đổi: người dùng có thể đã đọc một câu trả lời sai hoặc thiếu căn cứ trước khi thấy lưu ý; bù lại câu hiển thị ngay và bản lưu giống hệt bản đã thấy. Đường không stream (`streaming=false`, đường đo cũ) vẫn kiểm tra đủ, hỏi lại một lần và thay bằng câu từ chối. Số đo trên hai đường không so sánh trực tiếp được (xem `docs/rag-decision-log.md`).
+- Quét PII rò rỉ và lộ system prompt trong câu trả lời **chưa làm** trên đường stream: cần quét theo cửa sổ trượt, chưa có.
 
 ## 10A. Chiến lược test
 
@@ -538,6 +543,7 @@ CI: lint, kiểu, tầng 1-3-4 mỗi lần đẩy; tầng 2 thật và tầng 5 
 - **Chỉ một bộ luật được đo:** thiết kế đa bộ luật nhưng không tuyên bố chất lượng cho bộ chưa đo.
 - **Planner một lượt thay cho rewrite/decompose riêng:** ít round trip, một schema để mở rộng; đổi lại một lỗi planner ảnh hưởng cả lượt, và kế hoạch lập trước khi thấy kết quả nên vẫn cần vòng lặp bổ sung.
 - **Guard tự viết sau cổng `InputGuard`:** khớp định dạng và tiếng Việt; đổi lại phải tự bảo trì mẫu, và regex chỉ chặn được trường hợp rõ.
+- **`guard_output` với streaming: đoạn lưu ý cố định thay vì giữ đệm hay thu hồi.** Chữ đã gửi không thu lại được; giữ cả câu để kiểm rồi mới phát thì mất lợi ích của stream, còn thay câu trả lời giữa chừng làm bản hiển thị khác bản lưu. Đánh đổi: có lúc người dùng đã đọc câu thiếu căn cứ trước khi thấy lưu ý; đổi lại câu hiện ngay, bản lưu đúng bản đã thấy, và khối trích dẫn không bao giờ chứa điều ngoài ngữ cảnh (mục 10.3).
 - **Che PII mặc định:** bớt dữ liệu cá nhân đi ra ngoài; đổi lại có thể mất ngữ cảnh và không che được ảnh (mục 10.1e).
 
 ### 12.1 Độ tin cậy của số đo

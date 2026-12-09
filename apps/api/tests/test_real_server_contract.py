@@ -5,13 +5,18 @@ openapi.json; bodies are checked with the contract's own models.
 """
 
 import asyncio
+import dataclasses
 import json
 from collections.abc import AsyncIterator
+from typing import Any
 
 import httpx
 import pytest
 from pydantic import BaseModel, TypeAdapter
 
+from adapters.fakes.readiness import FakeProbe
+from app.composition import build_container
+from app.composition.container import Container
 from app.config import Settings
 from app.main import create_app
 from contract.export import OUTPUT_DIR
@@ -25,7 +30,7 @@ from contract.models import (
     Me,
     Ready,
 )
-from events.schema import Event
+from events.schema import Event, RunStart
 from tests.http_support import chat_app, client_for
 from tests.upload_support import LONG_TEXT, text_pdf
 
@@ -60,7 +65,9 @@ def parse[ModelT: BaseModel](model: type[ModelT], reply: httpx.Response) -> Mode
 def check(reply: httpx.Response, method: str, path: str, status: int) -> httpx.Response:
     assert reply.status_code == status, reply.text
     assert status in declared(method, path), f"{status} is not declared for {method} {path}"
-    if status >= 400 and reply.headers.get("content-type", "").startswith("application/json"):
+    # The 503 of /health/ready has the readiness body, not an error body.
+    is_json = reply.headers.get("content-type", "").startswith("application/json")
+    if status >= 400 and is_json and path != "/health/ready":
         parse(ErrorBody, reply)
     return reply
 
@@ -250,3 +257,45 @@ async def test_a_document_that_is_not_ready_is_409_and_one_over_the_ceiling_is_4
 
 def test_the_real_app_builds_with_default_settings() -> None:
     assert create_app(Settings()).title
+
+
+async def test_readiness_is_503_with_the_contract_body_when_a_dependency_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def with_failing_qdrant(*args: Any, **kwargs: Any) -> Container:  # noqa: ANN401  # forwards
+        container = build_container(*args, **kwargs)
+        probes = (FakeProbe("postgres"), FakeProbe("qdrant", fails=True))
+        return dataclasses.replace(container, readiness=probes)
+
+    monkeypatch.setattr("app.main.build_container", with_failing_qdrant)
+    async with client_for(chat_app(monkeypatch)) as client:
+        reply = check(await client.get("/health/ready"), "GET", "/health/ready", 503)
+        ready = parse(Ready, reply)
+        assert (ready.status, ready.checks) == (
+            "unavailable",
+            {"postgres": "ok", "qdrant": "failed"},
+        )
+        assert "down" not in reply.text  # the cause stays in the server's log
+        check(await client.get("/health"), "GET", "/health", 200)  # alive although not ready
+
+
+async def test_a_busy_conversation_is_409_before_the_stream_opens(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    gate, reached = asyncio.Event(), asyncio.Event()
+    async with client_for(chat_app(monkeypatch, gate, reached)) as client:
+        gate.set()
+        first = events_of(await client.post("/api/chat", json={"question": "câu một"}))[0]
+        assert isinstance(first, RunStart) and first.conversation_id
+        gate.clear()
+        body = {"question": "câu hai", "conversation_id": first.conversation_id}
+        running = asyncio.create_task(client.post("/api/chat", json=body))
+        async with asyncio.timeout(2):
+            await reached.wait()
+        busy = await client.post("/api/chat", json=body)
+        assert parse(ErrorBody, check(busy, "POST", "/api/chat", 409)).code == "conversation_busy"
+        assert "text/event-stream" not in busy.headers["content-type"]
+        path = f"/api/conversations/{first.conversation_id}"
+        check(await client.delete(path, headers=ORIGIN), "DELETE", path, 409)
+        gate.set()
+        await running

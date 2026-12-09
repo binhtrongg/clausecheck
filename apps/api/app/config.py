@@ -182,6 +182,9 @@ class Settings(BaseSettings):
     # Send the answer to the user while the model writes it. Citations are checked at the end,
     # so an answer that cannot be verified is marked, not replaced.
     streaming: bool = True
+    # Characters per token, to estimate the cost of a stream that ends before the provider has
+    # counted its tokens. An estimate only; real counts always win.
+    llm_chars_per_token: float = Field(default=3.0, gt=0)
     # Offers calc_severance, calc_overtime and calc_leave to the planner. Needs `agentic`.
     calc_tools: bool = False
     agent_max_tool_calls: int = Field(default=3, gt=0)

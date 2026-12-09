@@ -2,6 +2,7 @@
 
 import base64
 import logging
+import math
 from collections.abc import AsyncIterator, Sequence
 from typing import Literal
 
@@ -11,6 +12,7 @@ from adapters.providers.deepseek_stream import (
     FINISH_STOP,
     StreamOptions,
     StreamState,
+    StreamUsage,
     read_stream,
 )
 from adapters.providers.http import ProviderHttp
@@ -31,6 +33,8 @@ from ports.vision_ocr import PageText
 
 logger = logging.getLogger(__name__)
 
+# Only to estimate the cost of a stream that ended before the provider counted its tokens.
+DEFAULT_CHARS_PER_TOKEN = 3.0
 OCR_PROMPT = "Chép lại nguyên văn toàn bộ chữ trong ảnh, không thêm gì."
 IMAGE_TYPES = frozenset({"image/png", "image/jpeg", "image/webp", "image/gif"})
 
@@ -122,7 +126,9 @@ class DeepSeekChat:
         model_id: str,
         price: TokenPrice,
         max_output_tokens: int,
+        chars_per_token: float = DEFAULT_CHARS_PER_TOKEN,
     ) -> None:
+        self._chars_per_token = chars_per_token
         self._http = http
         self._meter = meter
         self._clock = clock
@@ -160,7 +166,7 @@ class DeepSeekChat:
         )
 
     async def stream(self, messages: list[_Message]) -> AsyncIterator[StreamPiece]:
-        """The answer in pieces, metered. A stream that breaks is charged for what is known."""
+        """The answer in pieces, metered. A stream that ends early is charged an estimate."""
         self._meter.check()
         request = _Request(
             model=self.model_id,
@@ -170,28 +176,46 @@ class DeepSeekChat:
             stream_options=StreamOptions(),
         )
         state = StreamState()
+        sent_chars = 0
         try:
             lines = self._http.stream_lines(self._url, request)
             async for piece in read_stream(lines, state):
+                sent_chars += len(piece)
                 yield TextChunk(piece)
         finally:
-            end = self._book_stream(state)
-        if state.finish_reason != FINISH_STOP or not state.done or end is None:
-            reason = state.finish_reason or ("no end marker" if not state.done else "no usage")
+            # Also on a cancel or an error: the provider charges for what it generated.
+            prompt_chars = sum(_chars(message) for message in messages)
+            end = self._book_stream(state, prompt_chars, sent_chars)
+        if state.finish_reason != FINISH_STOP or not state.done:
+            reason = state.finish_reason or "no end marker"
             raise PortError(f"{self.model_id} stream did not finish cleanly ({reason})")
         yield end
 
-    def _book_stream(self, state: StreamState) -> StreamEnd | None:
+    def _book_stream(self, state: StreamState, prompt_chars: int, sent_chars: int) -> StreamEnd:
         usage = state.usage
+        estimated = usage is None
         if usage is None:
-            logger.warning("%s: stream gave no usage, its cost is not counted", self.model_id)
-            return None
+            # Rounded up, so the estimate errs on the side of the cap.
+            usage = StreamUsage(
+                prompt_tokens=math.ceil(prompt_chars / self._chars_per_token),
+                completion_tokens=math.ceil(sent_chars / self._chars_per_token),
+            )
+            logger.warning("%s: stream gave no usage, cost is an estimate", self.model_id)
         multiplier = self._price.multiplier(self._clock.now())
         cost = self._price.cost(usage.prompt_tokens, usage.completion_tokens, multiplier)
         self._meter.record(
-            input_tokens=usage.prompt_tokens, output_tokens=usage.completion_tokens, cost_usd=cost
+            input_tokens=usage.prompt_tokens,
+            output_tokens=usage.completion_tokens,
+            cost_usd=cost,
+            estimated=estimated,
         )
         return StreamEnd(usage.prompt_tokens, usage.completion_tokens, cost)
+
+
+def _chars(message: _Message) -> int:
+    if isinstance(message.content, str):
+        return len(message.content)
+    return sum(len(part.text) for part in message.content if isinstance(part, _TextPart))
 
 
 def _tool_calls(reply: _ReplyMessage) -> tuple[ToolCall, ...]:

@@ -1,7 +1,7 @@
 """DeepSeek streaming against a stubbed transport: lines in, text pieces and cost out."""
 
 import json
-from collections.abc import Callable
+from collections.abc import AsyncGenerator, Callable
 from datetime import UTC, datetime
 
 import httpx
@@ -94,7 +94,6 @@ async def test_the_request_asks_for_a_stream_with_usage() -> None:
         [chunk("cắt", "length", USAGE), "data: [DONE]"],  # cut off by max_tokens
         [chunk("cắt", "content_filter", USAGE), "data: [DONE]"],
         [chunk("chưa hết")],  # the connection ended without a finish or [DONE]
-        [chunk("x", "stop"), "data: [DONE]"],  # no usage
         ["data: {not json"],
     ],
 )
@@ -144,3 +143,93 @@ async def test_the_budget_cap_stops_a_stream_before_it_starts() -> None:
     with pytest.raises(BudgetExceededError):
         await collect(llm(handler, capped))
     assert calls == []
+
+
+def sse(delta: dict[str, object], finish: str | None = None, usage: object = None) -> str:
+    choice = {"index": 0, "delta": delta, "finish_reason": finish}
+    return "data: " + json.dumps(
+        {"id": "1", "choices": [choice], "usage": usage}, ensure_ascii=False
+    )
+
+
+SAMPLE = "\n".join(
+    [
+        ": keep-alive",
+        "",
+        sse({"role": "assistant", "content": ""}),
+        "",
+        "event: ping",
+        "id: 7",
+        sse({"content": "Thử "}).replace("data: ", "data:"),  # no space after the colon
+        ": keep-alive",
+        "",
+        sse({}),  # no content at all
+        "",
+        sse({"content": None}),
+        "",
+        sse({"content": "việc"}),
+        "",
+        sse({"content": ""}, "stop", {"prompt_tokens": 7, "completion_tokens": 11}),
+        "",
+        "data: [DONE]",
+        "",
+    ]
+)
+
+
+async def test_comments_blank_lines_and_chunks_without_text_are_skipped() -> None:
+    usage_meter = meter()
+    pieces = await collect(llm(lambda request: httpx.Response(200, text=SAMPLE), usage_meter))
+    assert [p.text for p in pieces if isinstance(p, TextChunk)] == ["Thử ", "việc"]
+    end = pieces[-1]
+    assert isinstance(end, StreamEnd) and (end.input_tokens, end.output_tokens) == (7, 11)
+    assert usage_meter.run.estimated_requests == 0
+
+
+async def test_a_usage_only_last_chunk_with_no_choices_is_read() -> None:
+    rows = [
+        chunk("ok"),
+        chunk("", "stop"),
+        'data: {"choices":[],"usage":' + json.dumps(USAGE) + "}",
+    ]
+    pieces = await collect(llm(lines([*rows, "data: [DONE]"]), meter()))
+    end = pieces[-1]
+    assert isinstance(end, StreamEnd) and end.output_tokens == 500
+
+
+async def test_a_clean_stream_without_usage_is_charged_an_estimate_and_says_so() -> None:
+    usage_meter = meter()
+    rows = [chunk("a" * 10), chunk("", "stop"), "data: [DONE]"]
+    pieces = await collect(llm(lines(rows), usage_meter))
+    end = pieces[-1]
+    # The prompt is 3 characters and the answer 10; at 3 characters per token, rounded up.
+    assert isinstance(end, StreamEnd) and (end.input_tokens, end.output_tokens) == (1, 4)
+    assert usage_meter.run.estimated_requests == 1
+    assert usage_meter.run.cost_usd == pytest.approx((1 * 1.0 + 4 * 2.0) / 1_000_000)
+
+
+async def test_a_stream_that_breaks_off_is_charged_an_estimate_for_what_was_sent() -> None:
+    usage_meter = meter()
+    with pytest.raises(PortError):
+        await collect(llm(lines([chunk("b" * 30)]), usage_meter))  # no finish, no [DONE]
+    assert (usage_meter.run.input_tokens, usage_meter.run.output_tokens) == (1, 10)
+    assert usage_meter.run.estimated_requests == 1
+
+
+async def test_a_client_that_cancels_is_charged_an_estimate_for_what_it_got() -> None:
+    usage_meter = meter()
+    rows = [chunk("c" * 6), chunk("c" * 6), chunk("", "stop", USAGE), "data: [DONE]"]
+    stream = llm(lines(rows), usage_meter).stream(ASK)
+    assert isinstance(stream, AsyncGenerator)
+    first = await anext(stream)
+    assert isinstance(first, TextChunk)
+    await stream.aclose()  # what a disconnected client does
+    assert (usage_meter.run.input_tokens, usage_meter.run.output_tokens) == (1, 2)
+    assert usage_meter.run.estimated_requests == 1
+
+
+async def test_the_estimate_counts_toward_the_caps() -> None:
+    usage_meter = UsageMeter(FixedClock(NOW), Caps(0.5, 1.5, 10_000), None)
+    with pytest.raises(PortError):
+        await collect(llm(lines([chunk("d" * 3_000_000)]), usage_meter))
+    assert usage_meter.session_usd > 0
