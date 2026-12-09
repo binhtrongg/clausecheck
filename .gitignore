@@ -25,9 +25,13 @@ dist/
 
 # Embedding cache (reproducible, rebuilt on demand)
 data/cache/
+# Also when it is a symlink to a cache elsewhere (a second worktree), which `data/cache/` misses.
+data/cache
 
 # Raw per-run eval results; the .md summaries stay tracked.
 eval/reports/*.json
+# Per-question logs written while a run is going; the .json holds the same.
+eval/reports/*.jsonl
 eval/reports/*-judge/
 
 # Private data (never commit)
