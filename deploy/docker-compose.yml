@@ -51,6 +51,8 @@ services:
       CLAUSECHECK_ARTICLES_FILE: /data/laws/articles.jsonl
       CLAUSECHECK_PENDING_AMENDMENTS_FILE: /data/notes/pending_amendments.json
       CLAUSECHECK_EMBEDDING_CACHE_DIR: /data/cache/embeddings
+      CLAUSECHECK_FILE_STORE: local
+      CLAUSECHECK_FILE_STORE_DIR: /data/files
       # Believe X-Forwarded-For only from the edge network, where only caddy lives.
       FORWARDED_ALLOW_IPS: ${EDGE_SUBNET:-172.30.0.0/24}
     # The API publishes no port. It is on the edge network (to talk to caddy) and the default one.
@@ -59,6 +61,7 @@ services:
       - ../data/laws/parsed:/data/laws:ro
       - ../data/laws/notes:/data/notes:ro
       - embedding_cache:/data/cache/embeddings
+      - attachment_files:/data/files
     depends_on:
       postgres:
         condition: service_healthy
@@ -112,3 +115,4 @@ volumes:
   qdrant_data:
   postgres_data:
   embedding_cache:
+  attachment_files:

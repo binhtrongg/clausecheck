@@ -10,6 +10,10 @@ from app.conversation.policy import ConversationPolicy, HistoryPolicy, Retention
 from app.conversation.service import ConversationService
 from app.feedback.service import FeedbackService
 from app.quota.service import QuotaService
+from app.upload.ingest import Ingestor, IngestSettings
+from app.upload.service import UploadService
+from ingestion.attachments.inspect import UploadLimits
+from ingestion.attachments.reader import AttachmentReader, ReaderSettings
 
 
 def conversation_service(container: Container, settings: Settings) -> ConversationService:
@@ -36,6 +40,7 @@ def chat_service(
     quota: QuotaService,
     conversations: ConversationService,
     run_max_seconds: float,
+    uploads: UploadService | None = None,
 ) -> ChatService:
     return ChatService(
         ChatDependencies(
@@ -48,6 +53,7 @@ def chat_service(
             daily_cost=container.repositories.daily_cost,
             conversations=conversations,
             screener=Screener(container.input_guard),
+            uploads=uploads,
             run_max_seconds=run_max_seconds,
         )
     )
@@ -56,3 +62,34 @@ def chat_service(
 def feedback_service(container: Container) -> FeedbackService:
     repositories = container.repositories
     return FeedbackService(repositories.run_log, repositories.feedback, container.clock)
+
+
+def upload_service(container: Container, quota: QuotaService, settings: Settings) -> UploadService:
+    reader = AttachmentReader(
+        container.vision_ocr,
+        ReaderSettings(
+            settings.attachment_min_text_chars,
+            settings.attachment_render_dpi,
+            settings.attachment_ocr_concurrency,
+        ),
+    )
+    documents = container.repositories.documents
+    ingestor = Ingestor(
+        reader,
+        container.file_store,
+        documents,
+        IngestSettings(settings.attachment_chars_per_token),
+    )
+    limits = UploadLimits(
+        settings.upload_max_bytes, settings.upload_max_pages, settings.upload_max_image_pixels
+    )
+    return UploadService(
+        documents,
+        container.file_store,
+        quota,
+        ingestor,
+        container.clock,
+        limits,
+        timedelta(hours=settings.attachment_ttl_hours),
+        settings.attachment_direct_max_tokens,
+    )

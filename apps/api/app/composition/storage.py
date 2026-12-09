@@ -11,7 +11,9 @@ from adapters.fakes.activity import InMemoryFeedbackRepository, InMemoryRunLog
 from adapters.fakes.conversations import InMemoryConversationRepository
 from adapters.fakes.daily_cost import InMemoryDailyCostRepository
 from adapters.fakes.documents import InMemoryDocumentRepository
+from adapters.fakes.file_store import InMemoryFileStore
 from adapters.fakes.vector_store import InMemoryVectorStore
+from adapters.local_file_store import LocalFileStore
 from adapters.postgres.accounts import PostgresQuotaRepository, PostgresUserRepository
 from adapters.postgres.activity import PostgresFeedbackRepository, PostgresRunLog
 from adapters.postgres.conversations import PostgresConversationRepository
@@ -26,6 +28,7 @@ from ports.conversation_repository import ConversationRepository
 from ports.daily_cost import DailyCostRepository
 from ports.document_repository import DocumentRepository
 from ports.feedback_repository import FeedbackRepository
+from ports.file_store import FileStore
 from ports.quota_repository import QuotaRepository
 from ports.readiness import ReadinessProbe
 from ports.run_log import RunLog
@@ -56,6 +59,12 @@ def build_vector_store(settings: Settings) -> tuple[VectorStore, tuple[Readiness
         return InMemoryVectorStore(), ()
     client = AsyncQdrantClient(url=settings.qdrant_url)
     return QdrantVectorStore(client), (QdrantProbe(client),)
+
+
+def build_file_store(settings: Settings) -> FileStore:
+    if settings.file_store == "memory":
+        return InMemoryFileStore()
+    return LocalFileStore(settings.file_store_dir)
 
 
 def postgres_url(settings: Settings) -> URL:

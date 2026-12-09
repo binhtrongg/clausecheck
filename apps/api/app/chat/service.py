@@ -3,20 +3,23 @@
 import asyncio
 import logging
 import uuid
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
 from agent.answer import Answer, AnswerPipeline
 from app.auth.subject import Subject
+from app.chat.outcome import attachment_texts, error_code, message_status
 from app.chat.screening import Screened, Screener
 from app.chat.transcript import TranscriptSink
 from app.conversation.service import ConversationService, Reply
 from app.quota.service import QuotaService, QuotaTicket
+from app.upload.errors import DocumentNotFoundError
+from app.upload.service import Attachment, UploadService
 from events.emitter import RunEmitter
-from events.schema import ErrorCode, Event
+from events.schema import Event
 from ports.clock import Clock
-from ports.conversation_repository import ConversationRecord, MessageStatus
+from ports.conversation_repository import ConversationRecord
 from ports.daily_cost import DailyCost, DailyCostRepository
 from ports.errors import BudgetExceededError, PortError
 from ports.event_sink import StreamingEventSink
@@ -49,6 +52,8 @@ class ChatDependencies:
     daily_cost: DailyCostRepository
     conversations: ConversationService
     screener: Screener
+    # None when attachments are not set up: any document id is then not found.
+    uploads: UploadService | None
     # A run that takes longer is stopped; it must be shorter than the conversation lock.
     run_max_seconds: float
 
@@ -62,6 +67,8 @@ class OpenedChat:
     run_id: str
     conversation: ConversationRecord | None
     history: tuple[ChatMessage, ...]
+    # Ready documents of the caller, already checked before the stream opens.
+    attachments: tuple[Attachment, ...] = ()
 
 
 @dataclass
@@ -85,15 +92,27 @@ class ChatService:
         # Keeps a cancelled run alive until it has been recorded.
         self._tasks: set[asyncio.Task[None]] = set()
 
-    async def open(self, question: str, caller: Caller, conversation_id: str | None) -> OpenedChat:
-        """Raise ConversationNotFoundError or ConversationBusyError before anything streams."""
+    async def open(
+        self,
+        question: str,
+        caller: Caller,
+        conversation_id: str | None,
+        document_ids: Sequence[str] = (),
+    ) -> OpenedChat:
+        """Raise a not-found, busy, not-ready or too-large error before anything streams."""
         run_id = f"r_{uuid.uuid4().hex}"
+        # Documents first: a refusal here must not leave the conversation locked.
+        attachments: tuple[Attachment, ...] = ()
+        if document_ids:
+            if self._deps.uploads is None:
+                raise DocumentNotFoundError
+            attachments = await self._deps.uploads.load(caller.subject, document_ids)
         if conversation_id is None:
-            return OpenedChat(question, caller, run_id, None, ())
+            return OpenedChat(question, caller, run_id, None, (), attachments)
         record, history = await self._deps.conversations.open_existing(
             caller.subject, conversation_id, run_id
         )
-        return OpenedChat(question, caller, run_id, record, history)
+        return OpenedChat(question, caller, run_id, record, history, attachments)
 
     async def stream(self, opened: OpenedChat) -> AsyncGenerator[Event]:
         """Yield each event as it happens; stop the run if the client goes away."""
@@ -132,7 +151,9 @@ class ChatService:
             # Nothing is stored for a run that was turned away.
             await self._turn_away(emitter, run)
             return
-        screened = await self._deps.screener.screen(run.opened.question, run.opened.history)
+        screened = await self._deps.screener.screen(
+            run.opened.question, run.opened.history, attachment_texts(run.opened.attachments)
+        )
         if screened.blocked:
             await self._block(emitter, run, screened, run.ticket.remaining)
             return
@@ -182,7 +203,11 @@ class ChatService:
         try:
             async with asyncio.timeout(self._deps.run_max_seconds):
                 run.answer = await self._deps.pipeline.run(
-                    screened.question, emitter, screened.history, screened.restore
+                    screened.question,
+                    emitter,
+                    screened.history,
+                    screened.restore,
+                    screened.attachments,
                 )
         except TimeoutError:
             logger.error(
@@ -206,7 +231,7 @@ class ChatService:
         run.status = status
         if run.ticket is not None and status in REFUNDED_STATUSES:
             await emitter.quota_update(await self._deps.quota.refund(run.ticket))
-        await emitter.error(_error_code(status), retryable=retryable)
+        await emitter.error(error_code(status), retryable=retryable)
 
     async def _settle(self, run: _Run) -> None:
         """Whatever way the run ended: store the reply, free the conversation, log, count cost.
@@ -225,7 +250,7 @@ class ChatService:
         if run.conversation is None or not run.admitted:
             return
         text = run.transcript.text
-        status = _message_status(run.status, bool(text))
+        status = message_status(run.status, bool(text))
         reply = Reply(text, status, tuple(run.transcript.citations))
         await self._deps.conversations.add_reply(
             run.opened.caller.subject, run.conversation, run.opened.run_id, reply
@@ -273,22 +298,3 @@ class ChatService:
         # Money was spent even when the run failed or was cancelled.
         cost = DailyCost(run.usage.cost_usd, run.usage.neurons)
         await self._deps.daily_cost.add(run.started_at.date(), cost)
-
-
-def _message_status(status: RunStatus, has_text: bool) -> MessageStatus:
-    if status == "completed":
-        return "complete"
-    if status == "cancelled":
-        return "cancelled"
-    return "partial" if has_text else "error"
-
-
-def _error_code(status: RunStatus) -> ErrorCode:
-    codes: dict[RunStatus, ErrorCode] = {
-        "budget_exceeded": "budget_exceeded",
-        "upstream_error": "upstream_error",
-        "internal_error": "internal_error",
-        "quota_exceeded": "quota_exceeded",
-        "input_blocked": "input_blocked",
-    }
-    return codes[status]

@@ -17,6 +17,7 @@ from app.composition import (
     chat_service,
     conversation_service,
     feedback_service,
+    upload_service,
 )
 from app.composition.container import Container
 from app.config import Settings
@@ -30,6 +31,8 @@ from app.http.logging import configure_logging
 from app.http.origin import OriginMiddleware
 from app.http.rate_limit import RateLimitMiddleware, RateRule
 from app.http.request_context import RequestContextMiddleware
+from app.upload.cleanup import run_cleanup as run_document_cleanup
+from app.upload.router import upload_router
 
 
 def _rate_rules(settings: Settings) -> tuple[RateRule, ...]:
@@ -59,29 +62,42 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     container = build_container(settings, api_caps(settings), persist_ledger=False)
 
     conversations = conversation_service(container, settings)
+    quota = build_quota(
+        settings, container.clock, container.repositories.quota, app_secret(settings)
+    )
+    uploads = upload_service(container, quota, settings)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         await _restore_daily_cost(container)
         # A run that was in progress when the last process stopped can never finish.
         await conversations.release_all()
-        cleanup = asyncio.create_task(
-            run_cleanup(conversations, settings.conversation_cleanup_interval_s)
-        )
+        # Reads that were running when the last process stopped never finish.
+        await uploads.fail_pending()
+        cleanups = [
+            asyncio.create_task(
+                run_cleanup(conversations, settings.conversation_cleanup_interval_s)
+            ),
+            asyncio.create_task(
+                run_document_cleanup(uploads, settings.document_cleanup_interval_s)
+            ),
+        ]
         yield
-        cleanup.cancel()
-        await asyncio.gather(cleanup, return_exceptions=True)
+        for cleanup in cleanups:
+            cleanup.cancel()
+        await asyncio.gather(*cleanups, return_exceptions=True)
+        await uploads.wait_idle()
         await container.repositories.close()
 
     app = FastAPI(title="Labour law assistant API", version="0.1.0", lifespan=lifespan)
     app.state.container = container
     secret = app_secret(settings)
-    quota = build_quota(settings, container.clock, container.repositories.quota, secret)
     parts = (container.repositories.users, quota, secret)
     auth = build_auth(settings, container.clock, container.identity, parts)
     app.include_router(auth.router)
-    chat = chat_service(container, quota, conversations, settings.run_max_seconds)
+    chat = chat_service(container, quota, conversations, settings.run_max_seconds, uploads)
     app.include_router(chat_router(chat, auth.current_subject))
+    app.include_router(upload_router(uploads, auth.current_subject, settings.upload_max_bytes))
     app.include_router(conversation_router(conversations, auth.current_subject))
     app.include_router(feedback_router(feedback_service(container), auth.current_subject))
     health = HealthService(container.readiness, settings.ready_timeout_s)

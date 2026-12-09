@@ -8,6 +8,7 @@ import pytest
 from fastapi import FastAPI
 
 from agent.answer import Answer
+from agent.attachments import AttachmentText
 from app.composition.container import Container
 from app.config import Settings
 from app.main import create_app
@@ -31,6 +32,7 @@ def chat_app(
         emitter: RunEmitter,
         history: Sequence[ChatMessage] = (),
         restore: Callable[[str], str] | None = None,
+        attachments: Sequence[AttachmentText] = (),
     ) -> Answer:
         await emitter.run_start()
         if gate is not None and not gate.is_set():

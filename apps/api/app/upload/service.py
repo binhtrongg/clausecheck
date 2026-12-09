@@ -11,7 +11,12 @@ from datetime import UTC, datetime, timedelta
 from app.auth.subject import Subject
 from app.http.errors import ApiError
 from app.quota.service import QuotaService
-from app.upload.errors import DocumentNotFoundError, DocumentNotReadyError
+from app.upload.errors import (
+    ATTACHMENTS_TOO_LARGE_MESSAGE,
+    AttachmentsTooLargeError,
+    DocumentNotFoundError,
+    DocumentNotReadyError,
+)
 from app.upload.ingest import Ingestor
 from contract.models import DocErrorCode, Document
 from ingestion.attachments.inspect import RejectedFileError, UploadLimits, inspect_file
@@ -77,7 +82,9 @@ class UploadService:
         clock: Clock,
         limits: UploadLimits,
         ttl: timedelta,
+        direct_max_tokens: int,
     ) -> None:
+        self._direct_max_tokens = direct_max_tokens
         self._documents = documents
         self._files = files
         self._quota = quota
@@ -143,7 +150,14 @@ class UploadService:
                 logger.error("document %s: text is missing from the store", doc_id)
                 raise DocumentNotFoundError
             loaded.append(Attachment(doc_id, record.filename, tuple(pages), record.tokens or 0))
+        if sum(a.tokens for a in loaded) > self._direct_max_tokens:
+            # RAG mode would take over here once it exists.
+            raise AttachmentsTooLargeError(ATTACHMENTS_TOO_LARGE_MESSAGE)
         return tuple(loaded)
+
+    async def wait_idle(self) -> None:
+        """Until the reads that are running have ended. For shutdown and for tests."""
+        await asyncio.gather(*self._tasks, return_exceptions=True)
 
     async def fail_pending(self) -> int:
         """At start: reads that were running when the last process stopped never finish."""

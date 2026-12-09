@@ -9,6 +9,7 @@ from enum import StrEnum
 
 import pdfplumber
 from pdfminer.pdfparser import PDFSyntaxError
+from pdfplumber.utils.exceptions import PdfminerException
 from PIL import Image, UnidentifiedImageError
 
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
@@ -84,7 +85,7 @@ def _pdf_pages(data: bytes, limits: UploadLimits) -> int:
     try:
         with pdfplumber.open(io.BytesIO(data)) as pdf:
             pages = len(pdf.pages)
-    except (PDFSyntaxError, ValueError, OSError) as exc:
+    except (PdfminerException, PDFSyntaxError, ValueError, OSError) as exc:
         raise RejectedFileError("unreadable pdf") from exc
     if pages == 0:
         raise RejectedFileError("pdf without pages")

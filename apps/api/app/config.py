@@ -69,6 +69,19 @@ class Settings(BaseSettings):
     file_store: Literal["memory", "local"] = "memory"
     file_store_dir: Path = Path("../../data/cache/files")
 
+    # Attachments. The limits are hard checks with no flag; see DESIGN 10.1 (b).
+    upload_max_bytes: int = Field(default=10 * 1024 * 1024, gt=0)
+    upload_max_pages: int = Field(default=30, gt=0)
+    upload_max_image_pixels: int = Field(default=25_000_000, gt=0)
+    attachment_ttl_hours: float = Field(default=24.0, gt=0)
+    # A page with fewer characters than this has no text layer and goes to OCR.
+    attachment_min_text_chars: int = Field(default=20, gt=0)
+    attachment_render_dpi: int = Field(default=150, gt=0)
+    attachment_ocr_concurrency: int = Field(default=3, gt=0)
+    attachment_chars_per_token: float = Field(default=3.0, gt=0)
+    # Direct mode puts the whole text in the prompt, up to this many tokens in all.
+    attachment_direct_max_tokens: int = Field(default=30_000, gt=0)
+    document_cleanup_interval_s: float = Field(default=3600.0, gt=0)
     deepseek_api_key: SecretStr | None = None
     # Sign-in. The fake provider needs no network; production uses google.
     auth_provider: Literal["fake", "google"] = "fake"

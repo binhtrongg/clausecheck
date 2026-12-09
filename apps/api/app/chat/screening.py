@@ -3,10 +3,12 @@
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 
+from agent.attachments import AttachmentText
 from events.emitter import RunEmitter
 from events.schema import StatusDelta, StepBlock
 from ports.input_guard import GuardDecision, InputGuard, PlaceholderMap
 from ports.llm_client import ChatMessage
+from ports.vision_ocr import PageText
 
 GUARD_LABEL = "Đang kiểm tra câu hỏi"
 BLOCKED_STATUS = "câu hỏi bị chặn"
@@ -28,6 +30,10 @@ class Screened:
     question: str
     history: tuple[ChatMessage, ...]
     restore: Callable[[str], str] = _identity
+    # Text of the attachments for the provider: masked, never given to the planner.
+    attachments: tuple[AttachmentText, ...] = ()
+    # Rules that fired on the attachments' text. Only flagged: a real contract may look odd.
+    file_flags: tuple[str, ...] = ()
 
     @property
     def blocked(self) -> bool:
@@ -36,7 +42,8 @@ class Screened:
     @property
     def flags(self) -> tuple[str, ...]:
         """Rule codes for the planner. Only codes, never the text that matched."""
-        return tuple(flag.rule for flag in self.decision.flags) if self.decision else ()
+        own = tuple(flag.rule for flag in self.decision.flags) if self.decision else ()
+        return own + self.file_flags
 
 
 def _status(decision: GuardDecision) -> str:
@@ -52,9 +59,14 @@ class Screener:
     def __init__(self, guard: InputGuard | None) -> None:
         self._guard = guard
 
-    async def screen(self, question: str, history: Sequence[ChatMessage]) -> Screened:
+    async def screen(
+        self,
+        question: str,
+        history: Sequence[ChatMessage],
+        attachments: Sequence[AttachmentText] = (),
+    ) -> Screened:
         if self._guard is None:
-            return Screened(None, question, tuple(history))
+            return Screened(None, question, tuple(history), attachments=tuple(attachments))
         # History first, in order, so that a value gets the same placeholder in every turn.
         session = PlaceholderMap()
         masked_history = tuple(
@@ -62,7 +74,25 @@ class Screener:
             for message in history
         )
         decision = await self._guard.check(question, "question", session)
-        return Screened(decision, decision.masked_text, masked_history, session.restore)
+        masked, file_flags = await self._screen_files(self._guard, attachments, session)
+        return Screened(
+            decision, decision.masked_text, masked_history, session.restore, masked, file_flags
+        )
+
+    @staticmethod
+    async def _screen_files(
+        guard: InputGuard, attachments: Sequence[AttachmentText], session: PlaceholderMap
+    ) -> tuple[tuple[AttachmentText, ...], tuple[str, ...]]:
+        masked: list[AttachmentText] = []
+        rules: dict[str, None] = {}
+        for attachment in attachments:
+            pages: list[PageText] = []
+            for page in attachment.pages:
+                decision = await guard.check(page.text, "file_text", session)
+                pages.append(PageText(page.page_no, decision.masked_text))
+                rules.update(dict.fromkeys(f.rule for f in decision.flags))
+            masked.append(AttachmentText(attachment.number, tuple(pages)))
+        return tuple(masked), tuple(rules)
 
     async def report(self, emitter: RunEmitter, screened: Screened) -> None:
         """A step with the decision; the status holds a rule count, never the matched text."""
