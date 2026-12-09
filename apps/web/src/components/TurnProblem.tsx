@@ -5,7 +5,7 @@ import { describeHttpFailure } from "../chat/failureMessages";
 import { outcome } from "../chat/selectors";
 import { isSaved, type Turn } from "../chat/turns";
 import { LoginLink } from "./LoginLink";
-import { Mascot, type MascotState } from "./Mascot";
+import type { MascotState } from "./Mascot";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -26,24 +26,15 @@ const Note = ({ children }: { children: ReactNode }) => (
   <p className="text-sm text-muted-foreground">{children}</p>
 );
 
-interface ProblemProps {
-  mascot: MascotState;
-  tone: "error" | "warning";
-  children: ReactNode;
-}
-
-function Problem({ mascot, tone, children }: ProblemProps) {
+function Problem({ tone, children }: { tone: "error" | "warning"; children: ReactNode }) {
   return (
     <Alert
+      // grid-cols-1: the Alert reserves an icon column that this one does not use.
       className={cn(
-        "flex items-center gap-3",
+        "grid-cols-1",
         tone === "error" ? "text-destructive" : "border-amber-200 bg-amber-50 text-amber-900",
       )}
     >
-      {/* Wrapped because Alert forces the size of a direct svg child. */}
-      <span className="shrink-0">
-        <Mascot size={40} state={mascot} decorative />
-      </span>
       <p>{children}</p>
     </Alert>
   );
@@ -60,6 +51,16 @@ function isCode(code: string, run: Turn["run"], failure: Turn["failure"]): boole
   return run.error?.code === code || (failure instanceof ApiError && failure.code === code);
 }
 
+function problemMessage({ run, failure }: Turn): string | undefined {
+  return failure !== null ? describeHttpFailure(failure) : run.error?.message;
+}
+
+/** The face Đam makes for a turn that failed or was refused; null when nothing went wrong. */
+export function problemMood(turn: Turn): MascotState | null {
+  if (turn.stored !== null || problemMessage(turn) === undefined) return null;
+  return isCode("input_blocked", turn.run, turn.failure) ? "refuse" : "error";
+}
+
 /** Everything that went wrong or ended early for one turn, in Vietnamese. */
 export function TurnProblem({ turn, isLast, canRetry, onRetry }: Props) {
   const { run, failure, stored } = turn;
@@ -67,20 +68,14 @@ export function TurnProblem({ turn, isLast, canRetry, onRetry }: Props) {
     const note = STORED_NOTE[stored.status];
     return note === undefined ? null : <Note>{note}</Note>;
   }
-  const message = failure !== null ? describeHttpFailure(failure) : run.error?.message;
+  const message = problemMessage(turn);
   const result = outcome(run);
   const note = result === null ? undefined : OUTCOME_NOTE[result];
   const quotaExceeded = isCode("quota_exceeded", run, failure);
-  const blocked = isCode("input_blocked", run, failure);
   return (
     <>
       {message !== undefined && (
-        <Problem
-          mascot={blocked ? "refuse" : "error"}
-          tone={quotaExceeded ? "warning" : "error"}
-        >
-          {message}
-        </Problem>
+        <Problem tone={quotaExceeded ? "warning" : "error"}>{message}</Problem>
       )}
       {quotaExceeded && <Note>{describeQuotaReset()}</Note>}
       {failure instanceof ApiError && failure.status === 401 && <LoginLink />}

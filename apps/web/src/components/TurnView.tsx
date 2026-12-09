@@ -2,14 +2,15 @@ import { useMemo } from "react";
 import { citationsWithoutMarker } from "../chat/citationMarkers";
 import { answerText, citations, outcome } from "../chat/selectors";
 import { isSaved, turnRunId, type Turn } from "../chat/turns";
+import { useBriefFlag } from "../hooks/useBriefFlag";
 import { AnswerText } from "./AnswerText";
 import { type OpenCitation } from "./Citation";
 import { CitationList } from "./CitationList";
 import { CitationScope, type CitationScopeValue } from "./citationScope";
 import { FeedbackBar } from "./FeedbackBar";
-import { Mascot } from "./Mascot";
+import { Mascot, type MascotState } from "./Mascot";
 import { Timeline } from "./Timeline";
-import { TurnProblem } from "./TurnProblem";
+import { problemMood, TurnProblem } from "./TurnProblem";
 import { Message, MessageContent } from "./ai-elements/message";
 
 interface Props {
@@ -29,6 +30,26 @@ function canRate(turn: Turn): boolean {
   return result === "complete" || result === "partial";
 }
 
+const AVATAR_SIZE = 48;
+/** How long Đam keeps the happy face after an answer finishes. */
+const DONE_FACE_MS = 4000;
+
+interface MoodInput {
+  turn: Turn;
+  hasText: boolean;
+  waiting: boolean;
+  celebrating: boolean;
+}
+
+/** One face for the whole turn: the problem first, then what the run is doing. */
+function moodOf({ turn, hasText, waiting, celebrating }: MoodInput): MascotState {
+  const problem = problemMood(turn);
+  if (problem !== null) return problem;
+  if (waiting) return "thinking";
+  if (turn.run.status === "running" && !hasText) return "searching";
+  return celebrating ? "done" : "idle";
+}
+
 export function TurnView({ turn, isLast, canRetry, onRetry, onOpenCitation, registerChip }: Props) {
   const { run, stored } = turn;
   const text = stored?.content ?? answerText(run);
@@ -36,6 +57,8 @@ export function TurnView({ turn, isLast, canRetry, onRetry, onOpenCitation, regi
   const runId = turnRunId(turn);
   const scope = useMemo(() => ({ turnId: turn.id, registerChip }), [turn.id, registerChip]);
   const waiting = run.status === "running" && text === "" && run.rootIds.length === 0;
+  const celebrating = useBriefFlag(stored === null && run.status === "complete", DONE_FACE_MS);
+  const mood = moodOf({ turn, hasText: text !== "", waiting, celebrating });
   return (
     <CitationScope value={scope}>
     <article className="flex flex-col gap-7">
@@ -44,20 +67,22 @@ export function TurnView({ turn, isLast, canRetry, onRetry, onOpenCitation, regi
           <MessageContent>{turn.question}</MessageContent>
         </Message>
       )}
-      {/* One short announcement per turn instead of a live region over the streaming text. */}
-      {waiting ? (
-        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Mascot size={44} state="thinking" decorative />
-          Đang trả lời…
-        </p>
-      ) : (
-        <p className="sr-only" role="status">
-          {run.status === "running" ? "Đang trả lời…" : ""}
-          {run.status === "complete" ? "Đã trả lời xong." : ""}
-        </p>
-      )}
-      <Message from="assistant">
-        <MessageContent aria-busy={run.status === "running"}>
+      <Message from="assistant" className="flex-row items-start gap-3">
+        <div className="shrink-0">
+          <Mascot size={AVATAR_SIZE} state={mood} decorative />
+        </div>
+        <MessageContent className="flex-1 pt-1.5" aria-busy={run.status === "running"}>
+          {/* One short announcement per turn instead of a live region over the streaming text. */}
+          {waiting ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              Đang trả lời…
+            </p>
+          ) : (
+            <p className="sr-only" role="status">
+              {run.status === "running" ? "Đang trả lời…" : ""}
+              {run.status === "complete" ? "Đã trả lời xong." : ""}
+            </p>
+          )}
           <Timeline run={run} hasAnswer={text !== ""} />
           {text !== "" && (
             <AnswerText
