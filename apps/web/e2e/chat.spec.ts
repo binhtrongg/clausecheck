@@ -25,7 +25,8 @@ test("ask, see the steps, see the citation, open the article and send feedback",
   await expect(page.getByText(/Thời gian thử việc xem/)).toBeVisible();
   await expect(page.getByText(/Các bước đã thực hiện/)).toBeVisible();
 
-  await page.getByRole("button", { name: "[Điều 25]" }).click();
+  const citation = page.getByRole("button", { name: "[Điều 25]" });
+  await citation.click();
   const panel = page.getByRole("complementary");
   await expect(panel).toBeVisible();
   await expect(panel.getByRole("heading", { level: 2 })).toHaveText("Điều 25");
@@ -34,6 +35,7 @@ test("ask, see the steps, see the citation, open the article and send feedback",
   // On a phone the panel is a bottom sheet over the chat, so it is closed before rating.
   await panel.getByRole("button", { name: "Đóng panel điều luật" }).click();
   await expect(panel).toBeHidden();
+  await expect(citation).toBeFocused();
 
   await page.getByRole("button", { name: "Câu trả lời hữu ích" }).click();
   await expect(page.getByText(/Đã gửi đánh giá/)).toBeVisible();

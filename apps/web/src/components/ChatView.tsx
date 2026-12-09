@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Citation } from "../api/types";
 import { useChat } from "../chat/chatContext";
 import { isSaved } from "../chat/turns";
@@ -18,6 +18,7 @@ export function ChatView() {
   const attachments = useAttachments();
   const [draft, setDraft] = useState("");
   const [openCitation, setOpenCitation] = useState<Citation | null>(null);
+  const citationFocus = useRef<{ element: HTMLElement; turn: Element | null; text: string | null; className: string } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const restoredTurnRef = useRef<string | null>(null);
@@ -28,6 +29,22 @@ export function ChatView() {
   const lastTurn = turns[turns.length - 1];
   const quota = lastTurn?.run.quotaRemaining ?? null;
   const { clear: clearAttachments } = attachments;
+
+  const showCitation = useCallback((citation: Citation) => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement) citationFocus.current = { element: active, turn: active.closest(".turn"), text: active.textContent, className: active.className };
+    setOpenCitation(citation);
+  }, []);
+  const closeCitation = useCallback(() => {
+    setOpenCitation(null);
+    requestAnimationFrame(() => {
+      const saved = citationFocus.current;
+      if (!saved) return;
+      const replacement = saved.element.isConnected ? saved.element : [...(saved.turn?.querySelectorAll("button") ?? [])].find((button) => button.textContent === saved.text && button.className === saved.className);
+      replacement?.focus();
+      citationFocus.current = null;
+    });
+  }, []);
 
   const conversationKey = conversationId ?? "new";
   useLayoutEffect(() => {
@@ -110,7 +127,7 @@ export function ChatView() {
             isLast={index === turns.length - 1}
             canRetry={!busy}
             onRetry={() => void retry()}
-            onOpenCitation={setOpenCitation}
+            onOpenCitation={showCitation}
           />
         ))}
         </div></div>
@@ -128,7 +145,7 @@ export function ChatView() {
         </div>
       </section>
       {openCitation !== null && (
-        <ArticlePanel citation={openCitation} onClose={() => setOpenCitation(null)} />
+        <ArticlePanel citation={openCitation} onClose={closeCitation} />
       )}
     </div>
   );
