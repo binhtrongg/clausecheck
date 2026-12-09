@@ -1,6 +1,6 @@
 # DESIGN: Trợ lý hỏi đáp luật lao động
 
-Trạng thái: bản nháp 6 (09/12/2026). Bản 6 cập nhật theo thực tế: nhà cung cấp (Cloudflare Workers AI, DeepSeek, Cerebras), kết quả đo truy xuất và oracle, golden set và judge, thứ tự việc còn lại; planner một lượt gọi thay cho rewrite/decompose riêng, thiết kế `guard_input`/`guard_output` và che PII, trạng thái triển khai, rủi ro dữ liệu. Bản 5 thêm chế độ xử lý file đính kèm theo ngưỡng (nhồi thẳng hoặc RAG) và chiến lược test (mục 10A). Bản 3 thêm: thành phần RAG và nhật ký quyết định, đối chiếu hợp đồng với luật, bộ nhà cung cấp rẻ qua OpenRouter, adapter riêng cho từng thành phần, nguyên tắc eval khác model. Mục đích: tài liệu thiết kế để làm theo và để ôn phỏng vấn.
+Trạng thái: bản nháp 7 (09/12/2026). Bản 7 cập nhật phần backend API (chi tiết ở `docs/BACKEND.md`): lưu hội thoại (khách 7 ngày, người đăng nhập 30 ngày), cổng mới, bỏ nối lại SSE, thứ tự việc. Bản 6 cập nhật theo thực tế: nhà cung cấp (Cloudflare Workers AI, DeepSeek, Cerebras), kết quả đo truy xuất và oracle, golden set và judge, thứ tự việc còn lại; planner một lượt gọi thay cho rewrite/decompose riêng, thiết kế `guard_input`/`guard_output` và che PII, trạng thái triển khai, rủi ro dữ liệu. Bản 5 thêm chế độ xử lý file đính kèm theo ngưỡng (nhồi thẳng hoặc RAG) và chiến lược test (mục 10A). Bản 3 thêm: thành phần RAG và nhật ký quyết định, đối chiếu hợp đồng với luật, bộ nhà cung cấp rẻ qua OpenRouter, adapter riêng cho từng thành phần, nguyên tắc eval khác model. Mục đích: tài liệu thiết kế để làm theo và để ôn phỏng vấn.
 Chỗ nào ghi **[kiểm tra]** là chưa xác minh, cần mở tài liệu hoặc thử thật trước khi dựa vào.
 
 ## 1. Mục tiêu và phạm vi
@@ -17,7 +17,7 @@ Trong phạm vi:
 - Luồng sự kiện tùy chỉnh (SSE) để giao diện hiển thị từng bước agent.
 - Thiết kế sẵn để thêm bộ luật khác bằng metadata (`law_id`), nhưng chỉ ra mắt và đo một bộ.
 
-Ngoài phạm vi: bảo hiểm xã hội, y tế, thất nghiệp, thuế, tố tụng, hợp đồng thương mại; widget; đa tenant; Kafka; sơ đồ tư duy, flashcard; lịch sử chat lâu dài. Tìm web chỉ làm nếu còn thời gian cuối.
+Ngoài phạm vi: bảo hiểm xã hội, y tế, thất nghiệp, thuế, tố tụng, hợp đồng thương mại; widget; đa tenant; Kafka; sơ đồ tư duy, flashcard; lịch sử chat lâu dài (hội thoại khách giữ 7 ngày, người đăng nhập 30 ngày). Tìm web chỉ làm nếu còn thời gian cuối.
 
 Lưu ý bắt buộc trên giao diện: đây không phải tư vấn pháp lý.
 
@@ -46,10 +46,12 @@ Triển khai: một VPS, Docker Compose gồm `caddy`, `web` (build tĩnh), `api
 Các module tách bạch:
 - `auth`: Google OAuth, cookie phiên httpOnly, endpoint `/api/me`.
 - `quota`: giới hạn theo khách và theo người dùng, hạn mức chi phí toàn cục mỗi ngày.
-- `chat`: `POST /api/chat` trả luồng SSE.
+- `chat`: `POST /api/chat` trả luồng SSE, `conversation_id` tùy chọn.
+- `conversation`: xem và xóa hội thoại; tự xóa sau 7 ngày (khách) hoặc 30 ngày (người đăng nhập) kể từ hoạt động cuối.
+- `law`: `GET /api/laws/{law_id}/articles/{n}` cho panel trích dẫn.
 - `upload`: nhận file, kiểm tra loại và dung lượng, tạo tác vụ nạp nền.
 - `feedback`: lưu 👍/👎 kèm `run_id`, đồng thời ghi vào Langfuse.
-- `health`: `/health` kiểm tra Qdrant, Postgres và LLM.
+- `health`: `/health` (tiến trình sống), `/health/ready` (Qdrant, Postgres; không gọi LLM mỗi lần ping).
 
 ### 3.3 Agent runtime (LangGraph)
 Luồng đích:
@@ -99,7 +101,7 @@ Quy tắc thực thi, kiểm bằng code chứ không tin vào planner:
 
 ### 3.5 Kho dữ liệu
 - Qdrant: collection `laws` và `attachments`.
-- Postgres: người dùng, bộ đếm quota, phản hồi, nhật ký lượt chạy (không chứa nội dung).
+- Postgres: người dùng, bộ đếm quota, phản hồi, nhật ký lượt chạy (không chứa nội dung), tài liệu đính kèm (trạng thái), hội thoại và tin nhắn.
 
 ## 4. Các cổng (ports) và bộ chuyển (adapters)
 
@@ -117,6 +119,9 @@ Mỗi thành phần có **cổng riêng**, giao diện nhỏ (`typing.Protocol`)
 | `EventSink` | phát sự kiện | SSE, Langfuse | bản ghi lại cho test |
 | `InputGuard` | kiểm tra, che PII, gắn cờ đầu vào (mục 10.1) | bộ quy tắc tự viết (mặc định) | bản giả; sau này adapter cho thư viện ngoài (LLM Guard, Presidio) |
 | `Clock`, `FileStore` | thời gian, file tạm | thật | giả |
+| `IdentityProvider` | đổi `code` OAuth lấy danh tính | Google | bản giả |
+| `UserRepository`, `QuotaRepository`, `RunLog`, `FeedbackRepository` | người dùng, lượt và chi phí, nhật ký lượt chạy, phản hồi | Postgres | in-memory |
+| `DocumentRepository`, `ConversationRepository` | tài liệu đính kèm; hội thoại và tin nhắn | Postgres | in-memory |
 
 Một điểm lắp ráp duy nhất (composition root) tạo các adapter. Không lớp nào tự khởi tạo phụ thuộc của mình.
 
@@ -127,17 +132,17 @@ Quy tắc để kiến trúc này có giá trị thật, không chỉ là hình 
 - Collection Qdrant ghi `embedder_id` và `dim`. Đổi embedder thì tạo collection mới và đánh chỉ mục lại, không trộn vector của hai model.
 - Chọn adapter bằng cấu hình. Điểm lắp ráp đọc config rồi tạo adapter, nên đổi model hay kho vector chỉ là đổi một dòng.
 - Mỗi cổng có một bộ test hợp đồng chạy chung cho mọi adapter của cổng đó.
-- Chỉ tạo cổng ở ranh giới dễ thay đổi (LLM, embedding, rerank, kho vector, OCR, sự kiện, đồng hồ, file). Giao diện nhỏ, dùng `typing.Protocol`. Chưa có hai adapter thật thì chưa vội tạo cổng.
+- Chỉ tạo cổng ở ranh giới dễ thay đổi (LLM, embedding, rerank, kho vector, OCR, sự kiện, đồng hồ, file, guard, danh tính, kho dữ liệu Postgres). Giao diện nhỏ, dùng `typing.Protocol`. Chưa có hai adapter thật thì chưa vội tạo cổng.
 - Dùng trong eval: so sánh embedding hay model sinh câu trả lời bằng cách đổi cấu hình rồi chạy lại bộ eval. README ghi rõ cách đổi và bảng kết quả tương ứng.
 
 ## 5. Luồng chính
 
 ### 5.1 Chat
-1. Client gửi `POST /api/chat` (câu hỏi, danh sách file đính kèm, `law_id`).
-2. API kiểm tra phiên và quota. Hết lượt thì trả sự kiện `run.error` mã `quota_exceeded`.
-3. Tạo `run_id`, khởi chạy agent theo luồng ở mục 3.3 (bắt đầu từ `guard_input`), mỗi bước gọi `EventSink.emit`.
+1. Client gửi `POST /api/chat` (câu hỏi, danh sách file đính kèm, `law_id`, `conversation_id` tùy chọn).
+2. API kiểm tra phiên, quyền sở hữu hội thoại (sai thì 404), `InputGuard` và quota. Hội thoại đang có lượt chạy thì 409 `conversation_busy`. Hết lượt thì trả sự kiện `error` mã `quota_exceeded`.
+3. Tạo `run_id`, nạp N tin gần nhất theo ngân sách token, khởi chạy agent theo luồng ở mục 3.3 (bắt đầu từ `guard_input`; đồ thị không có checkpointer), mỗi bước gọi `EventSink.emit`.
 4. SSE đẩy sự kiện xuống client. Khi client ngắt kết nối, hủy tác vụ agent.
-5. Kết thúc: ghi nhật ký lượt chạy (độ trễ, token, mã trạng thái), cập nhật quota.
+5. Kết thúc: ghi nhật ký lượt chạy (độ trễ, token, mã trạng thái), cập nhật quota, lưu tin trả lời (`complete`, `partial` hoặc `cancelled`). Hoàn lượt khi lỗi hệ thống hoặc nhà cung cấp; không hoàn khi client hủy hoặc guard chặn.
 
 ### 5.2 Đính kèm
 1. `POST /api/upload`: kiểm tra đăng nhập, loại file, dung lượng, số lượng trong ngày.
@@ -172,7 +177,11 @@ Chỉ dùng khi file ở chế độ `rag` (trên ngưỡng). Mọi truy vấn *
 - `quota_usage(subject_id, day, questions, uploads)` (subject là user hoặc guest cookie)
 - `feedback(run_id, user_id, value, created_at)`
 - `runs(run_id, subject_id, status, latency_ms, tokens_in, tokens_out, created_at)`
-Không lưu nội dung câu hỏi hay file vào log.
+- `documents(doc_id, user_id, status, error_code, pages, tokens, sha256, created_at, expires_at)`
+- `conversations(id, subject_id, active_run_id, created_at, updated_at)`
+- `messages(id, conversation_id, run_id, role, content, status, created_at)`; `status`: `complete`, `partial`, `cancelled`
+
+`messages.content` là chỗ duy nhất trong Postgres lưu nội dung hội thoại, lưu văn bản gốc (che PII chỉ áp dụng trên đường gửi tới nhà cung cấp, mục 10.1e), tự xóa sau 7 ngày (khách) hoặc 30 ngày (người đăng nhập) kể từ hoạt động cuối, người dùng xóa được. Không ghi nội dung câu hỏi, câu trả lời hay file vào log và Langfuse.
 
 ### 6.4 Thành phần RAG và nhật ký quyết định
 
@@ -247,7 +256,7 @@ Ví dụ rút gọn:
 Quy tắc:
 - Client sắp xếp và khử trùng theo `seq`.
 - `ping` định kỳ để giữ kết nối.
-- Nối lại bằng `Last-Event-ID` nếu server còn giữ bộ đệm ngắn của lượt chạy.
+- Không nối lại luồng. Mất kết nối thì client lấy tin đã lưu bằng `GET /api/conversations/{id}`.
 - Hủy: client đóng kết nối thì server hủy tác vụ, không để tốn LLM.
 - Không phát prompt thô hay suy luận thô, chỉ phát mô tả bước, tóm tắt và chữ trả lời.
 - Kiểu dữ liệu: Pydantic union phân biệt theo `type`, sinh JSON Schema và kiểu TypeScript.
@@ -357,6 +366,7 @@ Nguyên tắc:
 - Khóa LLM chỉ ở server. Client không bao giờ thấy.
 - Nội dung hợp đồng rời khỏi server của mình: tới **DeepSeek** (đọc ảnh, sinh câu trả lời) và **Cloudflare** (embedding, rerank khi bật). **Phải đọc chính sách lưu và dùng dữ liệu của cả hai trước khi có người dùng thật** **[kiểm tra]**, và nói rõ trong chính sách hiển thị trên giao diện. Cerebras chỉ dùng cho eval.
 - Tài liệu mẫu hiện nay (`eval/golden/attachments/`) là tài liệu giả lập, không chứa dữ liệu của người thật.
+- Nội dung hội thoại lưu trong Postgres (khách 7 ngày, người đăng nhập 30 ngày) và xóa được; giao diện phải nói rõ vì câu trả lời có thể nhắc lại chi tiết hợp đồng.
 - Rate limit theo IP và theo người dùng, giới hạn dung lượng và số trang, hạn mức chi phí toàn cục mỗi ngày.
 - Cookie phiên httpOnly, chung domain với web (không cần CORS rộng).
 - Đăng nhập Google: phát triển dùng `http://localhost` làm redirect URI (không cần domain); production cần domain HTTPS và chuyển màn hình đồng ý từ Testing sang production trước khi cho người ngoài vào **[kiểm tra điều khoản hiện hành]**.
@@ -468,7 +478,7 @@ Tầng 2, hợp đồng cổng (chạy chung cho mọi adapter của một cổn
 - `Embedder`: đúng `dim`, xác định, chống rỗng. `Reranker`: giữ đủ tài liệu, thứ tự giảm điểm. `VectorStore`: upsert/search/filter. `LLMClient`: tool call, lỗi và timeout. Adapter thật chạy trong bộ test tách riêng (đánh dấu `integration`, chạy tay hoặc theo lịch, có hạn mức chi phí).
 
 Tầng 3, tích hợp (adapter giả, Qdrant và Postgres thật trong Docker):
-- Luồng chat đầu cuối với LLM giả: đúng chuỗi sự kiện, `seq` tăng dần, `block_start` luôn có `block_stop`, hủy khi ngắt kết nối, nối lại bằng `Last-Event-ID`.
+- Luồng chat đầu cuối với LLM giả: đúng chuỗi sự kiện, `seq` tăng dần, `block_start` luôn có `block_stop`, hủy khi ngắt kết nối, lưu tin `partial`/`cancelled`, 409 khi hội thoại đang bận.
 - Luồng nạp file đính kèm: `pending` -> `ready`/`failed`, chọn đúng chế độ theo ngưỡng, xóa sau `expires_at`.
 - Auth và quota: khách bị chặn upload, hết lượt trả `quota_exceeded`, hạn mức chi phí toàn cục.
 
@@ -552,7 +562,7 @@ CI: lint, kiểu, tầng 1-3-4 mỗi lần đẩy; tầng 2 thật và tầng 5 
 labour-law-assistant/
   apps/
     api/
-      app/            main, auth, quota, chat, upload, feedback, health
+      app/            main, composition, http, auth, quota, chat, conversation, law, upload, feedback, health
       agent/          graph, nodes, tools, prompts
       ports/          LLMClient, Embedder, Reranker, SparseIndex, VectorStore, VisionOCR, EventSink, InputGuard, Clock, FileStore
       adapters/       providers (deepseek, cloudflare, cerebras), qdrant, bm25, tesseract, guard_rules, sse, langfuse, fakes
@@ -574,17 +584,27 @@ labour-law-assistant/
 
 Đã xong: cổng và adapter giả, bộ tách luật và golden set, lát cắt dọc (truy xuất, trả lời có trích dẫn, SSE), eval truy xuất (dense baseline), judge `judge-v2`, oracle context, agentic search sau cờ (tắt mặc định, nhánh `feat/agentic-search`).
 
-Còn lại, theo thứ tự:
+Còn lại, theo thứ tự trong từng nhóm.
+
+Backend API (chi tiết ở `docs/BACKEND.md`):
+1. Sửa lỗi hiện có: trần chi phí, mã lỗi ngân sách, volume Docker.
+2. Chốt contract SSE và API: OpenAPI, kiểu TypeScript, server giả.
+3. Postgres, Alembic, `RunLog`; tách `composition/` và `chat/`; `law/`.
+4. `auth`.
+5. Quota và rate limit.
+6. `conversation`; `InputGuard` cho chat.
+7. `upload` và chế độ `direct`; `InputGuard` cho file.
+8. `feedback`, `health/ready`.
+
+Agent và phần còn lại:
 1. Ablation agentic search (kết quả: TBD - chờ ablation).
 2. Nạp `pending_amendments` để cảnh báo luật sắp thay đổi.
-3. Chế độ `direct` cho file đính kèm.
-4. Planner structured output, router theo `intent`, tìm song song.
-5. Công cụ tính.
-6. `search_attachment`, `check_contract`.
-7. Guards: `guard_input`, che PII, `guard_output`, bộ ca thử. Phải xong trước khi có người dùng thật.
-8. Chốt contract SSE và API.
-9. FE.
-10. Chạy tập test **một lần** ở cuối.
-11. README.
+3. Planner structured output, router theo `intent`, tìm song song.
+4. Công cụ tính.
+5. `search_attachment`, `check_contract`.
+6. Guards còn lại: che PII, `guard_output`, bộ ca thử. Phải xong trước khi có người dùng thật.
+7. FE (làm song song được từ sau bước backend 2).
+8. Chạy tập test **một lần** ở cuối.
+9. README, deploy.
 
-Thứ tự cắt nếu trễ: trang Độ tin cậy (đưa vào README), lịch sử chat, thí nghiệm parent-child, vòng lặp tìm bổ sung, ảnh (chỉ giữ PDF), `check_contract` chạy tuần tự thay vì song song. Không cắt eval.
+Thứ tự cắt nếu trễ: trang Độ tin cậy (đưa vào README), giao diện danh sách hội thoại cũ, thí nghiệm parent-child, vòng lặp tìm bổ sung, ảnh (chỉ giữ PDF), `check_contract` chạy tuần tự thay vì song song. Không cắt eval.

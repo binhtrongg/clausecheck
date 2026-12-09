@@ -1,0 +1,142 @@
+# Backend API: cấu trúc để dễ bảo trì và mở rộng
+
+Trạng thái: **đã duyệt** (09/12/2026), chưa viết code. `DESIGN.md` vẫn là nguồn sự thật; tài liệu này chi tiết hóa mục 3.2, 5, 6.3 và 10 cho phần API, không gồm agent và retrieval.
+
+## 1. Hiện trạng
+
+Đã tốt, nên giữ:
+- Cổng `Protocol`, adapter giả, contract test, một composition root.
+- Sự kiện SSE là Pydantic union; `RunEmitter` bảo đảm đóng khối.
+- `create_app(settings)` cho test truyền cấu hình riêng.
+
+Cần xử lý trước khi mở cho người dùng:
+
+| Vấn đề | Chỗ | Hậu quả |
+|---|---|---|
+| Một `UsageMeter` dùng chung cả tiến trình | `app/composition.py`, `adapters/providers/usage.py` | `max_run_usd` cộng dồn mọi request từ lúc khởi động, không phải mỗi lượt |
+| `max_session_usd` lưu ra file, không tự reset | như trên | Chạm trần thì mọi request sau đều bị từ chối cho đến khi xóa file |
+| `BudgetExceededError` bị bắt chung với `PortError` | `app/chat.py` | Client nhận `upstream_error`, `retryable=true`, rồi thử lại vô ích |
+| Sổ chi phí không nằm trên volume trong Docker | `deploy/docker-compose.yml` | Tạo lại container là mất số đã tiêu |
+| Postgres 18 đang mount `/var/lib/postgresql/data` | `deploy/docker-compose.yml` | **Đã xác nhận** bằng `docker compose up`: với volume mới, container `postgres:18.7-alpine` khởi động lại liên tục, unhealthy. Mount `/var/lib/postgresql` thì healthy và dữ liệu còn sau khi tạo lại container |
+| `/health` luôn trả `ok` | `app/main.py` | Giám sát không phát hiện được lỗi phụ thuộc |
+| `Container` chỉ có phần AI | `app/composition.py` | Thêm auth, quota, upload vào đây sẽ phình quá 300 dòng |
+
+## 2. Cấu trúc đề xuất: chia theo tính năng
+
+```
+apps/api/
+  app/
+    main.py            create_app, lifespan, gắn router
+    composition/       ai.py, storage.py, services.py, container.py
+    config/            nhóm theo chủ đề: providers, retrieval, auth, quota
+    http/              errors.py, deps.py (current_subject), middleware.py
+    auth/              router.py, service.py, schemas.py, tokens.py, google.py
+    quota/             router.py (nếu cần), service.py, policy.py
+    chat/              router.py, service.py (vòng đời lượt chạy), schemas.py
+    conversation/      router.py, service.py, schemas.py, cleanup.py
+    law/               router.py, service.py, schemas.py
+    upload/            router.py, service.py, schemas.py, cleanup.py
+    feedback/          router.py, service.py, schemas.py
+    health/            router.py, checks.py
+  ports/               thêm repository và IdentityProvider
+  adapters/postgres/   models, repositories, migrations
+```
+
+Lý do chia theo tính năng: sửa một tính năng thì chỉ mở một thư mục. Chia theo tầng (`routers/`, `services/`, `schemas/`) làm mỗi thay đổi rải ra ba nơi.
+
+### Quy tắc phụ thuộc
+
+```
+router -> service -> ports <- adapters
+```
+
+- `router`: đọc request, gọi service, trả response. Không SQL, không quy tắc nghiệp vụ.
+- `service`: quy tắc nghiệp vụ. Không import FastAPI hay SQLAlchemy.
+- Module này dùng module kia qua service của nó, nhận qua constructor. Không đọc bảng của nhau.
+- `auth` chỉ trả ra `Subject(id, kind=guest|user)`. Các module khác không biết cookie hay JWT.
+
+Nên có một test quét import để CI chặn vi phạm hai quy tắc đầu.
+
+## 3. Cổng mới
+
+| Cổng | Việc | Adapter |
+|---|---|---|
+| `UserRepository` | tìm hoặc tạo theo `google_sub` | Postgres, in-memory |
+| `QuotaRepository` | tiêu một lượt, đọc số còn lại, cộng chi phí ngày | Postgres, in-memory |
+| `RunLog` | ghi `runs` (không có nội dung) | Postgres, in-memory |
+| `FeedbackRepository` | lưu 👍/👎 | Postgres, in-memory |
+| `DocumentRepository` | trạng thái nạp, chủ sở hữu, `expires_at` | Postgres, in-memory |
+| `IdentityProvider` | đổi `code` lấy danh tính | Google, giả |
+| `ConversationRepository` | hội thoại, tin nhắn, khóa lượt chạy, xóa hết hạn | Postgres, in-memory |
+| `InputGuard` | kiểm tra đầu vào, quy tắc ở `DESIGN.md` mục 10.1: chặn, che, gắn cờ; trả mã quy tắc và văn bản đã che | quy tắc, giả |
+
+Mỗi cổng có contract test chung. Danh sách này đã có trong `DESIGN.md` mục 4.
+
+## 4. Các điểm thiết kế chính
+
+**Quota.** Tiêu lượt bằng một câu lệnh nguyên tử (upsert có điều kiện), không đọc rồi ghi, để hai request song song không vượt hạn. Trừ lượt trước khi chạy agent. Hoàn lượt khi lỗi hệ thống hoặc nhà cung cấp (gồm hết ngân sách toàn cục); không hoàn khi client hủy hoặc guard chặn, nên lượt bị guard chặn vẫn bị trừ. Khách bị giới hạn theo **cả cookie và IP**, chạm một trong hai là hết lượt; chỉ lưu IP dạng băm có khóa. Sau Caddy, uvicorn mặc định không tin header chuyển tiếp từ địa chỉ khác localhost, nên phải cấu hình `--forwarded-allow-ips` và thử thật, nếu không mọi khách chung một IP **[kiểm tra]**.
+
+**Chi phí.** Tách hai thứ: trần mỗi lượt là một đối tượng tạo mới cho từng request; hạn mức toàn cục theo ngày nằm trong Postgres. Sổ file hiện tại chỉ giữ cho eval và script. Vì Postgres đến bước 3, ở bước 1 API tạm dùng trần mỗi lượt và trần theo ngày trong sổ file đặt trên volume; chuyển sang Postgres ở bước 5.
+
+**Vòng đời lượt chat.** `ChatService`: kiểm quota -> tạo `run_id` -> chạy pipeline -> ghi `RunLog` (kể cả khi lỗi hoặc client ngắt). Router chỉ bọc SSE.
+
+**Lỗi.** Một chỗ ánh xạ lỗi miền sang HTTP và sang mã sự kiện: `unauthorized`, `forbidden`, `quota_exceeded`, `budget_exceeded`, `upstream_error`, `internal_error`. Lỗi trước khi mở stream trả HTTP status; sau khi mở thì phát sự kiện. Sự kiện lỗi tên là `error`. `budget_exceeded` có `retryable=false`. Hết lượt: mở stream và phát `error` mã `quota_exceeded`. `conversation_busy` (409) và hội thoại không thuộc mình (404) trả bằng HTTP status trước khi mở stream.
+
+**Auth.** JWT HS256 trong cookie `HttpOnly`, `Secure`, `SameSite=Lax`; endpoint ghi kiểm thêm `Origin`. OAuth kiểm `state` (lưu trong cookie ngắn hạn) và dùng PKCE nếu thư viện hỗ trợ **[kiểm tra khi chọn thư viện]**.
+
+| Endpoint | Ai gọi được |
+|---|---|
+| `GET /api/auth/google/login`, `GET /api/auth/google/callback` | mọi người |
+| `GET /api/me`, `POST /api/auth/logout` | mọi người |
+| `POST /api/chat` | khách và người dùng, theo quota |
+| `POST /api/upload`, `GET /api/docs/{doc_id}` | người dùng, đúng chủ sở hữu |
+| `GET /api/conversations`, `GET /api/conversations/{id}`, `DELETE /api/conversations/{id}` | chủ sở hữu (khách hoặc người dùng); người khác nhận 404 |
+| `GET /api/laws/{law_id}/articles/{n}` | mọi người; `law_id` hoặc điều không có thì 404 |
+| `POST /api/feedback` | chủ của `run_id` |
+| `GET /health` | mọi người; hiện Caddy chỉ chuyển `/api/*` nên cần thêm route nếu giám sát từ ngoài |
+
+**Hội thoại.**
+- Không có `conversation_id` thì server tạo mới và trả id trong `run_start`.
+- Chủ sở hữu là `Subject`. Id không tồn tại và id của người khác đều trả 404.
+- Một lượt chạy mỗi hội thoại: chiếm `active_run_id` bằng một câu `UPDATE ... WHERE active_run_id IS NULL`; không chiếm được thì 409 `conversation_busy`. Lúc khởi động xóa các khóa cũ.
+- Lưu tin người dùng khi bắt đầu, tin trả lời khi kết thúc: `complete`; `cancelled` khi client ngắt; `partial` khi lỗi sau khi đã có chữ. Hủy mà chưa có chữ vẫn lưu tin rỗng `cancelled`. Việc ghi và nhả khóa phải chạy xong cả khi task bị hủy.
+- Đồ thị LangGraph biên dịch **không có checkpointer**. Bảng `messages` là nguồn duy nhất: `ChatService` nạp N tin gần nhất trong ngân sách token (cả hai lấy từ cấu hình) rồi truyền vào pipeline.
+- Task định kỳ xóa hội thoại không hoạt động quá 7 ngày (khách) hoặc 30 ngày (người đăng nhập), tính từ hoạt động cuối; hai giá trị lấy từ cấu hình. `DELETE` xóa hội thoại và tin nhắn ngay; `runs` giữ lại vì không có nội dung.
+
+**Trích dẫn (`law/`).** Đọc từ dữ liệu luật đã parse, không gọi LLM hay Qdrant.
+
+**Guard.** `ChatService` gọi `InputGuard` trước khi chạy agent; `upload` service gọi khi nhận file (giới hạn, kiểm tra file) và sau bước chép chữ. Quy tắc, hành động và chính sách PII theo `DESIGN.md` mục 10.1, không định nghĩa lại ở đây. `messages` lưu văn bản gốc; che chỉ áp dụng trên đường gửi tới nhà cung cấp, bảng ánh xạ nằm trong bộ nhớ và tạo lại được từ lịch sử.
+
+**Request và log (`http/middleware.py`).** Mỗi request có `request_id` (server tạo, trả ở header `X-Request-ID`). Log JSON: `request_id`, `run_id`, method, mẫu route, status, thời gian, băm của subject. Không ghi body, query string, header, cookie hay thông điệp lỗi có thể trích nội dung.
+
+**Mất kết nối.** Không dùng `Last-Event-ID`; client gọi `GET /api/conversations/{id}` để lấy tin đã lưu.
+
+**Upload.** Router nhận file và trả `doc_id`; việc nạp chạy nền trong tiến trình. Khi khởi động lại, đổi các `pending` cũ thành `failed`. Dọn file hết hạn bằng một task định kỳ trong `lifespan`. Chỉ chuyển sang hàng đợi (arq) khi cần hơn một tiến trình API.
+
+**Health.** Tách `/health` (tiến trình sống) và `/health/ready` (Qdrant, Postgres, có timeout). Không gọi LLM mỗi lần ping vì tốn tiền; dùng trạng thái lần gọi gần nhất.
+
+**Dữ liệu.** Đề xuất SQLAlchemy 2 async, `asyncpg`, Alembic **[kiểm tra phiên bản khi thêm]**. Các bảng ở `DESIGN.md` mục 6.3.
+
+## 5. Mở rộng về sau
+
+| Muốn thêm | Cách làm |
+|---|---|
+| Tính năng mới | Thêm thư mục trong `app/`, một router, một dòng ở composition |
+| Cách đăng nhập khác | Adapter `IdentityProvider` mới |
+| Bộ luật khác | `law_id` trong request, kiểm theo danh sách trong cấu hình |
+| Nhiều tiến trình API | Đưa tác vụ nạp sang hàng đợi, rate limit ra ngoài tiến trình; xem lại việc xóa khóa lúc khởi động |
+
+Chưa làm: microservice, event bus, framework DI, CQRS, repository tổng quát. Một người, một VPS thì chưa cần.
+
+## 6. Thứ tự làm (mỗi bước một PR)
+
+1. Sửa lỗi ở mục 1: trần chi phí, mã lỗi, hai volume trong compose.
+2. Hợp đồng OpenAPI, kiểu TypeScript sinh ra, server giả cho auth, `/api/me`, upload, docs, feedback, conversations, laws (gồm `conversation_id` của chat và các mã lỗi).
+3. Postgres, Alembic, `RunLog`; tách `composition/` và `chat/`; `http/` (lỗi, `request_id`, log).
+4. `auth`.
+5. Quota và rate limit.
+6. `conversation`.
+7. `upload` và chế độ `direct`.
+8. `feedback`, `health/ready`.
+
+Endpoint `law/` làm thật ở bước 3; `InputGuard` cho chat ở bước 6, cho upload ở bước 7.
