@@ -1,0 +1,58 @@
+/* Plain CSS with custom properties: no styling system existed in the repo, and the UI
+   is small enough that a dependency would cost more than it saves. */
+:root {
+  --color-bg: #fafaf9;
+  --color-surface: #ffffff;
+  --color-text: #1c1917;
+  --color-muted: #57534e;
+  --color-border: #d6d3d1;
+  --color-accent: #1d4ed8;
+  --color-danger: #b91c1c;
+  --radius: 8px;
+  --space: 1rem;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.app {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-header,
+.app-footer {
+  padding: 0.75rem var(--space);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.app-header h1 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.app-main {
+  flex: 1;
+  padding: var(--space);
+}
+
+.app-footer {
+  border-bottom: 0;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.app-footer p {
+  margin: 0;
+}
