@@ -12,6 +12,12 @@ from ports.conversation_repository import (
 )
 
 
+def _locked(conversation: ConversationRecord, now: datetime) -> bool:
+    return conversation.active_run_id is not None and (
+        conversation.locked_until is None or conversation.locked_until > now
+    )
+
+
 class InMemoryConversationRepository:
     def __init__(self) -> None:
         self._conversations: dict[str, ConversationRecord] = {}
@@ -50,25 +56,31 @@ class InMemoryConversationRepository:
     async def messages(self, conversation_id: str) -> Sequence[MessageRecord]:
         return list(self._messages.get(conversation_id, []))
 
-    async def claim(self, conversation_id: str, run_id: str) -> bool:
+    async def claim(
+        self, conversation_id: str, run_id: str, now: datetime, until: datetime
+    ) -> bool:
         conversation = self._conversations.get(conversation_id)
-        if conversation is None or conversation.active_run_id is not None:
+        if conversation is None or _locked(conversation, now):
             return False
-        self._conversations[conversation_id] = replace(conversation, active_run_id=run_id)
+        self._conversations[conversation_id] = replace(
+            conversation, active_run_id=run_id, locked_until=until
+        )
         return True
 
     async def release(self, conversation_id: str, run_id: str) -> None:
         conversation = self._conversations.get(conversation_id)
         if conversation and conversation.active_run_id == run_id:
-            self._conversations[conversation_id] = replace(conversation, active_run_id=None)
+            self._conversations[conversation_id] = replace(
+                conversation, active_run_id=None, locked_until=None
+            )
 
     async def release_all(self) -> None:
         for key, conversation in self._conversations.items():
-            self._conversations[key] = replace(conversation, active_run_id=None)
+            self._conversations[key] = replace(conversation, active_run_id=None, locked_until=None)
 
-    async def delete(self, conversation_id: str, subject_id: str) -> bool:
+    async def delete(self, conversation_id: str, subject_id: str, now: datetime) -> bool:
         found = await self.get(conversation_id, subject_id)
-        if found is None or found.active_run_id is not None:
+        if found is None or _locked(found, now):
             return False
         self._remove(conversation_id)
         return True

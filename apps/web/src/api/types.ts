@@ -8,6 +8,15 @@ export type Event = RunStart | BlockStart | BlockDelta | BlockStop | QuotaUpdate
 
 export interface ApiContract {}
 /**
+ * GET /health: the process is running. Nothing else is checked.
+ *
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "Alive".
+ */
+export interface Alive {
+  status: "ok";
+}
+/**
  * This interface was referenced by `ApiContract`'s JSON-Schema
  * via the `definition` "ArgsDelta".
  */
@@ -372,4 +381,16 @@ export interface Me {
 export interface Quota {
   questions_remaining: number;
   uploads_remaining: number;
+}
+/**
+ * GET /health/ready: 200 when every dependency answered, else 503 with the same body.
+ *
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "Ready".
+ */
+export interface Ready {
+  checks: {
+    [k: string]: "ok" | "failed" | "timeout";
+  };
+  status: "ok" | "unavailable";
 }

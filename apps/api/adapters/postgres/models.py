@@ -74,6 +74,7 @@ class ConversationRow(Base):
     id: Mapped[str] = mapped_column(primary_key=True)
     subject_id: Mapped[str]
     active_run_id: Mapped[str | None]
+    locked_until: Mapped[datetime | None]
     created_at: Mapped[datetime]
     updated_at: Mapped[datetime]
     expires_at: Mapped[datetime] = mapped_column(index=True)

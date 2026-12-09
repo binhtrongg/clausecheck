@@ -134,7 +134,8 @@ async def test_a_cancelled_run_is_stored_as_cancelled_and_frees_the_conversation
 
     async def record_and_signal(run: RunRecord) -> None:
         await record(run)
-        recorded.set()
+        if run.status != "running":  # the first record is the start of the run
+            recorded.set()
 
     monkeypatch.setattr(run_log, "record", record_and_signal)
     stream = await open_stream(chat_for(container))
@@ -193,7 +194,8 @@ async def test_someone_elses_conversation_is_not_found_for_every_operation() -> 
 def _expiring(clock: FixedClock) -> ConversationService:
     retention = Retention(guest=timedelta(days=7), user=timedelta(days=30))
     history = HistoryPolicy(10, 1000, 3.0, 80)
-    return ConversationService(InMemoryConversationRepository(), clock, retention, history)
+    lease = timedelta(minutes=5)
+    return ConversationService(InMemoryConversationRepository(), clock, retention, history, lease)
 
 
 async def test_guest_conversations_expire_7_days_after_the_last_activity_and_users_after_30() -> (

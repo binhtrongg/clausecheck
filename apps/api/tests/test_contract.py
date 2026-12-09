@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, TypeAdapter
 
 from contract.export import OUTPUT_DIR, openapi_document, render, type_schema
 from contract.mock.app import create_mock_app
-from contract.models import Me
+from contract.models import Me, Ready
 from events.schema import ErrorEvent, Event
 
 PDF = {"file": ("hop-dong.pdf", b"%PDF-", "application/pdf")}
@@ -185,3 +185,15 @@ async def test_the_mock_sends_retry_after_with_a_429(client: httpx.AsyncClient) 
     assert exhausted is not None and exhausted.status_code == 429
     assert exhausted.json()["code"] == "quota_exceeded"
     assert int(exhausted.headers["retry-after"]) >= 1
+
+
+def test_the_contract_has_liveness_and_readiness_with_a_503_body() -> None:
+    paths = _OpenApiDoc.model_validate(openapi_document()).paths
+    assert "/health" in paths and "/health/ready" in paths
+    assert "503" in paths["/health/ready"]["get"].responses
+
+
+async def test_the_mock_answers_readiness_in_the_contract_shape(client: httpx.AsyncClient) -> None:
+    assert (await client.get("/health")).json() == {"status": "ok"}
+    reply = await client.get("/health/ready")
+    assert Ready.model_validate(reply.json()).status == "ok"

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Checks the way in (Caddy -> API) on a real Docker stack, with offline fake adapters:
-#   1. /health answers through Caddy, and the web app is served on /.
+#   1. /health answers through Caddy, and the web app is served on /. /health/ready says
+#      ok, and says 503 naming Qdrant once Qdrant is stopped.
 #   2. A forged X-Forwarded-For does not change the address the API sees, and two different
 #      clients are told apart (the API sees real addresses, not Caddy's).
 #   3. A slow SSE stream arrives event by event, uncompressed.
@@ -62,6 +63,16 @@ echo "== 1. health through Caddy"
 check "GET /health" '200 {"status":"ok"}' "$(probe "${PROJECT}-client-a" health http://caddy/health)"
 
 check "GET / serves the web app" "200 True" "$(probe "${PROJECT}-client-a" page http://caddy/)"
+
+check "GET /health/ready, everything up" \
+  '200 {"status":"ok","checks":{"postgres":"ok","qdrant":"ok"}}' \
+  "$(probe "${PROJECT}-client-a" ready http://caddy/health/ready)"
+compose stop qdrant >/dev/null
+check "GET /health/ready, Qdrant stopped" \
+  '503 {"status":"unavailable","checks":{"postgres":"ok","qdrant":"failed"}}' \
+  "$(probe "${PROJECT}-client-a" ready http://caddy/health/ready)"
+check "GET /health, Qdrant stopped (still alive)" '200 {"status":"ok"}' \
+  "$(probe "${PROJECT}-client-a" health http://caddy/health)"
 
 echo "== 2. forwarded address"
 URL=http://caddy/api/auth/google/login

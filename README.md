@@ -38,10 +38,16 @@ Dừng: `docker compose --env-file .env -f deploy/docker-compose.yml down` (thê
 scripts/check_edge.sh
 ```
 
-Dựng stack thật bằng adapter giả (không gọi dịch vụ trả phí; script từ chối chạy nếu đã có `.env` để
-không dùng nhầm khóa thật) rồi kiểm:
+Dựng stack thật bằng adapter giả (không gọi dịch vụ trả phí) rồi kiểm.
 
-1. `/health` trả lời qua Caddy, và `/` trả về trang web.
+> **Script từ chối chạy khi thư mục có `.env`**, để không dùng nhầm khóa thật; nó tự tạo `.env` giả từ
+> `.env.example` rồi xóa đi. Khi kiểm, chạy trong một bản checkout hoặc worktree riêng chưa có `.env`
+> (`git worktree add ../clausecheck-check main`), hoặc tạm đổi tên `.env` của bạn.
+
+Nó kiểm:
+
+1. `/health` (tiến trình còn sống) và `/health/ready` (kiểm được Postgres và Qdrant) trả lời qua Caddy, `/` trả về trang web;
+   dừng Qdrant thì `/health/ready` là 503 và nêu `qdrant`, còn `/health` vẫn 200.
 2. **Địa chỉ IP**: gửi `X-Forwarded-For` giả qua Caddy không đổi địa chỉ API thấy (cùng một client vẫn bị giới hạn),
    và hai client khác nhau được phân biệt (API thấy địa chỉ thật, không phải địa chỉ của Caddy).
    Cách làm tay: gọi `GET /api/auth/google/login` hai lần từ cùng một máy với `X-Forwarded-For` khác nhau

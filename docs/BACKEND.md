@@ -163,7 +163,7 @@ Endpoint `law/` làm thật ở bước 3; `InputGuard` cho chat ở bước 6, 
 
 - Lưu thật: tin của người dùng lưu ngay khi lượt được nhận (sau khi qua quota); tin của trợ lý lưu khi lượt kết thúc, kể cả lỗi hoặc bị hủy. `status`: `complete`; `cancelled` (client hủy); `partial` (lỗi sau khi đã có chữ); `error` (lỗi trước khi có chữ, nội dung rỗng). Chữ và trích dẫn lấy từ chính các sự kiện đã phát (`TranscriptSink`), nên bản lưu giống hệt bản người dùng đã thấy. Trích dẫn chỉ là tham chiếu `law_id`, `article_no`, `clause_no`.
 - Hết lượt (và sau này là guard chặn) thì không lưu gì: hội thoại mới không được tạo (`run_start.conversation_id` là `null`), hội thoại cũ giữ nguyên và khóa được nhả.
-- Chặn trước khi mở stream (HTTP): `conversation_id` của người khác hoặc không có thì 404; hội thoại đang có lượt chạy thì 409 `conversation_busy` (cả khi gửi tiếp lẫn khi xóa). Khóa là `active_run_id`, lấy bằng một câu lệnh nguyên tử; khởi động API thì nhả hết khóa (lượt đang chạy của tiến trình cũ không bao giờ kết thúc). Còn một khe hở nhỏ: nếu client ngắt đúng giữa lúc đã lấy khóa và lúc stream bắt đầu thì khóa kẹt tới lần khởi động sau.
+- Chặn trước khi mở stream (HTTP): `conversation_id` của người khác hoặc không có thì 404; hội thoại đang có lượt chạy thì 409 `conversation_busy` (cả khi gửi tiếp lẫn khi xóa). Khóa là `active_run_id`, lấy bằng một câu lệnh nguyên tử; khởi động API thì nhả hết khóa (lượt đang chạy của tiến trình cũ không bao giờ kết thúc). Khóa có hạn (`locked_until` = hạn chót lượt chạy `run_max_seconds` 240 giây cộng đệm `conversation_lock_buffer_s` 30 giây): khóa tự hết hạn nên client ngắt giữa chừng không làm kẹt hội thoại, và một lượt chạy quá `run_max_seconds` bị dừng (`upstream_error`, thử lại được) trước khi khóa hết hạn. Người nhả khóa phải đúng `run_id` đang giữ, nên lượt cũ tỉnh dậy không nhả nhầm khóa của lượt mới.
 - Lịch sử: chỉ những lượt đã trả lời `complete` (cả câu hỏi và câu trả lời), lấy từ mới tới cũ, giữ nguyên cả lượt, tối đa `history_max_messages` tin (10) và `history_token_budget` token (2000). Số token là ước lượng theo ký tự (`history_chars_per_token`, 3,0), chưa đo với tokenizer thật. Lịch sử chỉ vào câu lệnh tạo câu trả lời, **chưa** vào bước tìm điều luật: câu hỏi nối tiếp kiểu "thế còn thử việc thì sao" vẫn được tìm bằng nguyên văn câu đó. Cần viết lại câu hỏi theo ngữ cảnh nếu đo thấy kém.
 - Hết hạn: khách 7 ngày, người đăng nhập 30 ngày, tính từ hoạt động cuối (mỗi tin mới dời hạn). Một tác vụ trong lifespan xóa mỗi `conversation_cleanup_interval_s` (1 giờ) và lỗi của một vòng không làm dừng tác vụ.
 - Không log nội dung: log chỉ có mã lượt, tên loại lỗi; có test kiểm câu hỏi không xuất hiện trong log.
@@ -172,7 +172,7 @@ Endpoint `law/` làm thật ở bước 3; `InputGuard` cho chat ở bước 6, 
 
 - `POST /api/feedback` (204): `run_id`, `value` (`up`|`down`), `note` (tùy chọn, tối đa 500 ký tự; đã thêm vào hợp đồng). Chỉ người sở hữu `run_id` (khách theo cookie hoặc người dùng) đánh giá được; lượt của người khác hoặc không tồn tại đều là 404. Quyền sở hữu đọc từ `RunLog` (`subject_id` của lượt), không từ yêu cầu.
 - Mỗi lượt một đánh giá; gửi lại thì thay thế (kể cả ghi chú). Lưu `subject_id`, nhãn, ghi chú, thời điểm (migration 0004). Ghi chú không vào log.
-- `RunLog` được ghi khi lượt kết thúc, sau sự kiện cuối; một đánh giá gửi trong vài mili giây đầu có thể bị 404. Với người dùng thật điều này khó xảy ra, nên chưa xử lý.
+- `RunLog` ghi một dòng `running` (có `subject_id`) ngay khi lượt bắt đầu, trước sự kiện đầu tiên, rồi thay bằng kết quả khi kết thúc; nên `run_id` client thấy luôn tồn tại và đánh giá không bị 404 sớm. Ghi dòng đầu lỗi thì chỉ log, lượt vẫn chạy.
 
 ## Ghi chú cài đặt compose và lối vào
 
@@ -180,3 +180,7 @@ Endpoint `law/` làm thật ở bước 3; `InputGuard` cho chat ở bước 6, 
 - Caddy: `/api/*` đi qua `reverse_proxy` với `flush_interval -1` và không dùng `encode`, nên luồng SSE không bị đệm hay nén; `encode` chỉ áp cho file tĩnh. `/health` đi thẳng tới API. Caddy mặc định thay `X-Forwarded-For` do client gửi bằng địa chỉ nó thấy.
 - `scripts/check_edge.sh` kiểm ba điều trên stack thật (xem README): health và trang web qua Caddy, `X-Forwarded-For` giả không đổi địa chỉ API thấy, SSE ra từng sự kiện và không nén. Phần SSE dùng server giả của hợp đồng thay cho API (có thể làm chậm bằng câu hỏi `mock:long`), nên `python-multipart` là phụ thuộc chạy thật (upload cũng cần nó), và server giả đọc điều luật từ `articles_file` trong cấu hình.
 - Dịch vụ `index` (profile `index`) nạp điều luật vào Qdrant theo yêu cầu; không tự chạy vì với embedder thật nó tốn tiền.
+
+## Ghi chú cài đặt health
+
+- `GET /health`: tiến trình còn sống, không kiểm gì. `GET /health/ready`: hỏi song song từng phụ thuộc, mỗi cái trong `ready_timeout_s` (2 giây): Postgres (`SELECT 1`) và Qdrant (liệt kê collection); với lưu trữ trong bộ nhớ thì không có gì để hỏi. **Không bao giờ gọi LLM hay dịch vụ trả phí.** 200 khi tất cả `ok`; ngược lại 503 cùng thân `{status: "unavailable", checks: {...}}` với từng mục `ok`, `failed` hoặc `timeout`. Lỗi gốc chỉ vào log (tên loại), không vào phản hồi. Hợp đồng và server giả có cả hai đường dẫn.

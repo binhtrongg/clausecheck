@@ -20,6 +20,7 @@ __all__ = ["repositories"]  # the shared fixture
 
 NOW = datetime(2026, 12, 9, 8, tzinfo=UTC)
 LATER = NOW + timedelta(days=1)
+UNTIL = NOW + timedelta(minutes=5)
 
 
 def _document(doc_id: str, user_id: str = "u1") -> DocumentRecord:
@@ -66,8 +67,8 @@ async def test_someone_elses_conversation_looks_missing(repositories: Repositori
     conversations = repositories.conversations
     await conversations.create(_conversation("c1"))
     assert await conversations.get("c1", "u2") is None
-    assert await conversations.delete("c1", "u2") is False
-    assert await conversations.delete("c1", "u1") is True
+    assert await conversations.delete("c1", "u2", NOW) is False
+    assert await conversations.delete("c1", "u1", NOW) is True
     assert await conversations.get("c1", "u1") is None
 
 
@@ -85,12 +86,14 @@ async def test_messages_keep_order_and_citation_references(repositories: Reposit
 async def test_only_one_run_can_hold_a_conversation(repositories: Repositories) -> None:
     conversations = repositories.conversations
     await conversations.create(_conversation("c1"))
-    claims = await asyncio.gather(*(conversations.claim("c1", f"r{n}") for n in range(5)))
+    claims = await asyncio.gather(
+        *(conversations.claim("c1", f"r{n}", NOW, UNTIL) for n in range(5))
+    )
     assert sum(claims) == 1
     await conversations.release("c1", "someone-else")
-    assert await conversations.claim("c1", "r9") is False
+    assert await conversations.claim("c1", "r9", NOW, UNTIL) is False
     await conversations.release_all()
-    assert await conversations.claim("c1", "r9") is True
+    assert await conversations.claim("c1", "r9", NOW, UNTIL) is True
 
 
 async def test_conversations_are_paged_newest_first(repositories: Repositories) -> None:
@@ -120,7 +123,24 @@ async def test_a_conversation_with_a_run_in_progress_cannot_be_deleted(
 ) -> None:
     conversations = repositories.conversations
     await conversations.create(_conversation("c1"))
-    assert await conversations.claim("c1", "r1")
-    assert await conversations.delete("c1", "u1") is False
+    assert await conversations.claim("c1", "r1", NOW, UNTIL)
+    assert await conversations.delete("c1", "u1", NOW) is False
     await conversations.release("c1", "r1")
-    assert await conversations.delete("c1", "u1") is True
+    assert await conversations.delete("c1", "u1", NOW) is True
+
+
+async def test_a_lock_that_lapsed_can_be_taken_over_and_stops_blocking_delete(
+    repositories: Repositories,
+) -> None:
+    conversations = repositories.conversations
+    await conversations.create(_conversation("c1"))
+    assert await conversations.claim("c1", "r1", NOW, UNTIL)
+    assert await conversations.claim("c1", "r2", UNTIL - timedelta(seconds=1), UNTIL) is False
+    after = UNTIL + timedelta(seconds=1)
+    assert await conversations.claim("c1", "r2", after, after + timedelta(minutes=5)) is True
+    held = await conversations.get("c1", "u1")
+    assert held is not None and held.active_run_id == "r2"
+    # r1 is gone: it must not release the lock that r2 now holds.
+    await conversations.release("c1", "r1")
+    later = after + timedelta(minutes=6)
+    assert await conversations.delete("c1", "u1", later) is True

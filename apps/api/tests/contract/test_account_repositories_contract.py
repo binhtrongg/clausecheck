@@ -64,3 +64,14 @@ async def test_daily_cost_adds_up_per_day_without_losing_concurrent_additions(
     assert await costs.get(DAY) == DailyCost(4.0, 16.0)
     assert await costs.get(date(2026, 12, 10)) == DailyCost()
     assert await costs.add(DAY, DailyCost(1.0, 0.0)) == DailyCost(5.0, 16.0)
+
+
+async def test_a_run_is_stored_when_it_starts_and_replaced_when_it_ends(
+    repositories: Repositories,
+) -> None:
+    started = RunRecord("r2", "s", "running", 0, 0, 0, NOW)
+    finished = RunRecord("r2", "s", "completed", 40, 5, 6, NOW, tool_calls=1)
+    await repositories.run_log.record(started)
+    assert await repositories.run_log.get("r2") == started
+    await repositories.run_log.record(finished)
+    assert await repositories.run_log.get("r2") == finished

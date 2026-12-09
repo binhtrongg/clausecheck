@@ -77,15 +77,22 @@ class ConversationService:
         clock: Clock,
         retention: Retention,
         history: HistoryPolicy,
+        lock_lease: timedelta,
     ) -> None:
         self._repository = repository
         self._clock = clock
         self._retention = retention
         self._history = history
+        # How long a run may hold a conversation: its deadline plus a margin.
+        self._lock_lease = lock_lease
 
     def _expiry(self, subject: Subject, now: datetime) -> datetime:
         keep: timedelta = self._retention.user if subject.kind == "user" else self._retention.guest
         return now + keep
+
+    def _is_running(self, record: ConversationRecord) -> bool:
+        lapsed = record.locked_until is None or record.locked_until <= self._clock.now()
+        return record.active_run_id is not None and not lapsed
 
     async def _owned(self, subject: Subject, conversation_id: str) -> ConversationRecord:
         record = await self._repository.get(conversation_id, subject.id)
@@ -108,13 +115,13 @@ class ConversationService:
             created_at=record.created_at,
             updated_at=record.updated_at,
             expires_at=record.expires_at,
-            running=record.active_run_id is not None,
+            running=self._is_running(record),
             messages=[_message(m) for m in messages],
         )
 
     async def delete(self, subject: Subject, conversation_id: str) -> None:
         await self._owned(subject, conversation_id)
-        if not await self._repository.delete(conversation_id, subject.id):
+        if not await self._repository.delete(conversation_id, subject.id, self._clock.now()):
             raise ConversationBusyError(conversation_id)
 
     async def open_existing(
@@ -122,7 +129,8 @@ class ConversationService:
     ) -> tuple[ConversationRecord, tuple[ChatMessage, ...]]:
         """Take the run lock and load the history; the caller must release it."""
         record = await self._owned(subject, conversation_id)
-        if not await self._repository.claim(record.id, run_id):
+        now = self._clock.now()
+        if not await self._repository.claim(record.id, run_id, now, now + self._lock_lease):
             raise ConversationBusyError(conversation_id)
         history = select_history(await self._repository.messages(record.id), self._history)
         return record, history
@@ -137,6 +145,7 @@ class ConversationService:
             expires_at=self._expiry(subject, now),
             preview=question[: self._history.preview_chars],
             active_run_id=run_id,
+            locked_until=now + self._lock_lease,
         )
         await self._repository.create(record)
         return record

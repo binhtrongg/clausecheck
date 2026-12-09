@@ -101,6 +101,12 @@ class Settings(BaseSettings):
     history_token_budget: int = Field(default=2000, ge=0)
     history_chars_per_token: float = Field(default=3.0, gt=0)
     conversation_preview_chars: int = Field(default=80, gt=0)
+    # A run is stopped after this long, and its conversation lock lapses a little later, so
+    # that a run which vanished (client gone, process killed) cannot block a conversation.
+    # Each readiness probe (Postgres, Qdrant) must answer within this time.
+    ready_timeout_s: float = Field(default=2.0, gt=0)
+    run_max_seconds: float = Field(default=240.0, gt=0)
+    conversation_lock_buffer_s: float = Field(default=30.0, gt=0)
     # Requests per minute. Auth routes are limited per IP; chat per IP and per cookie.
     rate_limit_auth_per_ip: int = Field(default=20, gt=0)
     rate_limit_chat_per_ip: int = Field(default=30, gt=0)

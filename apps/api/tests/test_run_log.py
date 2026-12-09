@@ -49,7 +49,8 @@ async def test_a_cancelled_run_is_recorded(monkeypatch: pytest.MonkeyPatch) -> N
 
     async def record_and_signal(run: RunRecord) -> None:
         await record(run)
-        recorded.set()
+        if run.status != "running":  # the first record is the start of the run
+            recorded.set()
 
     monkeypatch.setattr(run_log, "record", record_and_signal)
     stream = await open_stream(chat_for(container))

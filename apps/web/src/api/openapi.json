@@ -1,6 +1,21 @@
 {
   "components": {
     "schemas": {
+      "Alive": {
+        "description": "GET /health: the process is running. Nothing else is checked.",
+        "properties": {
+          "status": {
+            "const": "ok",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Alive",
+        "type": "object"
+      },
       "ArgsDelta": {
         "properties": {
           "text": {
@@ -960,6 +975,37 @@
           "remaining"
         ],
         "title": "QuotaUpdate",
+        "type": "object"
+      },
+      "Ready": {
+        "description": "GET /health/ready: 200 when every dependency answered, else 503 with the same body.",
+        "properties": {
+          "checks": {
+            "additionalProperties": {
+              "enum": [
+                "ok",
+                "failed",
+                "timeout"
+              ],
+              "type": "string"
+            },
+            "title": "Checks",
+            "type": "object"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "unavailable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "checks"
+        ],
+        "title": "Ready",
         "type": "object"
       },
       "RunDelta": {
@@ -2007,6 +2053,52 @@
           }
         },
         "summary": "Upload"
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "alive_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Alive"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Alive"
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "operationId": "ready_health_ready_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ready"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ready"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Ready"
       }
     }
   }

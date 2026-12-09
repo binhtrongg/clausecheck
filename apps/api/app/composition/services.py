@@ -22,13 +22,17 @@ def conversation_service(container: Container, settings: Settings) -> Conversati
         settings.history_chars_per_token,
         settings.conversation_preview_chars,
     )
+    lease = timedelta(seconds=settings.run_max_seconds + settings.conversation_lock_buffer_s)
     return ConversationService(
-        container.repositories.conversations, container.clock, retention, history
+        container.repositories.conversations, container.clock, retention, history, lease
     )
 
 
 def chat_service(
-    container: Container, quota: QuotaService, conversations: ConversationService
+    container: Container,
+    quota: QuotaService,
+    conversations: ConversationService,
+    run_max_seconds: float,
 ) -> ChatService:
     return ChatService(
         ChatDependencies(
@@ -40,6 +44,7 @@ def chat_service(
             quota=quota,
             daily_cost=container.repositories.daily_cost,
             conversations=conversations,
+            run_max_seconds=run_max_seconds,
         )
     )
 

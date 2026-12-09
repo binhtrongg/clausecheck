@@ -12,7 +12,8 @@
 		}
 	}
 
-	handle /health {
+	# /health (the process is alive) and /health/ready (it can reach Postgres and Qdrant).
+	handle /health* {
 		reverse_proxy api:8000
 	}
 

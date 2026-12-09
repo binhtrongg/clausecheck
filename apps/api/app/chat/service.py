@@ -47,6 +47,8 @@ class ChatDependencies:
     quota: QuotaService
     daily_cost: DailyCostRepository
     conversations: ConversationService
+    # A run that takes longer is stopped; it must be shorter than the conversation lock.
+    run_max_seconds: float
 
 
 @dataclass(frozen=True)
@@ -110,6 +112,7 @@ class ChatService:
         with self._deps.meter.run_scope() as usage:
             run = _Run(opened, self._deps.clock.now(), usage, transcript)
             run.conversation = opened.conversation
+            await self._record_start(run)
             try:
                 await self._admit_and_answer(emitter, run)
             except asyncio.CancelledError:
@@ -154,9 +157,15 @@ class ChatService:
 
     async def _answer(self, emitter: RunEmitter, run: _Run) -> None:
         try:
-            run.answer = await self._deps.pipeline.run(
-                run.opened.question, emitter, run.opened.history
+            async with asyncio.timeout(self._deps.run_max_seconds):
+                run.answer = await self._deps.pipeline.run(
+                    run.opened.question, emitter, run.opened.history
+                )
+        except TimeoutError:
+            logger.error(
+                "run %s: stopped after %.0f s", run.opened.run_id, self._deps.run_max_seconds
             )
+            await self._fail(emitter, run, "upstream_error", retryable=True)
         except BudgetExceededError as exc:
             logger.error("run %s: budget exceeded: %s", run.opened.run_id, exc)
             await self._fail(emitter, run, "budget_exceeded", retryable=False)
@@ -207,6 +216,22 @@ class ChatService:
             await self._deps.conversations.release(run.conversation, run.opened.run_id)
         except Exception as exc:
             logger.error("run %s: not released: %s", run.opened.run_id, type(exc).__name__)
+
+    async def _record_start(self, run: _Run) -> None:
+        """Log the run before its first event, so that the run id the client sees already exists."""
+        started = RunRecord(
+            run_id=run.opened.run_id,
+            subject_id=run.opened.caller.subject.id,
+            status="running",
+            latency_ms=0,
+            tokens_in=0,
+            tokens_out=0,
+            created_at=run.started_at,
+        )
+        try:
+            await self._deps.run_log.record(started)
+        except Exception as exc:
+            logger.error("run %s: start not logged: %s", run.opened.run_id, type(exc).__name__)
 
     async def _record(self, run: _Run) -> None:
         elapsed = self._deps.clock.now() - run.started_at

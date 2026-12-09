@@ -1,5 +1,19 @@
 {
   "$defs": {
+    "Alive": {
+      "description": "GET /health: the process is running. Nothing else is checked.",
+      "properties": {
+        "status": {
+          "const": "ok",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "Alive",
+      "type": "object"
+    },
     "ArgsDelta": {
       "properties": {
         "text": {
@@ -828,6 +842,35 @@
         "type"
       ],
       "title": "QuotaUpdate",
+      "type": "object"
+    },
+    "Ready": {
+      "description": "GET /health/ready: 200 when every dependency answered, else 503 with the same body.",
+      "properties": {
+        "checks": {
+          "additionalProperties": {
+            "enum": [
+              "ok",
+              "failed",
+              "timeout"
+            ],
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "unavailable"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "checks"
+      ],
+      "title": "Ready",
       "type": "object"
     },
     "RunDelta": {

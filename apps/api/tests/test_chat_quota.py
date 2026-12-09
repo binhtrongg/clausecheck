@@ -104,7 +104,8 @@ async def test_a_cancelled_run_keeps_its_use(monkeypatch: pytest.MonkeyPatch) ->
 
     async def record_and_signal(run: RunRecord) -> None:
         await record(run)
-        recorded.set()
+        if run.status != "running":  # the first record is the start of the run
+            recorded.set()
 
     monkeypatch.setattr(run_log, "record", record_and_signal)
     quota = quota_service(3)
