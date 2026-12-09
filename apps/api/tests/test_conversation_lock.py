@@ -6,13 +6,14 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from adapters.fakes.activity import InMemoryFeedbackRepository
 from adapters.fakes.clock import FixedClock
 from adapters.fakes.conversations import InMemoryConversationRepository
 from app.auth.subject import Subject
 from app.composition import build_container, chat_service
 from app.config import Settings
 from app.conversation.errors import ConversationBusyError
-from app.conversation.policy import HistoryPolicy, Retention
+from app.conversation.policy import ConversationPolicy, HistoryPolicy, Retention
 from app.conversation.service import ConversationService
 from events.schema import ErrorEvent, RunStart
 from tests.slice.support import CALLER, ask, build_pipeline, quota_service
@@ -23,8 +24,9 @@ GUEST = Subject("g_1", "guest")
 
 def _service(clock: FixedClock) -> ConversationService:
     retention = Retention(guest=timedelta(days=7), user=timedelta(days=30))
+    policy = ConversationPolicy(retention, HistoryPolicy(10, 1000, 3.0, 80), LEASE)
     return ConversationService(
-        InMemoryConversationRepository(), clock, retention, HistoryPolicy(10, 1000, 3.0, 80), LEASE
+        InMemoryConversationRepository(), InMemoryFeedbackRepository(), clock, policy
     )
 
 

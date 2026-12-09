@@ -10,6 +10,7 @@ function message(id: string, role: Message["role"], content: string): Message {
     run_id: `run-${id}`,
     status: "complete",
     created_at: "t",
+    feedback: null,
     citations: role === "assistant" ? [{ law_id: "l", article_no: 25, clause_no: null }] : [],
   };
 }

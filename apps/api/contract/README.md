@@ -34,6 +34,15 @@ Chọn bằng nội dung câu hỏi; câu khác bất kỳ chạy như `mock:ans
 
 Cần là người đăng nhập. `POST /api/upload` trả `pending`; gọi `GET /api/docs/{doc_id}` vài lần thì thành `ready`, hoặc `failed` nếu tên file chứa `fail`.
 
+Lỗi tải tệp mà server giả tạo được:
+
+| Cách gây | Phản hồi |
+|---|---|
+| gửi khi là khách | 401 `unauthorized` |
+| kiểu khác `application/pdf`, `image/jpeg`, `image/png` | 415 `unsupported_file` |
+| tên file chứa `toolarge` (hoặc thật sự trên 10 MB) | 413 `payload_too_large` |
+| gửi lần thứ 6 (hết 5 lượt) | 429 `quota_exceeded` kèm `Retry-After` là số giây thật tới 00:00 UTC, lúc lượt reset |
+
 ## Fixture SSE
 
 `fixtures/*.sse` đúng định dạng trên đường truyền (CRLF, `id` bằng `seq`, `ping` là comment), dùng để test reducer. Sinh lại: `uv run python -m contract.record`.
@@ -49,3 +58,38 @@ Mọi phản hồi HTTP 429 (`rate_limited`, và `quota_exceeded` ở upload) ma
 ## Feedback
 
 `POST /api/feedback` nhận `run_id`, `value` và `note` (tùy chọn, tối đa 500 ký tự), trả 204. Lượt không phải của người gọi hoặc không tồn tại là 404 `not_found`; thân yêu cầu sai là 422.
+
+`GET /api/conversations/{id}` trả mỗi tin kèm `feedback`: `"up"`, `"down"` hoặc `null`, là đánh giá người gọi đã gửi cho lượt đó (cùng giá trị với `POST /api/feedback`), để mở lại hội thoại biết câu trả lời nào đã đánh giá. Chỉ tin trợ lý có giá trị; tin người dùng luôn `null`. Gửi lại thì thay giá trị cũ. FE hiển thị 👍 cho `up` và 👎 cho `down`.
+
+## Kiểm tra Origin (403)
+
+Mọi endpoint ghi (`POST` và `DELETE`: chat, upload, feedback, logout, xóa hội thoại) có thể trả 403 `forbidden` khi header `Origin` có mặt mà không nằm trong danh sách cho phép. Không có `Origin` thì qua. Server giả tạo lỗi này khi `Origin: https://evil.example`; yêu cầu `GET` không bị kiểm.
+
+## `Conversation.running`
+
+`running` cho biết hội thoại đang có một lượt chạy (khóa còn hạn). FE hiện **không** theo dõi lượt chạy ở nơi khác (tab khác, thiết bị khác): chỉ hiện trạng thái, không tự làm mới hay nối vào luồng. Gửi tiếp lúc đó nhận 409 `conversation_busy`. Hợp đồng không đổi.
+
+## Khối `block_stop`
+
+`block_stop` chỉ có `id`, không có `result`. Kết quả của một bước đi qua `block_delta` loại `status`; câu trả lời là các khối `text`.
+
+## Mã lỗi HTTP
+
+Thân lỗi HTTP chỉ có `code` và `request_id`; FE giữ bảng chuỗi hiển thị theo `code`, server không gửi câu chữ. Danh sách chính thức (`ApiErrorCode`):
+
+| `code` | HTTP | Nghĩa |
+|---|---|---|
+| `invalid_request` | 422 | Thân hoặc tham số sai (kể cả `cursor` không hợp lệ) |
+| `unauthorized` | 401 | Cần đăng nhập (ví dụ upload, đính kèm tài liệu) |
+| `forbidden` | 403 | `Origin` không được phép |
+| `not_found` | 404 | Không có hoặc không phải của người gọi (hội thoại, tài liệu, lượt cho feedback) |
+| `conversation_busy` | 409 | Hội thoại đang có lượt chạy |
+| `document_not_ready` | 409 | Tài liệu đính kèm chưa `ready` |
+| `payload_too_large` | 413 | Tệp quá lớn |
+| `unsupported_file` | 415 | Kiểu tệp không hỗ trợ |
+| `input_blocked` | không dùng làm HTTP hiện nay | Bị guard chặn; xuất hiện trong luồng chat và ở `Document.error_code` |
+| `rate_limited` | 429 | Quá tốc độ; có `Retry-After` |
+| `quota_exceeded` | 429 ở upload | Hết lượt trong ngày; có `Retry-After` (trong luồng chat là sự kiện `error`, không phải HTTP) |
+| `internal_error` | 500 | Lỗi của server |
+
+Lỗi trong luồng chat dùng bộ mã riêng của sự kiện `error` (có `message` tiếng Việt do server gửi).

@@ -120,6 +120,9 @@ class Message(BaseModel):
     # partial: the run failed after some text; error: it failed before any.
     status: Literal["complete", "partial", "cancelled", "error"]
     citations: list[Citation]
+    # The rating the caller gave this answer's run (same values as POST /api/feedback), or null.
+    # Always null on user messages.
+    feedback: Literal["up", "down"] | None
     created_at: datetime
 
 

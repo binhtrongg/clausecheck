@@ -40,7 +40,9 @@ async def get_conversation(conversation_id: str, subject: Subject, state: State)
 
 
 @router.delete(
-    "/api/conversations/{conversation_id}", status_code=204, responses=error_responses(404, 409)
+    "/api/conversations/{conversation_id}",
+    status_code=204,
+    responses=error_responses(403, 404, 409),
 )
 async def delete_conversation(conversation_id: str, subject: Subject, state: State) -> None:
     if owned_conversation(state, subject, conversation_id).running:
@@ -48,7 +50,14 @@ async def delete_conversation(conversation_id: str, subject: Subject, state: Sta
     del state.conversations[conversation_id]
 
 
-@router.post("/api/feedback", status_code=204, responses=error_responses(404, 422))
+@router.post("/api/feedback", status_code=204, responses=error_responses(403, 404, 422))
 async def feedback(body: FeedbackRequest, subject: Subject, state: State) -> None:
     if state.runs.get(body.run_id) != subject:
         raise ApiError(404, "not_found")
+    for _, conversation in state.conversations.values():
+        conversation.messages = [
+            message.model_copy(update={"feedback": body.value})
+            if message.run_id == body.run_id and message.role == "assistant"
+            else message
+            for message in conversation.messages
+        ]

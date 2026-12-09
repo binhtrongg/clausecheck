@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from adapters.fakes.activity import InMemoryRunLog
+from adapters.fakes.activity import InMemoryFeedbackRepository, InMemoryRunLog
 from adapters.fakes.clock import FixedClock
 from adapters.fakes.conversations import InMemoryConversationRepository
 from adapters.fakes.llm import ScriptedLLM
@@ -17,7 +17,7 @@ from app.composition import Container, build_container
 from app.config import Settings
 from app.conversation.cleanup import run_cleanup
 from app.conversation.errors import ConversationBusyError, ConversationNotFoundError
-from app.conversation.policy import HistoryPolicy, Retention
+from app.conversation.policy import ConversationPolicy, HistoryPolicy, Retention
 from app.conversation.service import ConversationService, Reply
 from events.schema import Event, RunStart
 from ports.errors import PortError
@@ -195,7 +195,10 @@ def _expiring(clock: FixedClock) -> ConversationService:
     retention = Retention(guest=timedelta(days=7), user=timedelta(days=30))
     history = HistoryPolicy(10, 1000, 3.0, 80)
     lease = timedelta(minutes=5)
-    return ConversationService(InMemoryConversationRepository(), clock, retention, history, lease)
+    policy = ConversationPolicy(retention, history, lease)
+    return ConversationService(
+        InMemoryConversationRepository(), InMemoryFeedbackRepository(), clock, policy
+    )
 
 
 async def test_guest_conversations_expire_7_days_after_the_last_activity_and_users_after_30() -> (

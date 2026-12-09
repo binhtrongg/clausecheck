@@ -77,6 +77,7 @@ def _store(
         content=question,
         status="complete",
         citations=[],
+        feedback=None,
         created_at=now(),
     )
     replied = Message(
@@ -86,6 +87,7 @@ def _store(
         content=outcome.content,
         status=outcome.status,
         citations=list(outcome.citations),
+        feedback=None,
         created_at=now(),
     )
     conversation.messages.extend([asked, replied])
@@ -129,7 +131,7 @@ async def _stream(events: list[Event], delay_s: float) -> AsyncIterator[ServerSe
     response_class=EventSourceResponse,
     responses={
         200: {"description": "SSE stream; each `data` is one `Event`"},
-        **error_responses(401, 404, 409, 422, 429),
+        **error_responses(401, 403, 404, 409, 422, 429),
     },
 )
 async def chat(body: ChatRequest, subject: Subject, state: State) -> EventSourceResponse:

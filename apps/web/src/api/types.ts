@@ -228,6 +228,7 @@ export interface Message {
   citations: Citation[];
   content: string;
   created_at: string;
+  feedback: ("up" | "down") | null;
   id: string;
   role: "user" | "assistant";
   run_id: string;
