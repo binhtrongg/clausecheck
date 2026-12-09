@@ -13,7 +13,7 @@ import time
 from dataclasses import dataclass
 
 from adapters.fakes.event_sink import RecordingEventSink
-from agent.agentic import SearchOutcome
+from agent.agentic import AgenticSearch, SearchOutcome
 from agent.answer import Answer, AnswerPipeline
 from app.composition import Container, build_agent, build_container
 from app.config import Settings
@@ -178,7 +178,7 @@ def _report(setup: _Setup, name: str, results: list[QuestionResult]) -> Report:
     config = _config(setup.container, setup.settings)
     for variant in setup.variants:
         agent = setup.agentic[variant.name].agent
-        if name == variant.name and agent:
+        if name == variant.name and isinstance(agent, AgenticSearch):
             config.agent = f"{agent.prompt_version}, {agent.limits}"
         if name == f"{variant.name}_n":
             config.chunking += f"; top_k = article count of the {variant.name} answer"

@@ -170,6 +170,14 @@ class Settings(BaseSettings):
     pii_masking: bool = False
     guard_max_question_chars: int = Field(default=4000, gt=0)
     guard_base64_min_chars: int = Field(default=160, gt=0)  # a run this long is flagged
+    # The planner: one model call that returns a search plan (DESIGN 3.3); queries run in
+    # parallel. Off by default until the measurement is accepted. Replaces the tool loop as the
+    # first step; the loop only supplements it when `planner_supplement` is on.
+    planner: bool = False
+    planner_supplement: bool = False
+    planner_max_queries: int = Field(default=4, gt=0)
+    planner_history_messages: int = Field(default=4, ge=0)
+    planner_history_chars: int = Field(default=300, gt=0)
     # Offers calc_severance, calc_overtime and calc_leave to the planner. Needs `agentic`.
     calc_tools: bool = False
     agent_max_tool_calls: int = Field(default=3, gt=0)

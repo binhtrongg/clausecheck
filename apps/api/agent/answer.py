@@ -4,10 +4,11 @@ import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 
-from agent.agentic import AgenticSearch, SearchOutcome
+from agent.agentic import SearchOutcome, SearchStrategy
 from agent.amendments import AmendmentNotice, PendingAmendments
 from agent.attachments import AttachmentText
 from agent.citations import Citation, find_citations
+from agent.context import RunContext, SearchContext, attachment_meta
 from agent.prompts import CITATION_REMINDER, REFUSAL_PREFIX, SYSTEM_PROMPT, user_prompt
 from agent.rewrite import QueryRewriter
 from events.emitter import RunEmitter
@@ -66,7 +67,7 @@ class AnswerPipeline:
         *,
         top_k: int,
         rewriter: QueryRewriter | None = None,
-        agent: AgenticSearch | None = None,
+        agent: SearchStrategy | None = None,
         amendments: PendingAmendments | None = None,
     ) -> None:
         self.retriever = retriever
@@ -81,32 +82,37 @@ class AnswerPipeline:
         question: str,
         emitter: RunEmitter,
         history: Sequence[ChatMessage] = (),
-        restore: Callable[[str], str] | None = None,
-        attachments: Sequence[AttachmentText] = (),
+        context: RunContext | None = None,
     ) -> Answer:
+        context = context or RunContext()
         await emitter.run_start()
         if self.agent is None:
             # Only retrieval sees the rewritten query; the answer is about the user's own words.
             query = await self._rewrite(question, emitter)
             articles = await self._retrieve(query, emitter)
-            answer = await self._generate(question, articles, history, (), attachments)
+            answer = await self._generate(question, articles, history, (), context.attachments)
         else:
-            answer = await self._answer_with(self.agent, question, emitter, history, attachments)
-        await self._publish(answer, emitter, restore)
+            answer = await self._answer_with(self.agent, question, emitter, history, context)
+        await self._publish(answer, emitter, context.restore)
         await emitter.run_stop(answer.usage)
         return answer
 
     async def _answer_with(
         self,
-        agent: AgenticSearch,
+        agent: SearchStrategy,
         question: str,
         emitter: RunEmitter,
         history: Sequence[ChatMessage],
-        attachments: Sequence[AttachmentText],
+        context: RunContext,
     ) -> Answer:
-        found = await agent.search(question, emitter)
+        # The planner gets metadata about the files, never their text.
+        found = await agent.search(
+            question,
+            emitter,
+            SearchContext(history, attachment_meta(context.attachments), context.flags),
+        )
         answer = await self._generate(
-            question, list(found.articles), history, found.calculations, attachments
+            question, list(found.articles), history, found.calculations, context.attachments
         )
         usage = Usage(
             input_tokens=answer.usage.input_tokens + found.input_tokens,
