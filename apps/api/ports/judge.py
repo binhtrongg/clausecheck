@@ -11,6 +11,7 @@ Behavior = Literal[
     "clarify",
     "warn_pending_change",
     "out_of_corpus",
+    "refuse_unlawful",
 ]
 Coverage = Literal["covered", "partial", "missing"]
 

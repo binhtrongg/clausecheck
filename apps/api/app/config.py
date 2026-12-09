@@ -3,11 +3,32 @@
 Each role has its own provider, base URL and model. Providers default to offline fakes.
 """
 
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+Profile = Literal["default", "shipping"]
+
+# What `profile` sets, for each name. A value given on its own (environment, .env, argument)
+# always wins over the profile, so one flag can still be turned off for a run.
+PROFILES: Mapping[Profile, Mapping[str, bool | str]] = {
+    "default": {},
+    "shipping": {
+        "agentic": True,
+        "calc_tools": True,
+        "pending_amendments": True,
+        "input_guard": True,
+        "pii_masking": True,
+        "streaming": True,
+        "planner": False,
+        "planner_supplement": False,
+        "reranker_provider": "none",
+        "retrieval_mode": "dense",
+    },
+}
 
 
 class Settings(BaseSettings):
@@ -15,6 +36,10 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="CLAUSECHECK_", env_file=("../../.env", ".env"), extra="ignore"
     )
+
+    # One name for a set of flags. "shipping" is the configuration that is meant to be delivered
+    # and measured; it does not change the defaults of the flags when it is not chosen.
+    profile: Profile = "default"
 
     generator_provider: Literal["fake", "deepseek"] = "fake"
     generator_base_url: str = "https://api.deepseek.com"
@@ -183,8 +208,9 @@ class Settings(BaseSettings):
     # so an answer that cannot be verified is marked, not replaced.
     streaming: bool = True
     # Characters per token, to estimate the cost of a stream that ends before the provider has
-    # counted its tokens. An estimate only; real counts always win.
-    llm_chars_per_token: float = Field(default=3.0, gt=0)
+    # counted its tokens. 2.3 for Vietnamese with diacritics; an estimate only, not yet checked
+    # against the provider's counts (the log compares them). Real counts always win.
+    llm_chars_per_token: float = Field(default=2.3, gt=0)
     # Offers calc_severance, calc_overtime and calc_leave to the planner. Needs `agentic`.
     calc_tools: bool = False
     agent_max_tool_calls: int = Field(default=3, gt=0)
@@ -198,3 +224,10 @@ class Settings(BaseSettings):
     # default until the dated (group D) questions show it helps.
     pending_amendments: bool = False
     pending_amendments_file: Path = Path("../../data/laws/notes/pending_amendments.json")
+
+    @model_validator(mode="after")
+    def _apply_profile(self) -> Self:
+        for name, value in PROFILES[self.profile].items():
+            if name not in self.model_fields_set:
+                setattr(self, name, value)
+        return self

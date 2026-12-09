@@ -34,7 +34,7 @@ from ports.vision_ocr import PageText
 logger = logging.getLogger(__name__)
 
 # Only to estimate the cost of a stream that ended before the provider counted its tokens.
-DEFAULT_CHARS_PER_TOKEN = 3.0
+DEFAULT_CHARS_PER_TOKEN = 2.3
 OCR_PROMPT = "Chép lại nguyên văn toàn bộ chữ trong ảnh, không thêm gì."
 IMAGE_TYPES = frozenset({"image/png", "image/jpeg", "image/webp", "image/gif"})
 
@@ -192,15 +192,27 @@ class DeepSeekChat:
         yield end
 
     def _book_stream(self, state: StreamState, prompt_chars: int, sent_chars: int) -> StreamEnd:
+        # Rounded up, so the estimate errs on the side of the cap.
+        guess = StreamUsage(
+            prompt_tokens=math.ceil(prompt_chars / self._chars_per_token),
+            completion_tokens=math.ceil(sent_chars / self._chars_per_token),
+        )
         usage = state.usage
         estimated = usage is None
         if usage is None:
-            # Rounded up, so the estimate errs on the side of the cap.
-            usage = StreamUsage(
-                prompt_tokens=math.ceil(prompt_chars / self._chars_per_token),
-                completion_tokens=math.ceil(sent_chars / self._chars_per_token),
-            )
+            usage = guess
             logger.warning("%s: stream gave no usage, cost is an estimate", self.model_id)
+        else:
+            # Both numbers, so that the factor can be checked against real counts over time.
+            logger.info(
+                "%s: tokens estimated %d in, %d out; counted %d in, %d out (chars/token %.2f)",
+                self.model_id,
+                guess.prompt_tokens,
+                guess.completion_tokens,
+                usage.prompt_tokens,
+                usage.completion_tokens,
+                self._chars_per_token,
+            )
         multiplier = self._price.multiplier(self._clock.now())
         cost = self._price.cost(usage.prompt_tokens, usage.completion_tokens, multiplier)
         self._meter.record(

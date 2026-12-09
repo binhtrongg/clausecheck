@@ -18,7 +18,7 @@ from agent.answer import Answer, AnswerPipeline
 from app.composition import Container, build_agent, build_container
 from app.config import Settings
 from eval.runners.dataset import DevQuestion, load_dev
-from eval.runners.delivery import add_delivery_argument, answer_text, streaming_for
+from eval.runners.delivery import add_delivery_argument, answer_text, step_kinds, streaming_for
 from eval.runners.dev_run import EVAL_DIR, _config, _record
 from eval.runners.report import (
     QuestionResult,
@@ -87,7 +87,7 @@ def _result(question: DevQuestion, ranked: list[int]) -> QuestionResult:
     )
 
 
-async def _answer(
+async def answer_question(
     container: Container, pipeline: AnswerPipeline, question: DevQuestion, result: QuestionResult
 ) -> Answer | None:
     """Run one question, filling in `result` with the answer and what it cost."""
@@ -114,6 +114,7 @@ async def _answer(
     record.context = [a.article_no for a in answer.retrieved]
     record.context_chars = sum(len(c.text) for a in answer.retrieved for c in a.chunks)
     record.search = _search_record(answer.search) if answer.search else None
+    record.steps = step_kinds(sink)
     result.answer = record
     return answer
 
@@ -159,10 +160,10 @@ async def _question(
     results: dict[str, QuestionResult] = {}
     if setup.plain:
         results["dense"] = _result(question, ranked)
-        await _answer(container, container.pipeline, question, results["dense"])
+        await answer_question(container, container.pipeline, question, results["dense"])
     for name, pipeline in setup.agentic.items():
         results[name] = _result(question, ranked)
-        found = await _answer(container, pipeline, question, results[name])
+        found = await answer_question(container, pipeline, question, results[name])
         if found is not None:
             results[name].ranked = [a.article_no for a in found.retrieved]
         if not setup.same_size:
@@ -175,7 +176,7 @@ async def _question(
         matched = AnswerPipeline(
             container.pipeline.retriever, container.llm, top_k=size, stream=setup.settings.streaming
         )
-        await _answer(container, matched, question, same)
+        await answer_question(container, matched, question, same)
     return results
 
 

@@ -1,6 +1,7 @@
 """DeepSeek streaming against a stubbed transport: lines in, text pieces and cost out."""
 
 import json
+import logging
 from collections.abc import AsyncGenerator, Callable
 from datetime import UTC, datetime
 
@@ -12,6 +13,7 @@ from adapters.providers.deepseek import DeepSeekChat, DeepSeekLLM
 from adapters.providers.http import ProviderHttp
 from adapters.providers.pricing import TokenPrice
 from adapters.providers.usage import Caps, UsageMeter
+from app.config import Settings
 from ports.errors import BudgetExceededError, PortError
 from ports.llm_client import ChatMessage, StreamEnd, StreamingLLMClient, TextChunk
 
@@ -202,17 +204,17 @@ async def test_a_clean_stream_without_usage_is_charged_an_estimate_and_says_so()
     rows = [chunk("a" * 10), chunk("", "stop"), "data: [DONE]"]
     pieces = await collect(llm(lines(rows), usage_meter))
     end = pieces[-1]
-    # The prompt is 3 characters and the answer 10; at 3 characters per token, rounded up.
-    assert isinstance(end, StreamEnd) and (end.input_tokens, end.output_tokens) == (1, 4)
+    # The prompt is 3 characters and the answer 10; at 2.3 characters per token, rounded up.
+    assert isinstance(end, StreamEnd) and (end.input_tokens, end.output_tokens) == (2, 5)
     assert usage_meter.run.estimated_requests == 1
-    assert usage_meter.run.cost_usd == pytest.approx((1 * 1.0 + 4 * 2.0) / 1_000_000)
+    assert usage_meter.run.cost_usd == pytest.approx((2 * 1.0 + 5 * 2.0) / 1_000_000)
 
 
 async def test_a_stream_that_breaks_off_is_charged_an_estimate_for_what_was_sent() -> None:
     usage_meter = meter()
     with pytest.raises(PortError):
         await collect(llm(lines([chunk("b" * 30)]), usage_meter))  # no finish, no [DONE]
-    assert (usage_meter.run.input_tokens, usage_meter.run.output_tokens) == (1, 10)
+    assert (usage_meter.run.input_tokens, usage_meter.run.output_tokens) == (2, 14)
     assert usage_meter.run.estimated_requests == 1
 
 
@@ -224,7 +226,7 @@ async def test_a_client_that_cancels_is_charged_an_estimate_for_what_it_got() ->
     first = await anext(stream)
     assert isinstance(first, TextChunk)
     await stream.aclose()  # what a disconnected client does
-    assert (usage_meter.run.input_tokens, usage_meter.run.output_tokens) == (1, 2)
+    assert (usage_meter.run.input_tokens, usage_meter.run.output_tokens) == (2, 3)
     assert usage_meter.run.estimated_requests == 1
 
 
@@ -233,3 +235,18 @@ async def test_the_estimate_counts_toward_the_caps() -> None:
     with pytest.raises(PortError):
         await collect(llm(lines([chunk("d" * 3_000_000)]), usage_meter))
     assert usage_meter.session_usd > 0
+
+
+async def test_the_log_compares_the_estimate_with_the_counted_tokens(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO)
+    await collect(llm(lines(GOOD), meter()))
+    line = next(r.message for r in caplog.records if "estimated" in r.message)
+    # "Thử việc 60 ngày" is 16 characters: 7 tokens at 2.3; the provider counted 500.
+    assert "estimated 2 in, 7 out; counted 1000 in, 500 out" in line
+    assert "Thử" not in caplog.text  # numbers only, never the text
+
+
+def test_the_default_factor_is_the_one_for_vietnamese_with_diacritics() -> None:
+    assert Settings().llm_chars_per_token == 2.3

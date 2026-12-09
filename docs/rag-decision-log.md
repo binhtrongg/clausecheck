@@ -503,3 +503,5 @@ Quy tắc đo từ đây:
 - Runner (`dev_run`, `agentic_run`, `oracle`) mặc định đo cấu hình giao hàng: chữ được ghi là các delta gom lại như người dùng thấy (`streamed: true` trong báo cáo, `streaming: true` trong cấu hình chạy). Đường cũ giữ lại sau cờ `--whole-answer`; báo cáo chạy bằng cờ này ghi `streaming: false`.
 - Mọi lần đo mới, kể cả lần đo planner, chạy ở cấu hình giao hàng. Nếu cần so với số cũ thì chạy lại điều kiện cũ cùng cấu hình, không lấy số cũ.
 - Hạn chế: chưa có lần đo nào trên đường streaming; chi phí luồng đứt là ước lượng (hệ số 3 ký tự mỗi token, chưa đối chiếu).
+
+Ghi thêm (cùng ngày): prompt trả lời đổi từ `answer-v1` sang `answer-v2` (markdown giới hạn, xưng hô trung tính, hai loại từ chối). Các số đo trước chạy với `answer-v1`, nên cũng không so sánh trực tiếp với lần đo ở cấu hình giao hàng mới. Lần đo đầu trên profile `shipping` (`eval.runners.shipping_run`) chưa chạy; đang chờ chủ dự án duyệt ước lượng chi phí.
