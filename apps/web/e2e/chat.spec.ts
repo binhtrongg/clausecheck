@@ -2,6 +2,15 @@ import { expect, test, type Page } from "@playwright/test";
 
 const QUESTION_LABEL = "Câu hỏi về luật lao động";
 
+test("focus on the composer preloads the Markdown renderer", async ({ page }) => {
+  await page.goto("/");
+  const renderer = page.waitForResponse((response) =>
+    response.url().includes("/src/components/MessageMarkdown.tsx") && response.ok(),
+  );
+  await page.getByLabel(QUESTION_LABEL).focus();
+  await renderer;
+});
+
 async function ask(page: Page, question: string) {
   await page.goto("/");
   await page.getByLabel(QUESTION_LABEL).fill(question);

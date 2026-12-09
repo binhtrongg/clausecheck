@@ -10,7 +10,11 @@ Giao diện tra cứu lấy cảm hứng từ giấy và mực: nền ấm, xanh
 - Citation giữ vàng kiểu bút đánh dấu; warning dùng hổ phách riêng, thêm biểu tượng và viền trái. Bước đang chạy có chấm và viền `primary` để phân biệt với các bề mặt secondary/accent gần màu. Bước đã xong và success cố ý dùng cùng cặp màu, nhưng giữ tên ngữ nghĩa riêng để có thể thay đổi độc lập khi dùng trong các ngữ cảnh khác nhau; cả hai đều cần nhãn hoặc biểu tượng.
 - Nút xóa dùng cặp `destructive` / `destructive-foreground` ở cả hai chế độ; foreground là màu chữ trên nền destructive, kể cả ở chế độ tối.
 
-Kích thước build tham khảo (gzip): `main` JS 78,31 kB, CSS 1,57 kB; sau khi tích hợp Message và Streamdown: JS khởi đầu 79,87 kB, CSS 4,83 kB, chunk Markdown tải lười 168,54 kB (các chunk nhỏ khác khoảng 0,45 kB). Tổng JS khi tải hết khoảng 248,86 kB; font không tính trong các số này.
+Kích thước build tham khảo (gzip): `main` trước PR nền JS 78,31 kB, CSS 1,57 kB; Streamdown ban đầu có chunk Markdown 168,55 kB. Sau khi loại `rehype-raw` khỏi bundle, chunk Markdown còn 119,42 kB; JS khởi đầu 79,89 kB, CSS 4,85 kB, các chunk nhỏ khoảng 0,45 kB. Font không tính trong các số này. Chunk được tải lười và tải trước khi ô nhập được focus.
+
+Phân tích module sau khi loại HTML thô (kích thước module trước minify/gzip, không cộng trực tiếp thành kích thước tải): Streamdown 135 kB, marked 73 kB, tailwind-merge 62 kB, micromark-core-commonmark 61 kB, mdast-util-to-markdown 38 kB, remend 37 kB. Không có module Shiki, KaTeX, Mermaid hay Cytoscape, cũng không có gói ngôn ngữ/theme tô mã. Streamdown còn mã tích hợp tô mã và sơ đồ; không cài plugin code/math/mermaid và điểm vào sơ đồ được thay bằng stub rỗng. `rehype-raw` được thay bằng module báo lỗi nếu vô tình gọi; chỉ dùng sanitize và harden. HTML thô và ảnh không được render.
+
+Phương án thử `react-markdown` + `remark-gfm` + `remend` cho chunk 59,13 kB gzip và qua cùng các kiểm thử Markdown/chat đã chạy, nhưng quyết định của dự án là giữ Streamdown. Phương án thử không được cài trong bản giao hàng.
 
 Tiêu chí PR 2: đổi riêng `design-tokens.css`, chụp màn hình chat thật ở hai chế độ và xác nhận không còn vùng nào giữ màu cũ; sau đó khôi phục token. Việc kiểm tra trang preview không thay thế kiểm tra này.
 
