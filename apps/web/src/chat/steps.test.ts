@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { BlockStart, CitationBlock, Event } from "../api/types";
+import type { BlockStart, Event } from "../api/types";
 import { runReducer, type RunAction } from "./reducer";
 import { initialRunState, type RunState } from "./runState";
-import { citedArticleCount, currentStep, hasRunningStep, stepGroup } from "./steps";
+import { currentStep, hasRunningStep, stepGroup } from "./steps";
 
 const META = { v: 1, run_id: "r", ts: "t" } as const;
 let seq = 1;
@@ -48,18 +48,5 @@ describe("currentStep", () => {
     const state = replay([["a", step("plan")], ["b", step("evaluate")]], ["a", "b"]);
     expect(currentStep(state)?.id).toBe("b");
     expect(hasRunningStep(state)).toBe(false);
-  });
-});
-
-describe("citedArticleCount", () => {
-  it("counts an article once however many clauses are cited", () => {
-    const cite = (clause: string | null): CitationBlock => ({
-      type: "citation",
-      law_id: "l",
-      article_no: 25,
-      clause_no: clause,
-    });
-    const state = replay([["a", cite("1")], ["b", cite("2")], ["c", { ...cite(null), article_no: 26 }]]);
-    expect(citedArticleCount(state)).toBe(2);
   });
 });

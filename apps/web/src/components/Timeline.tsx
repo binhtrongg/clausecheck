@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CheckIcon, CircleAlertIcon } from "lucide-react";
 import type { BlockNode, RunState, StepStatus } from "../chat/runState";
-import { citedArticleCount, currentStep, hasRunningStep, stepIds } from "../chat/steps";
+import { foundArticleCount, currentStep, hasRunningStep, stepIds } from "../chat/steps";
 import {
   ChainOfThought,
   ChainOfThoughtContent,
@@ -57,7 +57,7 @@ function Summary({ run, step, count }: { run: RunState; step: BlockNode; count: 
       </>
     );
   }
-  const articles = citedArticleCount(run);
+  const articles = foundArticleCount(run);
   return <span>{articles > 0 ? `Đã tra cứu ${articles} điều luật` : `Đã thực hiện ${count} bước`}</span>;
 }
 

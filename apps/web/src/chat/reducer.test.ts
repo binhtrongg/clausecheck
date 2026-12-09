@@ -255,7 +255,12 @@ describe("step labels and status", () => {
   function statusDelta(
     seq: number,
     id: string,
-    delta: { text: string; label?: string | null; step_status?: "running" | "done" | "error" | null },
+    delta: {
+      text: string;
+      label?: string | null;
+      step_status?: "running" | "done" | "error" | null;
+      article_ids?: number[] | null;
+    },
   ) {
     return { ...META, seq, type: "block_delta", id, delta: { type: "status", ...delta } } satisfies Event;
   }
@@ -334,5 +339,79 @@ describe("step labels and status", () => {
       { ...META, seq: 3, type: "error", code: "upstream_error", message: "x", retryable: true },
     ]);
     expect(state.blocks.a).toMatchObject({ open: false, stepStatus: "error" });
+  });
+});
+
+describe("articles found by the searches", () => {
+  const search = (kind: "search_law" | "get_article" | "plan") =>
+    ({ type: "step", kind, label: "x", status: "running" }) as const;
+
+  function afterSearches(...found: (number[] | null | undefined)[]): RunState {
+    const actions: RunAction[] = [RUN_START];
+    let seq = 1;
+    found.forEach((ids, index) => {
+      const id = `s${index}`;
+      actions.push(start(++seq, id, search("search_law")));
+      const delta = { text: "t", step_status: "done" as const, article_ids: ids };
+      actions.push({ ...META, seq: ++seq, type: "block_delta", id, delta: { type: "status", ...delta } });
+      actions.push(stop(++seq, id));
+    });
+    return replay(actions);
+  }
+
+  it("collects the articles of one search", () => {
+    expect([...afterSearches([35, 36]).foundArticleNos].sort()).toEqual([35, 36]);
+  });
+
+  it("joins two searches without counting an article twice", () => {
+    const state = afterSearches([35, 36], [36, 37]);
+    expect([...state.foundArticleNos].sort()).toEqual([35, 36, 37]);
+    expect(state.foundArticleNos.size).toBe(3);
+  });
+
+  it("counts nothing for an empty list, a null, or a payload without the field", () => {
+    expect(afterSearches([]).foundArticleNos.size).toBe(0);
+    expect(afterSearches(null).foundArticleNos.size).toBe(0);
+    expect(afterSearches(undefined).foundArticleNos.size).toBe(0);
+  });
+
+  it("does not count the articles of a step that ended in error", () => {
+    const state = replay([
+      RUN_START,
+      start(2, "a", search("search_law")),
+      {
+        ...META,
+        seq: 3,
+        type: "block_delta",
+        id: "a",
+        delta: { type: "status", text: "", step_status: "error", article_ids: [1, 2] },
+      },
+      stop(4, "a"),
+    ]);
+    expect(state.foundArticleNos.size).toBe(0);
+  });
+
+  it("takes get_article steps but not the ids of other kinds of step", () => {
+    const delta = (id: string, seq: number) =>
+      ({
+        ...META,
+        seq,
+        type: "block_delta",
+        id,
+        delta: { type: "status", text: "", step_status: "done", article_ids: [7] },
+      }) satisfies Event;
+    const state = replay([
+      RUN_START,
+      start(2, "a", search("plan")),
+      delta("a", 3),
+      start(4, "b", search("get_article")),
+      delta("b", 5),
+    ]);
+    expect([...state.foundArticleNos]).toEqual([7]);
+  });
+
+  it("keeps the set of the turn only: a new run starts empty", () => {
+    expect(afterSearches([1]).foundArticleNos.size).toBe(1);
+    expect(replay([RUN_START]).foundArticleNos.size).toBe(0);
   });
 });

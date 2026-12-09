@@ -12,7 +12,7 @@ const META = { v: 1, run_id: "r", ts: "t" } as const;
 
 type Item =
   | { start: BlockStart["block"]; id: string }
-  | { id: string; done: { label: string; text: string; status?: "done" | "error" } };
+  | { id: string; done: { label: string; text: string; status?: "done" | "error"; ids?: number[] | null } };
 
 /** A run built from steps; a step with no `done` item is still running. */
 function runOf(items: Item[], finish = false): RunState {
@@ -23,13 +23,13 @@ function runOf(items: Item[], finish = false): RunState {
       actions.push({ ...META, seq: ++seq, type: "block_start", id: item.id, block: item.start });
       continue;
     }
-    const { label, text, status = "done" } = item.done;
+    const { label, text, status = "done", ids } = item.done;
     actions.push({
       ...META,
       seq: ++seq,
       type: "block_delta",
       id: item.id,
-      delta: { type: "status", text, label, step_status: status },
+      delta: { type: "status", text, label, step_status: status, article_ids: ids },
     } satisfies Event);
     actions.push({ ...META, seq: ++seq, type: "block_stop", id: item.id });
   }
@@ -56,24 +56,46 @@ describe("Timeline, closed", () => {
     expect(screen.queryByText("Phân tích xong")).not.toBeInTheDocument();
   });
 
-  it("summarises a finished run by the articles it cited", () => {
-    const run = runOf(
-      [
-        ...FINISHED,
-        { id: "c", start: { type: "citation", law_id: "l", article_no: 36, clause_no: null } },
-        { id: "d", start: { type: "citation", law_id: "l", article_no: 35, clause_no: null } },
-      ],
-      true,
-    );
-    render(<Timeline run={run} />);
-    expect(screen.getByRole("button")).toHaveTextContent("Đã tra cứu 2 điều luật");
+  function searchesFinding(...found: (number[] | null | undefined)[]): Item[] {
+    return found.flatMap((ids, index): Item[] => [
+      { id: `s${index}`, start: SEARCH },
+      { id: `s${index}`, done: { label: "Tìm được", text: "Điều", ids } },
+    ]);
+  }
+
+  it("summarises a finished run by the articles the searches found, once each", () => {
+    render(<Timeline run={runOf(searchesFinding([35, 36], [36, 37]), true)} />);
+    expect(screen.getByRole("button")).toHaveTextContent("Đã tra cứu 3 điều luật");
     expect(screen.getByRole("button")).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("falls back to the number of steps when no article was cited", () => {
-    render(<Timeline run={runOf(FINISHED, true)} />);
+  it("uses the same sentence for a single article", () => {
+    render(<Timeline run={runOf(searchesFinding([36]), true)} />);
+    expect(screen.getByRole("button")).toHaveTextContent("Đã tra cứu 1 điều luật");
+  });
+
+  it("counts many articles", () => {
+    const ids = Array.from({ length: 24 }, (_, index) => index + 1);
+    render(<Timeline run={runOf(searchesFinding(ids), true)} />);
+    expect(screen.getByRole("button")).toHaveTextContent("Đã tra cứu 24 điều luật");
+  });
+
+  it("does not count the articles the answer cites", () => {
+    const cited: Item = {
+      id: "c",
+      start: { type: "citation", law_id: "l", article_no: 36, clause_no: null },
+    };
+    render(<Timeline run={runOf([...FINISHED, cited], true)} />);
     expect(screen.getByRole("button")).toHaveTextContent("Đã thực hiện 2 bước");
   });
+
+  it.each([[[]], [null], [undefined]])(
+    "falls back to the number of steps when the searches found %s",
+    (ids) => {
+      render(<Timeline run={runOf(searchesFinding(ids, ids), true)} />);
+      expect(screen.getByRole("button")).toHaveTextContent("Đã thực hiện 2 bước");
+    },
+  );
 
   it("renders nothing when the run has no steps", () => {
     const { container } = render(<Timeline run={initialRunState} />);

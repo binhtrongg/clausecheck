@@ -1,4 +1,5 @@
 import type { BlockDelta, BlockStart, BlockStop, Event } from "../api/types";
+import { stepGroup } from "./steps";
 import type { BlockNode, BlockSpec, RunState, StepStatus } from "./runState";
 import { initialRunState } from "./runState";
 
@@ -61,13 +62,17 @@ function applyDelta(state: RunState, event: BlockDelta): RunState {
     case "text_delta":
       if (block.spec.type !== "text") return withViolation(state, `text_in_${block.spec.type}`);
       return updateBlock(state, block.id, { text: block.text + delta.text });
-    case "status":
-      // label and step_status are absent from older servers: then only the detail changes.
-      return updateBlock(state, block.id, {
+    case "status": {
+      // label, step_status and article_ids are absent from older servers: then only the
+      // detail changes.
+      const found = delta.step_status === "error" || stepGroup(block) !== "search" ? null : delta.article_ids;
+      const next = updateBlock(state, block.id, {
         detail: delta.text,
         label: delta.label ?? block.label,
         stepStatus: delta.step_status ?? block.stepStatus,
       });
+      return found ? { ...next, foundArticleNos: new Set([...state.foundArticleNos, ...found]) } : next;
+    }
     case "args_delta":
       return updateBlock(state, block.id, { args: block.args + delta.text });
   }
