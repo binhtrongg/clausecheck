@@ -375,3 +375,35 @@ button:disabled {
     border-right: 1px solid var(--color-border);
   }
 }
+
+.skip-link {
+  position: absolute;
+  left: -999px;
+}
+
+.skip-link:focus {
+  left: var(--space);
+  top: var(--space);
+  z-index: 20;
+  padding: 0.5rem 0.75rem;
+  background: var(--color-surface);
+  border: 2px solid var(--color-accent);
+}
+
+.article-panel:focus {
+  outline: none;
+}
+
+@media (pointer: coarse) {
+  /* Comfortable touch targets on phones. */
+  button,
+  .login-link {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+  }
+}

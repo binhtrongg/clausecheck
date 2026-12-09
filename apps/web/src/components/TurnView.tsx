@@ -31,11 +31,12 @@ export function TurnView({ turn, isLast, canRetry, onRetry, onOpenCitation }: Pr
   return (
     <article className="turn">
       {turn.question !== "" && <p className="bubble bubble-user">{turn.question}</p>}
-      <div
-        className="bubble bubble-assistant"
-        aria-live="polite"
-        aria-busy={run.status === "running"}
-      >
+      {/* One short announcement per turn instead of a live region over the streaming text. */}
+      <p className="visually-hidden" role="status">
+        {run.status === "running" ? "Đang trả lời…" : ""}
+        {run.status === "complete" ? "Đã trả lời xong." : ""}
+      </p>
+      <div className="bubble bubble-assistant" aria-busy={run.status === "running"}>
         <Timeline run={run} />
         {text !== "" && (
           <AnswerText text={text} citations={cited} onOpenCitation={onOpenCitation} />
