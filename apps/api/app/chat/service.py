@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from agent.answer import Answer, AnswerPipeline
+from agent.context import RunContext
 from app.auth.subject import Subject
 from app.chat.outcome import attachment_texts, error_code, message_status
 from app.chat.screening import Screened, Screener
@@ -206,8 +207,7 @@ class ChatService:
                     screened.question,
                     emitter,
                     screened.history,
-                    screened.restore,
-                    screened.attachments,
+                    RunContext(screened.restore, screened.attachments, screened.flags),
                 )
         except TimeoutError:
             logger.error(
@@ -293,6 +293,7 @@ class ChatService:
             tokens_out=run.usage.output_tokens,
             created_at=run.started_at,
             tool_calls=len(search.tool_calls) if search else 0,
+            intent=search.intent if search else None,
         )
         await self._deps.run_log.record(record)
         # Money was spent even when the run failed or was cancelled.

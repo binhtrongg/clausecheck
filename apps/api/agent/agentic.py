@@ -5,8 +5,9 @@ import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from itertools import zip_longest
-from typing import Literal
+from typing import Literal, Protocol
 
+from agent.context import SearchContext
 from agent.graph import SearchLimits, SearchState, build_search_graph
 from agent.planner_prompt import PlanPromptVersion, plan_prompt
 from agent.progress import PlanFinished, PlanStarted, Progress, ToolFinished, ToolStarted
@@ -40,6 +41,8 @@ class SearchOutcome:
     stop_reason: StopReason
     # Texts of the calculators' results, which the answer must use as they are.
     calculations: tuple[str, ...] = ()
+    # What the planner took the question to be; None for the tool-calling loop.
+    intent: str | None = None
     # Set when nothing was found because the search was cut short: dense search was used.
     used_fallback: bool = False
 
@@ -111,6 +114,14 @@ def merge_articles(results: Sequence[Sequence[RetrievedArticle]]) -> list[Retrie
     return list(merged.values())
 
 
+class SearchStrategy(Protocol):
+    """What the answer pipeline needs of a search: the tool loop and the planner both fit."""
+
+    async def search(
+        self, question: str, emitter: RunEmitter, context: SearchContext | None = None
+    ) -> SearchOutcome: ...
+
+
 class AgenticSearch:
     def __init__(
         self,
@@ -130,7 +141,10 @@ class AgenticSearch:
         self._fallback = fallback
         self._fallback_top_k = fallback_top_k
 
-    async def search(self, question: str, emitter: RunEmitter) -> SearchOutcome:
+    async def search(
+        self, question: str, emitter: RunEmitter, context: SearchContext | None = None
+    ) -> SearchOutcome:
+        """`context` is for the planner; this loop reads only the question."""
         run = _Run(emitter)
         failure = await self._drive(question, run)
         articles = merge_articles([result.articles for result in run.found])

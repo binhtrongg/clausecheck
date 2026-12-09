@@ -4,11 +4,13 @@ from dataclasses import dataclass
 
 from adapters.bm25 import BM25Index, syllables
 from adapters.fakes.sparse_index import InMemorySparseIndex
-from agent.agentic import AgenticSearch
+from agent.agentic import AgenticSearch, SearchStrategy
 from agent.amendments import PendingAmendments, load_pending
 from agent.answer import AnswerPipeline
 from agent.calc.tools import build_calc_tools
 from agent.graph import SearchLimits
+from agent.planned_search import PlannedSearch
+from agent.planner import Planner, PlannerSettings
 from agent.rewrite import QueryRewriter
 from agent.tools import GetArticleTool, SearchLawTool, Tool
 from app.config import Settings
@@ -56,11 +58,13 @@ def _retriever(
 
 def build_agent(
     settings: Settings, llm: ToolLLMClient, dense: Retriever, catalog: ChunkCatalog
-) -> AgenticSearch | None:
+) -> SearchStrategy | None:
     """Also used by the eval, to build prompt variants over one container's adapters."""
-    if settings.calc_tools and not settings.agentic:
-        raise ValueError("calc_tools needs agentic search, which offers the tools")
-    if not settings.agentic:
+    if settings.calc_tools and not (settings.agentic or settings.planner):
+        raise ValueError("calc_tools needs agentic search or the planner, which offer the tools")
+    if settings.planner_supplement and not (settings.planner and settings.agentic):
+        raise ValueError("planner_supplement needs both planner and agentic")
+    if not (settings.agentic or settings.planner):
         return None
     plain = settings.retrieval_mode == "dense" and settings.reranker_provider == "none"
     if not plain or settings.rewrite_mode != "off":
@@ -81,14 +85,38 @@ def build_agent(
         max_seconds=settings.agent_max_seconds,
         preview_chars=settings.agent_preview_chars,
     )
-    return AgenticSearch(
+    loop = (
+        AgenticSearch(
+            llm,
+            tools,
+            dense,
+            fallback_top_k=settings.top_k,
+            limits=limits,
+            prompt_version=settings.agent_prompt_version,
+            with_calc=settings.calc_tools,
+        )
+        if settings.agentic
+        else None
+    )
+    if not settings.planner:
+        return loop
+    planner = Planner(
         llm,
+        PlannerSettings(
+            law_ids=(settings.law_id,),
+            max_queries=settings.planner_max_queries,
+            history_messages=settings.planner_history_messages,
+            history_chars=settings.planner_history_chars,
+        ),
+    )
+    return PlannedSearch(
+        planner,
         tools,
         dense,
+        law_ids=frozenset({settings.law_id}),
+        max_queries=settings.planner_max_queries,
         fallback_top_k=settings.top_k,
-        limits=limits,
-        prompt_version=settings.agent_prompt_version,
-        with_calc=settings.calc_tools,
+        supplement=loop if settings.planner_supplement else None,
     )
 
 

@@ -1,0 +1,38 @@
+"""What a run carries besides the question: the user's side of the request."""
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+
+from agent.attachments import AttachmentText
+from ports.llm_client import ChatMessage
+
+
+@dataclass(frozen=True)
+class RunContext:
+    # Undoes the masking in the answer; None when nothing was masked.
+    restore: Callable[[str], str] | None = None
+    # Masked text of the attachments. Only the answer step reads it.
+    attachments: tuple[AttachmentText, ...] = ()
+    # Rule codes of the guard. Codes only, never the text that matched.
+    flags: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class AttachmentMeta:
+    """All the planner may know of a file: that it exists, and how big."""
+
+    pages: int
+    tokens: int
+
+
+@dataclass(frozen=True)
+class SearchContext:
+    history: Sequence[ChatMessage]
+    attachments: tuple[AttachmentMeta, ...]
+    flags: tuple[str, ...]
+
+
+def attachment_meta(attachments: Sequence[AttachmentText]) -> tuple[AttachmentMeta, ...]:
+    return tuple(
+        AttachmentMeta(len(a.pages), sum(len(p.text) for p in a.pages)) for a in attachments
+    )

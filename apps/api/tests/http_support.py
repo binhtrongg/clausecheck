@@ -1,14 +1,14 @@
 """A real app whose pipeline is replaced by a quick fake, and a client for it."""
 
 import asyncio
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 
 import httpx
 import pytest
 from fastapi import FastAPI
 
 from agent.answer import Answer
-from agent.attachments import AttachmentText
+from agent.context import RunContext
 from app.composition.container import Container
 from app.config import Settings
 from app.main import create_app
@@ -31,8 +31,7 @@ def chat_app(
         question: str,
         emitter: RunEmitter,
         history: Sequence[ChatMessage] = (),
-        restore: Callable[[str], str] | None = None,
-        attachments: Sequence[AttachmentText] = (),
+        context: RunContext | None = None,
     ) -> Answer:
         await emitter.run_start()
         if gate is not None and not gate.is_set():
