@@ -44,6 +44,10 @@ class Settings(BaseSettings):
     generator_provider: Literal["fake", "deepseek"] = "fake"
     generator_base_url: str = "https://api.deepseek.com"
     generator_model: str = "deepseek-flash"
+    # Reasoning effort of the steps that choose tools (the planner). DeepSeek reasons by default
+    # (`reasoning_effort` omitted = on); "none" turns it off, "low" limits it. Off until the
+    # measurement on the dev set shows the quality does not drop.
+    tool_step_reasoning: Literal["default", "none", "low"] = "default"
     generator_max_output_tokens: int = Field(default=4000, gt=0)  # includes reasoning tokens
 
     ocr_provider: Literal["fake", "deepseek", "tesseract"] = "fake"
@@ -69,7 +73,9 @@ class Settings(BaseSettings):
     judge_model: str = "gpt-oss-120b"
     judge_usd_per_mtok_input: float = 0.35
     judge_usd_per_mtok_output: float = 0.75
-    judge_max_output_tokens: int = Field(default=3000, gt=0)  # includes reasoning tokens
+    # Includes the judge's reasoning tokens. 3000 cut two replies short (q061, q306: reasoning
+    # used it all), so 6000; the judge prompt (judge-v2) is not changed by this.
+    judge_max_output_tokens: int = Field(default=6000, gt=0)
     judge_min_interval_s: float = 12.5  # the trial tier allows 5 requests a minute
     max_judge_usd: float = 0.1  # for all judge work, kept in its own ledger
     judge_ledger_file: Path | None = Path("../../data/cache/judge_usage.json")
@@ -207,13 +213,20 @@ class Settings(BaseSettings):
     # Send the answer to the user while the model writes it. Citations are checked at the end,
     # so an answer that cannot be verified is marked, not replaced.
     streaming: bool = True
-    # Characters per token, to estimate the cost of a stream that ends before the provider has
-    # counted its tokens. 2.3 for Vietnamese with diacritics; an estimate only, not yet checked
-    # against the provider's counts (the log compares them). Real counts always win.
+    # To estimate the cost of a stream that ends before the provider has counted its tokens.
+    # Characters per token for the prompt, and for the text sent; 2.3 for Vietnamese with
+    # diacritics, not checked against a tokenizer (the log compares them with real counts).
     llm_chars_per_token: float = Field(default=2.3, gt=0)
+    llm_output_chars_per_token: float = Field(default=2.3, gt=0)
+    # Counted output tokens over the tokens of the text sent, because the model also reasons
+    # without sending it. 2.63 is the first measurement (28 streamed calls, dev set,
+    # 12/2026); the real figure depends on the question and the model, so keep measuring it.
+    llm_reasoning_token_factor: float = Field(default=2.63, ge=1)
     # Offers calc_severance, calc_overtime and calc_leave to the planner. Needs `agentic`.
     calc_tools: bool = False
     agent_max_tool_calls: int = Field(default=3, gt=0)
+    # Calculator calls, apart from the search calls above.
+    agent_max_calc_calls: int = Field(default=2, ge=0)
     agent_search_top_k: int = Field(default=5, gt=0)  # articles per search_law call
     agent_max_refs: int = Field(default=3, ge=0)  # referenced articles per get_article call
     agent_max_planner_tokens: int = Field(default=30_000, gt=0)

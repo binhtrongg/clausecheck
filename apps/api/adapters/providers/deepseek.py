@@ -4,6 +4,7 @@ import base64
 import logging
 import math
 from collections.abc import AsyncIterator, Sequence
+from dataclasses import dataclass
 from typing import Literal
 
 from pydantic import BaseModel
@@ -34,7 +35,21 @@ from ports.vision_ocr import PageText
 logger = logging.getLogger(__name__)
 
 # Only to estimate the cost of a stream that ended before the provider counted its tokens.
-DEFAULT_CHARS_PER_TOKEN = 2.3
+
+
+@dataclass(frozen=True)
+class TokenEstimate:
+    """How a stream that ends before the provider counted is priced.
+
+    Output tokens include the reasoning the model does not send: `reasoning_factor` is the
+    measured ratio of counted to sent-text tokens. Input and output have their own ratio.
+    """
+
+    input_chars_per_token: float = 2.3
+    output_chars_per_token: float = 2.3
+    reasoning_factor: float = 2.63
+
+
 OCR_PROMPT = "Chép lại nguyên văn toàn bộ chữ trong ảnh, không thêm gì."
 IMAGE_TYPES = frozenset({"image/png", "image/jpeg", "image/webp", "image/gif"})
 
@@ -89,6 +104,8 @@ class _Request(BaseModel):
     temperature: float = 0.0
     # tool_choice is never sent: with "none" the model writes its call markup into the text.
     tools: list[_Tool] | None = None
+    # How much the model reasons before it answers; absent means the provider's default (on).
+    reasoning_effort: Literal["none", "low"] | None = None
     stream: bool | None = None
     stream_options: StreamOptions | None = None
 
@@ -126,9 +143,11 @@ class DeepSeekChat:
         model_id: str,
         price: TokenPrice,
         max_output_tokens: int,
-        chars_per_token: float = DEFAULT_CHARS_PER_TOKEN,
+        estimate: TokenEstimate = TokenEstimate(),
+        tool_step_reasoning: Literal["none", "low"] | None = None,
     ) -> None:
-        self._chars_per_token = chars_per_token
+        self._estimate = estimate
+        self._tool_step_reasoning = tool_step_reasoning
         self._http = http
         self._meter = meter
         self._clock = clock
@@ -139,8 +158,14 @@ class DeepSeekChat:
 
     async def send(self, messages: list[_Message], tools: list[_Tool] | None = None) -> LLMResponse:
         self._meter.check()
+        # Only the steps that choose tools get the lower effort; the answer is written as before.
+        effort = self._tool_step_reasoning if tools else None
         request = _Request(
-            model=self.model_id, messages=messages, max_tokens=self._max_tokens, tools=tools
+            model=self.model_id,
+            messages=messages,
+            max_tokens=self._max_tokens,
+            tools=tools,
+            reasoning_effort=effort,
         )
         response = await self._http.post(self._url, request, _Response)
         usage = response.usage
@@ -193,9 +218,12 @@ class DeepSeekChat:
 
     def _book_stream(self, state: StreamState, prompt_chars: int, sent_chars: int) -> StreamEnd:
         # Rounded up, so the estimate errs on the side of the cap.
+        figures = self._estimate
         guess = StreamUsage(
-            prompt_tokens=math.ceil(prompt_chars / self._chars_per_token),
-            completion_tokens=math.ceil(sent_chars / self._chars_per_token),
+            prompt_tokens=math.ceil(prompt_chars / figures.input_chars_per_token),
+            completion_tokens=math.ceil(
+                sent_chars / figures.output_chars_per_token * figures.reasoning_factor
+            ),
         )
         usage = state.usage
         estimated = usage is None
@@ -205,13 +233,16 @@ class DeepSeekChat:
         else:
             # Both numbers, so that the factor can be checked against real counts over time.
             logger.info(
-                "%s: tokens estimated %d in, %d out; counted %d in, %d out (chars/token %.2f)",
+                "%s: tokens estimated %d in, %d out; counted %d in, %d out "
+                "(chars/token %.2f in, %.2f out, reasoning x%.2f)",
                 self.model_id,
                 guess.prompt_tokens,
                 guess.completion_tokens,
                 usage.prompt_tokens,
                 usage.completion_tokens,
-                self._chars_per_token,
+                figures.input_chars_per_token,
+                figures.output_chars_per_token,
+                figures.reasoning_factor,
             )
         multiplier = self._price.multiplier(self._clock.now())
         cost = self._price.cost(usage.prompt_tokens, usage.completion_tokens, multiplier)

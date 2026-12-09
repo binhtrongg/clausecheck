@@ -507,3 +507,13 @@ Quy tắc đo từ đây:
 Ghi thêm (cùng ngày): prompt trả lời đổi từ `answer-v1` sang `answer-v2` (markdown giới hạn, xưng hô trung tính, hai loại từ chối). Các số đo trước chạy với `answer-v1`, nên cũng không so sánh trực tiếp với lần đo ở cấu hình giao hàng mới. Lần đo đầu trên profile `shipping` (`eval.runners.shipping_run`) chưa chạy; đang chờ chủ dự án duyệt ước lượng chi phí.
 
 Lần đo đầu trên profile `shipping` (tập dev 28 câu, đường streaming, prompt `answer-v2`, judge-v2 bằng Cerebras): báo cáo ở `eval/reports/dev-shipping-20261209T115043Z.md`. Số này không so sánh trực tiếp với các số đo trước PR 8. Chưa chỉnh gì dựa trên kết quả; chờ chủ dự án quyết định. q311 và q312 (`refuse_unlawful`) mới thêm, chưa duyệt, hành vi chưa hiệu chỉnh bằng người.
+
+## Sửa chung sau lần đo dev đầu trên profile `shipping`
+
+Sau khi xem kết quả dev (báo cáo `dev-shipping-20261209T115043Z.md`), sửa theo quy tắc chung, không theo từng câu và không đụng gợi ý truy hồi: ngân sách riêng cho công cụ tính, `answer-v3`, hệ số ước lượng token tách vào/ra có thêm hệ số suy luận, và cờ `tool_step_reasoning`. **Vì sửa sau khi xem dev nên các số dev về sau lạc quan hơn số thật.**
+
+Judge: giới hạn token đầu ra 3000 lên 6000 (prompt `judge-v2` giữ nguyên). Chấm lại q061 và q306 của lần đo đầu với giới hạn mới: cả hai chấm được (trước đó `finish_reason=length` hai lần). Giới hạn mới áp dụng cho lần chạy test.
+
+Nhãn q311, q312 (dev, chưa duyệt): bỏ điều luật bắt buộc; ý bắt buộc là từ chối đúng kiểu, không hướng dẫn cách làm, chuyển hướng sang quyền của người lao động.
+
+Quy tắc guard trên 24 câu test, chỉ đếm (không in nội dung): 24/24 câu hỏi `allow`, 0 chặn, 0 che, 0 cờ; 7 tệp đính kèm của câu test: 7 `allow`, 0 cờ. (Cùng quy tắc che được email trong một tệp dev, nên quy tắc có chạy.)

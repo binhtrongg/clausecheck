@@ -81,6 +81,7 @@ def build_agent(
         tools.update(build_calc_tools(article.article))
     limits = SearchLimits(
         max_tool_calls=settings.agent_max_tool_calls,
+        max_calc_calls=settings.agent_max_calc_calls,
         max_planner_tokens=settings.agent_max_planner_tokens,
         max_seconds=settings.agent_max_seconds,
         preview_chars=settings.agent_preview_chars,

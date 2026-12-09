@@ -35,16 +35,23 @@ Chỉ thêm câu hỏi phụ nào thật sự liên quan tới câu hỏi.""",
 
 
 _CALC_USE = """\
-Với câu hỏi cần tính số tiền hoặc số ngày, gọi công cụ calc_* với đúng số liệu người dùng đã nêu,
-đừng tự tính. Thiếu số liệu thì không gọi công cụ tính; vẫn tra điều luật liên quan."""
+Câu hỏi nào đã nêu số liệu và hỏi số tiền hoặc số ngày thì PHẢI gọi công cụ calc_* với đúng số
+liệu người dùng đã nêu; đừng tự tính. Lượt gọi calc_* không tính vào giới hạn tìm kiếm ở trên
+(tối đa {max_calc_calls} lần riêng). Thiếu số liệu thì không gọi công cụ tính; vẫn tra điều luật
+liên quan."""
 
 
-def plan_prompt(version: PlanPromptVersion, max_tool_calls: int, with_calc: bool = False) -> str:
+def plan_prompt(
+    version: PlanPromptVersion,
+    max_tool_calls: int,
+    with_calc: bool = False,
+    max_calc_calls: int = 2,
+) -> str:
     parts = (
         _ROLE,
         _GUIDANCE[version],
         _TOOL_USE.format(max_tool_calls=max_tool_calls),
-        _CALC_USE if with_calc else "",
+        _CALC_USE.format(max_calc_calls=max_calc_calls) if with_calc else "",
     )
     return "\n\n".join(part for part in parts if part)
 

@@ -4,6 +4,7 @@ import json
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Literal
 
 import httpx
 import pytest
@@ -178,3 +179,34 @@ async def test_tool_calls_use_the_openai_shape_both_ways() -> None:
     llm = DeepSeekLLM(_chat(handler, _meter()))
     response = await llm.choose_tools(history, [ToolSpec("f", "d", {"type": "object"})])
     assert response.tool_calls == (ToolCall("c2", "f", "{}"),)
+
+
+@pytest.mark.parametrize("effort", [None, "none", "low"])
+async def test_reasoning_effort_is_sent_only_with_tools_and_only_when_set(
+    effort: Literal["none", "low"] | None,
+) -> None:
+    seen: list[dict[str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content))
+        usage = {"prompt_tokens": 1, "completion_tokens": 1}
+        return httpx.Response(
+            200, json={"choices": [{"message": {"content": "ok"}}], "usage": usage}
+        )
+
+    chat = DeepSeekChat(
+        _http(handler),
+        _meter(),
+        FixedClock(OFF_PEAK),
+        base_url="http://ds",
+        model_id="m",
+        price=PRICE,
+        max_output_tokens=9,
+        tool_step_reasoning=effort,
+    )
+    llm = DeepSeekLLM(chat)
+    await llm.choose_tools([ChatMessage(role="user", content="q")], [ToolSpec("f", "d", {})])
+    await llm.complete([ChatMessage(role="user", content="q")])
+    with_tools, without_tools = seen
+    assert with_tools.get("reasoning_effort") == effort
+    assert "reasoning_effort" not in without_tools

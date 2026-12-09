@@ -14,6 +14,7 @@ import argparse
 import asyncio
 import logging
 import re
+from typing import Literal
 
 from adapters.providers.usage import Caps
 from agent.attachments import AttachmentText
@@ -60,9 +61,17 @@ class _TokenLines(logging.Handler):
             )
 
 
-def shipping_settings() -> Settings:
+def shipping_settings(
+    planner: bool = False, tool_reasoning: Literal["default", "none", "low"] = "default"
+) -> Settings:
     # Memory store: the index is rebuilt from the cached embeddings, the server's is not touched.
-    settings = Settings(profile="shipping", vector_store="memory", max_session_usd=SESSION_CAP_USD)
+    settings = Settings(
+        profile="shipping",
+        vector_store="memory",
+        max_session_usd=SESSION_CAP_USD,
+        planner=planner,
+        tool_step_reasoning=tool_reasoning,
+    )
     if "fake" in (settings.embedder_provider, settings.generator_provider):
         raise SystemExit("refusing to measure fake adapters: set the real providers")
     return settings
@@ -113,7 +122,7 @@ async def _one(container: Container, question: DevQuestion) -> QuestionResult:
     return result
 
 
-async def run(settings: Settings, questions: list[DevQuestion], max_usd: float) -> Report:
+async def run(settings: Settings, questions: list[DevQuestion], max_usd: float, tag: str) -> Report:
     caps = Caps(max_usd, settings.max_session_usd, settings.max_daily_neurons)
     container = build_container(settings, caps)
     await index_law(
@@ -124,7 +133,7 @@ async def run(settings: Settings, questions: list[DevQuestion], max_usd: float) 
         law_id=settings.law_id,
     )
     stamp = f"{container.clock.now():%Y%m%dT%H%M%SZ}"
-    lines = REPORTS_DIR / f"dev-shipping-{stamp}.jsonl"
+    lines = REPORTS_DIR / f"dev-shipping-{tag}-{stamp}.jsonl"
     results: list[QuestionResult] = []
     for question in questions:
         results.append(await _one(container, question))
@@ -137,7 +146,10 @@ async def run(settings: Settings, questions: list[DevQuestion], max_usd: float) 
 
 def _report(container: Container, settings: Settings, results: list[QuestionResult]) -> Report:
     config = _config(container, settings)
-    config.agent = f"shipping profile: {settings.agent_prompt_version}, calc_tools"
+    config.agent = (
+        f"shipping profile, planner={settings.planner}, "
+        f"tool_step_reasoning={settings.tool_step_reasoning}: {settings.agent_prompt_version}"
+    )
     answers = [r.answer for r in results if r.answer]
     meter = container.meter
     usage = Usage(
@@ -166,10 +178,13 @@ def main() -> None:
     parser.add_argument("--run", action="store_true", help="really call the providers")
     parser.add_argument("--max-usd", type=float, default=HARD_CAP_USD)
     parser.add_argument("--skip-group", action="append", default=[], help="e.g. C")
+    parser.add_argument("--planner", action="store_true", help="the single-call planner on")
+    parser.add_argument("--tool-reasoning", choices=["default", "none", "low"], default="default")
+    parser.add_argument("--tag", default="agentic", help="name part of the saved report")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    settings = shipping_settings()
+    settings = shipping_settings(args.planner, args.tool_reasoning)
     questions = dev_questions(set(args.skip_group))
     found = estimate(
         len(questions),
@@ -184,8 +199,8 @@ def main() -> None:
         return
     if not found.within_cap:
         raise SystemExit("the estimate is over the hard cap; nothing was called")
-    report = asyncio.run(run(settings, questions, found.cap_usd))
-    path = REPORTS_DIR / f"dev-shipping-{report.started_at:%Y%m%dT%H%M%SZ}.json"
+    report = asyncio.run(run(settings, questions, found.cap_usd, args.tag))
+    path = REPORTS_DIR / f"dev-shipping-{args.tag}-{report.started_at:%Y%m%dT%H%M%SZ}.json"
     path.write_text(report.model_dump_json(indent=2) + "\n", encoding="utf-8")
     logger.info("saved %s, %.4f USD", path.name, report.usage.cost_usd)
 

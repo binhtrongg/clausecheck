@@ -103,4 +103,11 @@ def test_nothing_that_varies_is_in_the_system_prompt() -> None:
 
 
 def test_the_prompt_version_names_this_prompt() -> None:
-    assert PROMPT_VERSION == "answer-v2"
+    assert PROMPT_VERSION == "answer-v3"
+
+
+def test_a_refusal_stops_after_the_reason_and_a_partial_answer_names_the_gap() -> None:
+    assert "thì dừng sau lý do" in SYSTEM_PROMPT
+    assert "Không kể thêm nội dung" in SYSTEM_PROMPT
+    assert "không dùng giọng khẳng định tuyệt đối" in SYSTEM_PROMPT
+    assert "phần nào chưa có căn cứ" in SYSTEM_PROMPT
