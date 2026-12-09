@@ -122,7 +122,13 @@ async def _one(container: Container, question: DevQuestion) -> QuestionResult:
     return result
 
 
-async def run(settings: Settings, questions: list[DevQuestion], max_usd: float, tag: str) -> Report:
+async def run(
+    settings: Settings,
+    questions: list[DevQuestion],
+    max_usd: float,
+    tag: str,
+    split: str = "dev",
+) -> Report:
     caps = Caps(max_usd, settings.max_session_usd, settings.max_daily_neurons)
     container = build_container(settings, caps)
     await index_law(
@@ -133,7 +139,7 @@ async def run(settings: Settings, questions: list[DevQuestion], max_usd: float, 
         law_id=settings.law_id,
     )
     stamp = f"{container.clock.now():%Y%m%dT%H%M%SZ}"
-    lines = REPORTS_DIR / f"dev-shipping-{tag}-{stamp}.jsonl"
+    lines = REPORTS_DIR / f"{split}-shipping-{tag}-{stamp}.jsonl"
     results: list[QuestionResult] = []
     for question in questions:
         results.append(await _one(container, question))
@@ -141,11 +147,14 @@ async def run(settings: Settings, questions: list[DevQuestion], max_usd: float, 
         with lines.open("a", encoding="utf-8") as out:
             out.write(results[-1].model_dump_json() + "\n")
         logger.info("%s done, %.4f USD so far", question.id, container.meter.run.cost_usd)
-    return _report(container, settings, results)
+    return _report(container, settings, results, split)
 
 
-def _report(container: Container, settings: Settings, results: list[QuestionResult]) -> Report:
+def _report(
+    container: Container, settings: Settings, results: list[QuestionResult], split: str
+) -> Report:
     config = _config(container, settings)
+    config.split = split
     config.agent = (
         f"shipping profile, planner={settings.planner}, "
         f"tool_step_reasoning={settings.tool_step_reasoning}: {settings.agent_prompt_version}"

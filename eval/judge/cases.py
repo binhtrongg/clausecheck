@@ -67,13 +67,15 @@ def _lines(path: Path) -> list[str]:
 
 
 class CaseSource:
-    """Dev questions only: asking for any other id is an error."""
+    """Dev questions only, unless the frozen test run asks for its split; others are an error."""
 
-    def __init__(self, report_file: Path, golden_dir: Path = GOLDEN_DIR) -> None:
+    def __init__(
+        self, report_file: Path, golden_dir: Path = GOLDEN_DIR, split: str = "dev"
+    ) -> None:
         self.report = Report.model_validate_json(report_file.read_text(encoding="utf-8"))
         self.results = {r.id: r for r in self.report.results}
         rows = [_QuestionRow.model_validate_json(x) for x in _lines(golden_dir / "questions.jsonl")]
-        self.questions = {row.id: row for row in rows if row.split == "dev"}
+        self.questions = {row.id: row for row in rows if row.split == split}
         self._labels = {
             label_id: _Label.model_validate_json(line)
             for line in _lines(golden_dir / "labels.jsonl")
@@ -84,7 +86,7 @@ class CaseSource:
 
     def result(self, question_id: str) -> QuestionResult:
         if question_id not in self.questions:
-            raise ValueError(f"{question_id} is not a dev question")
+            raise ValueError(f"{question_id} is not in the split of this report")
         return self.results[question_id]
 
     def _cited(self, citations: Sequence[str], ungrounded: Sequence[int]) -> list[CitedArticle]:
