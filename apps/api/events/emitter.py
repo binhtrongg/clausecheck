@@ -12,6 +12,7 @@ from events.schema import (
     Delta,
     ErrorCode,
     ErrorEvent,
+    QuotaUpdate,
     RunDelta,
     RunStart,
     RunStop,
@@ -33,9 +34,15 @@ class RunEmitter:
         self._seq += 1
         return self._seq, self._clock.now()
 
-    async def run_start(self) -> None:
+    async def run_start(self, conversation_id: str | None = None) -> None:
         seq, ts = self._next()
-        await self._sink.emit(RunStart(run_id=self.run_id, seq=seq, ts=ts))
+        await self._sink.emit(
+            RunStart(run_id=self.run_id, seq=seq, ts=ts, conversation_id=conversation_id)
+        )
+
+    async def quota_update(self, remaining: int) -> None:
+        seq, ts = self._next()
+        await self._sink.emit(QuotaUpdate(run_id=self.run_id, seq=seq, ts=ts, remaining=remaining))
 
     async def run_stop(self, usage: Usage) -> None:
         seq, ts = self._next()

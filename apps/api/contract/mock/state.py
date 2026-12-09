@@ -1,0 +1,68 @@
+"""In-memory data of the mock server, and who is calling it."""
+
+import uuid
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from typing import Annotated
+
+from fastapi import Cookie, Depends, Request
+
+from contract.models import ApiErrorCode, Conversation, Document
+
+SESSION_COOKIE = "mock_session"
+USER = "user"
+GUEST = "guest"
+RETENTION = {GUEST: timedelta(days=7), USER: timedelta(days=30)}
+
+
+class ApiError(Exception):
+    def __init__(self, status: int, code: ApiErrorCode) -> None:
+        super().__init__(code)
+        self.status = status
+        self.code = code
+
+
+@dataclass
+class MockState:
+    conversations: dict[str, tuple[str, Conversation]] = field(default_factory=dict)
+    documents: dict[str, Document] = field(default_factory=dict)
+    runs: dict[str, str] = field(default_factory=dict)  # run_id -> owner
+    questions_remaining: int = 20
+    uploads_remaining: int = 5
+
+
+def now() -> datetime:
+    return datetime.now(UTC)
+
+
+def new_id(prefix: str) -> str:
+    return f"{prefix}_{uuid.uuid4().hex[:12]}"
+
+
+def get_state(request: Request) -> MockState:
+    state = request.app.state.mock
+    assert isinstance(state, MockState)  # set by create_mock_app
+    return state
+
+
+def get_subject(session: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None) -> str:
+    return USER if session == USER else GUEST
+
+
+def require_user(subject: Annotated[str, Depends(get_subject)]) -> str:
+    if subject != USER:
+        raise ApiError(401, "unauthorized")
+    return subject
+
+
+State = Annotated[MockState, Depends(get_state)]
+Subject = Annotated[str, Depends(get_subject)]
+User = Annotated[str, Depends(require_user)]
+
+
+def owned_conversation(state: MockState, subject: str, conversation_id: str) -> Conversation:
+    """Someone else's conversation looks exactly like a missing one."""
+    owner, conversation = state.conversations.get(conversation_id, (None, None))
+    if conversation is None or owner != subject:
+        raise ApiError(404, "not_found")
+    return conversation

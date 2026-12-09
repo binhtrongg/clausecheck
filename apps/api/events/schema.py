@@ -1,6 +1,6 @@
 """Event types of the SSE protocol, a Pydantic union discriminated by `type`.
 
-Only the events the current pipeline emits are defined; `ping` is sent as an SSE comment.
+The whole protocol of DESIGN section 7; `ping` is sent as an SSE comment.
 """
 
 from datetime import datetime
@@ -8,7 +8,20 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-ErrorCode = Literal["upstream_error", "internal_error", "budget_exceeded"]
+StepKind = Literal[
+    "guard",
+    "rewrite_query",
+    "plan",
+    "search_law",
+    "get_article",
+    "search_attachment",
+    "calc",
+    "verify",
+    "web_search",
+]
+ErrorCode = Literal[
+    "upstream_error", "internal_error", "budget_exceeded", "quota_exceeded", "input_blocked"
+]
 
 
 class _Event(BaseModel):
@@ -20,7 +33,18 @@ class _Event(BaseModel):
 
 class StepBlock(BaseModel):
     type: Literal["step"] = "step"
-    kind: Literal["rewrite_query", "plan", "search_law", "get_article"]
+    kind: StepKind
+    label: str
+
+
+class ToolCallBlock(BaseModel):
+    type: Literal["tool_call"] = "tool_call"
+    kind: StepKind
+    label: str
+
+
+class SubagentBlock(BaseModel):
+    type: Literal["subagent"] = "subagent"
     label: str
 
 
@@ -35,7 +59,10 @@ class CitationBlock(BaseModel):
     clause_no: str | None = None
 
 
-Block = Annotated[StepBlock | TextBlock | CitationBlock, Field(discriminator="type")]
+Block = Annotated[
+    StepBlock | ToolCallBlock | SubagentBlock | TextBlock | CitationBlock,
+    Field(discriminator="type"),
+]
 
 
 class TextDelta(BaseModel):
@@ -48,7 +75,12 @@ class StatusDelta(BaseModel):
     text: str
 
 
-Delta = Annotated[TextDelta | StatusDelta, Field(discriminator="type")]
+class ArgsDelta(BaseModel):
+    type: Literal["args_delta"] = "args_delta"
+    text: str
+
+
+Delta = Annotated[TextDelta | StatusDelta | ArgsDelta, Field(discriminator="type")]
 
 
 class Usage(BaseModel):
@@ -58,6 +90,7 @@ class Usage(BaseModel):
 
 class RunStart(_Event):
     type: Literal["run_start"] = "run_start"
+    conversation_id: str | None = None  # set once conversations are stored
 
 
 class BlockStart(_Event):
@@ -78,6 +111,11 @@ class BlockStop(_Event):
     id: str
 
 
+class QuotaUpdate(_Event):
+    type: Literal["quota_update"] = "quota_update"
+    remaining: int = Field(ge=0)
+
+
 class RunDelta(_Event):
     type: Literal["run_delta"] = "run_delta"
     usage: Usage
@@ -95,6 +133,6 @@ class ErrorEvent(_Event):
 
 
 Event = Annotated[
-    RunStart | BlockStart | BlockDelta | BlockStop | RunDelta | RunStop | ErrorEvent,
+    RunStart | BlockStart | BlockDelta | BlockStop | QuotaUpdate | RunDelta | RunStop | ErrorEvent,
     Field(discriminator="type"),
 ]

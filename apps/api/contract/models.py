@@ -1,0 +1,114 @@
+"""Request and response bodies of the API (docs/BACKEND.md section 4)."""
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+MAX_QUESTION_CHARS = 4000
+MAX_DOCUMENTS = 5
+
+ApiErrorCode = Literal[
+    "invalid_request",
+    "unauthorized",
+    "forbidden",
+    "not_found",
+    "conversation_busy",
+    "document_not_ready",
+    "payload_too_large",
+    "unsupported_file",
+    "input_blocked",
+    "rate_limited",
+    "quota_exceeded",
+    "internal_error",
+]
+
+
+class ErrorBody(BaseModel):
+    code: ApiErrorCode
+    request_id: str
+
+
+class Quota(BaseModel):
+    questions_remaining: int = Field(ge=0)
+    uploads_remaining: int = Field(ge=0)
+
+
+class Me(BaseModel):
+    kind: Literal["guest", "user"]
+    email: str | None
+    name: str | None
+    quota: Quota
+
+
+class ChatRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=MAX_QUESTION_CHARS)
+    law_id: str | None = None
+    conversation_id: str | None = None
+    document_ids: list[str] = Field(default_factory=list, max_length=MAX_DOCUMENTS)
+
+
+DocStatus = Literal["pending", "ready", "failed"]
+DocErrorCode = Literal["unsupported_file", "input_blocked", "ocr_failed", "internal_error"]
+
+
+class Document(BaseModel):
+    doc_id: str
+    filename: str
+    status: DocStatus
+    pages: int | None
+    pages_done: int
+    error_code: DocErrorCode | None
+    expires_at: datetime
+
+
+class FeedbackRequest(BaseModel):
+    run_id: str
+    value: Literal["up", "down"]
+
+
+class ConversationSummary(BaseModel):
+    id: str
+    preview: str  # the start of the first question
+    created_at: datetime
+    updated_at: datetime
+    expires_at: datetime
+
+
+class ConversationList(BaseModel):
+    items: list[ConversationSummary]
+
+
+class Message(BaseModel):
+    id: str
+    run_id: str
+    role: Literal["user", "assistant"]
+    content: str
+    status: Literal["complete", "partial", "cancelled"]
+    created_at: datetime
+
+
+class Conversation(ConversationSummary):
+    running: bool
+    messages: list[Message]
+
+
+class Point(BaseModel):
+    letter: str
+    text: str
+
+
+class Clause(BaseModel):
+    clause_no: str
+    text: str
+    points: list[Point]
+
+
+class Article(BaseModel):
+    law_id: str
+    article_no: int
+    title: str
+    chapter: str
+    section: str | None
+    text: str
+    clauses: list[Clause]
