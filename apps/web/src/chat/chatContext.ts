@@ -12,6 +12,9 @@ export interface ChatApi {
   openProblem: string | null;
   /** Leaves the current conversation for an empty one. */
   newConversation: () => void;
+  /** Tells which conversation's name is being typed (null for none): a title that the model
+   * sends for it meanwhile is ignored. */
+  setTitleEditing: (conversationId: string | null) => void;
 }
 
 export const ChatContext = createContext<ChatApi | null>(null);

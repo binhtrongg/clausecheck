@@ -2,6 +2,7 @@ import {
   parseArticle,
   parseConversation,
   parseConversationList,
+  parseConversationSummary,
   parseDocument,
   parseMe,
 } from "./contract";
@@ -50,6 +51,14 @@ export function listConversations(cursor: string | null, signal?: AbortSignal) {
 
 export const getConversation = (id: string, signal?: AbortSignal) =>
   getJson(`/conversations/${encodeURIComponent(id)}`, parseConversation, signal);
+
+export async function renameConversation(id: string, title: string) {
+  const response = await request(
+    `/conversations/${encodeURIComponent(id)}`,
+    jsonInit("PATCH", { title }),
+  );
+  return parseConversationSummary(await response.json());
+}
 
 export async function deleteConversation(id: string): Promise<void> {
   await request(`/conversations/${encodeURIComponent(id)}`, { method: "DELETE" });

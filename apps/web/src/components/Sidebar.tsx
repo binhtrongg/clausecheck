@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { PlusIcon, XIcon } from "lucide-react";
+import { PlusIcon } from "lucide-react";
 import { ApiError } from "../api/errors";
 import { useChat } from "../chat/chatContext";
 import { describeHttpFailure } from "../chat/failureMessages";
 import { useConversationList } from "../conversations/useConversationList";
+import { ConversationItem } from "./ConversationItem";
 import { Mascot } from "./Mascot";
 import { SessionStatus } from "./SessionStatus";
 import { Button } from "@/components/ui/button";
@@ -17,15 +18,10 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
-  SidebarMenuAction,
-  SidebarMenuButton,
-  SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
 
 type ConversationList = ReturnType<typeof useConversationList>;
-
-const PREVIEW_FALLBACK = "(không có nội dung)";
 
 function useHistoryActions(list: ConversationList) {
   const { state, openProblem, newConversation } = useChat();
@@ -64,7 +60,15 @@ function useHistoryActions(list: ConversationList) {
     );
   };
 
-  return { busy, conversationId, problem: problem ?? openProblem, open, startNew, remove };
+  return {
+    busy,
+    conversationId,
+    problem: problem ?? openProblem,
+    open,
+    startNew,
+    remove,
+    setProblem,
+  };
 }
 
 type Actions = ReturnType<typeof useHistoryActions>;
@@ -80,28 +84,17 @@ function HistoryGroup({ list, actions }: { list: ConversationList; actions: Acti
           </p>
         )}
         <SidebarMenu>
-          {list.items.map((item) => {
-            const preview = item.title || item.preview || PREVIEW_FALLBACK;
-            const active = item.id === actions.conversationId;
-            return (
-              <SidebarMenuItem key={item.id}>
-                <SidebarMenuButton
-                  isActive={active}
-                  aria-current={active ? "true" : undefined}
-                  onClick={() => actions.open(item.id)}
-                >
-                  <span>{preview}</span>
-                </SidebarMenuButton>
-                <SidebarMenuAction
-                  showOnHover
-                  aria-label={`Xóa hội thoại: ${preview}`}
-                  onClick={() => actions.remove(item.id)}
-                >
-                  <XIcon />
-                </SidebarMenuAction>
-              </SidebarMenuItem>
-            );
-          })}
+          {list.items.map((item) => (
+            <ConversationItem
+              key={item.id}
+              item={item}
+              active={item.id === actions.conversationId}
+              onOpen={() => actions.open(item.id)}
+              onRemove={() => actions.remove(item.id)}
+              rename={list.rename}
+              onProblem={actions.setProblem}
+            />
+          ))}
         </SidebarMenu>
         {list.loadFailed && (
           <p role="alert" className="px-2 text-sm text-destructive">

@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { CONVERSATIONS_KEY, conversationQuery } from "../api/queries";
 import type { ChatRequest } from "../api/types";
+import { setListTitle } from "../conversations/titles";
 import { ChatContext, type ChatApi } from "./chatContext";
 import { describeHttpFailure } from "./failureMessages";
 import type { RunAction } from "./reducer";
@@ -32,6 +33,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const controllerRef = useRef<AbortController | null>(null);
   const turnCounterRef = useRef(0);
   const lastDocumentIdsRef = useRef<readonly string[]>([]);
+  const editingTitleIdRef = useRef<string | null>(null);
   const { conversationId } = state;
 
   // The URL is the source of truth for which conversation is open. The latest id is read from
@@ -79,6 +81,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       dispatch({ type: "run", action });
       // A new conversation gets its link as soon as the server names it.
       if (action.type === "run_start" && action.conversation_id) {
+        // The server stored a temporary name before this event: show it in the list now.
+        if (openIdRef.current === null) {
+          void queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY });
+        }
         void navigate({
           to: "/c/$conversationId",
           params: { conversationId: action.conversation_id },
@@ -86,7 +92,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         });
       }
       if (action.type === "title") {
-        void queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY });
+        const change = { id: action.conversation_id, title: action.title };
+        setListTitle(queryClient, change, editingTitleIdRef.current);
       }
     },
     [navigate, queryClient],
@@ -133,9 +140,13 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     void navigate({ to: "/" });
   }, [navigate]);
 
+  const setTitleEditing = useCallback((id: string | null) => {
+    editingTitleIdRef.current = id;
+  }, []);
+
   const api = useMemo<ChatApi>(
-    () => ({ state, send, cancel, retry, openProblem, newConversation }),
-    [state, send, cancel, retry, openProblem, newConversation],
+    () => ({ state, send, cancel, retry, openProblem, newConversation, setTitleEditing }),
+    [state, send, cancel, retry, openProblem, newConversation, setTitleEditing],
   );
   return <ChatContext.Provider value={api}>{children}</ChatContext.Provider>;
 }
