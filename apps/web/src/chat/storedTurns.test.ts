@@ -46,6 +46,12 @@ describe("conversationToTurns", () => {
     expect(turns[0].stored).toBeNull();
   });
 
+  it("keeps feedback from a restored assistant message", () => {
+    const answer = { ...message("2", "assistant", "đáp"), feedback: "down" as const };
+    const turns = conversationToTurns(conversation([message("1", "user", "hỏi"), answer]));
+    expect(turns[0].stored?.feedback).toBe("down");
+  });
+
   it("keeps an answer that has no question before it", () => {
     const turns = conversationToTurns(conversation([message("1", "assistant", "đáp")]));
     expect(turns).toHaveLength(1);

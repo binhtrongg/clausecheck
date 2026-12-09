@@ -16,7 +16,7 @@ Phân tích module sau khi loại HTML thô (kích thước module trước mini
 
 Phương án thử `react-markdown` + `remark-gfm` + `remend` cho chunk 59,13 kB gzip và qua cùng các kiểm thử Markdown/chat đã chạy, nhưng quyết định của dự án là giữ Streamdown. Phương án thử không được cài trong bản giao hàng.
 
-Tiêu chí PR 2: đổi riêng `design-tokens.css`, chụp màn hình chat thật ở hai chế độ và xác nhận không còn vùng nào giữ màu cũ; sau đó khôi phục token. Việc kiểm tra trang preview không thay thế kiểm tra này.
+Kiểm tra PR 2: `e2e/capture-theme.mjs` đổi riêng `design-tokens.css` sang bảng màu thử, chụp chat thật với dữ liệu giả ở hai kích thước, hai chế độ và năm trạng thái, đối chiếu các thuộc tính màu tính toán với bảng cũ, rồi khôi phục file. Ảnh bằng chứng nằm trong `apps/web/e2e/screenshots/pr2/`; chạy thêm `pnpm check:colors` để phát hiện màu cứng trong mã giao diện. Việc so khớp thuộc tính CSS không thay thế đánh giá bằng mắt hoặc kiểm tra tương phản cho nội dung mới.
 
 Đối chiếu các cặp token bằng `node apps/web/scripts/check-contrast.mjs`. Ngưỡng là 4,5:1 cho chữ và 3:1 cho thành phần giao diện. Bảng này chỉ kiểm tra các cặp được khai báo, không thay thế kiểm tra toàn bộ giao diện sau khi triển khai.
 

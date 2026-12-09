@@ -25,7 +25,8 @@ test("ask, see the steps, see the citation, open the article and send feedback",
   await expect(page.getByText(/Thời gian thử việc xem/)).toBeVisible();
   await expect(page.getByText(/Các bước đã thực hiện/)).toBeVisible();
 
-  await page.getByRole("button", { name: "[Điều 25]" }).click();
+  const citation = page.getByRole("button", { name: "[Điều 25]" });
+  await citation.click();
   const panel = page.getByRole("complementary");
   await expect(panel).toBeVisible();
   await expect(panel.getByRole("heading", { level: 2 })).toHaveText("Điều 25");
@@ -34,6 +35,7 @@ test("ask, see the steps, see the citation, open the article and send feedback",
   // On a phone the panel is a bottom sheet over the chat, so it is closed before rating.
   await panel.getByRole("button", { name: "Đóng panel điều luật" }).click();
   await expect(panel).toBeHidden();
+  await expect(citation).toBeFocused();
 
   await page.getByRole("button", { name: "Câu trả lời hữu ích" }).click();
   await expect(page.getByText(/Đã gửi đánh giá/)).toBeVisible();
@@ -65,5 +67,94 @@ test("signing in with the mock account shows the user and the attach button", as
 
 test("the legal disclaimer is always visible", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByText("Đây không phải tư vấn pháp lý.")).toBeVisible();
+  await expect(page.getByRole("note")).toHaveText("Đây không phải tư vấn pháp lý.");
+});
+
+test("restores a saved feedback after reloading a conversation", async ({ page }) => {
+  await ask(page, "mock:answer");
+  await page.getByRole("button", { name: "Câu trả lời hữu ích" }).click();
+  await expect(page.getByText(/Đã gửi đánh giá/)).toBeVisible();
+  await page.reload();
+  await page.getByRole("navigation", { name: "Lịch sử hội thoại" }).getByRole("button", { name: "mock:answer", exact: true }).first().click();
+  await expect(page.getByRole("button", { name: "Câu trả lời hữu ích" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(/Đã gửi đánh giá/)).toBeVisible();
+});
+
+test("does not pull a reader down while a reply streams", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await ask(page, "mock:answer");
+  for (let i = 0; i < 3; i++) {
+    await expect(page.getByRole("button", { name: "Dừng" })).toBeHidden();
+    await page.getByLabel(QUESTION_LABEL).fill("mock:answer");
+    await page.getByRole("button", { name: "Gửi" }).click();
+  }
+  await expect(page.getByRole("button", { name: "Dừng" })).toBeHidden();
+  await page.getByLabel(QUESTION_LABEL).fill("mock:long");
+  await page.getByRole("button", { name: "Gửi" }).click();
+  const scroller = page.getByLabel("Nội dung hội thoại");
+  await expect.poll(() => scroller.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+  await scroller.evaluate((element) => { element.scrollTop = 0; element.dispatchEvent(new Event("scroll")); });
+  await expect(page.getByRole("button", { name: "Xuống cuối" })).toBeVisible();
+  await expect(page.getByText("Đoạn 1.", { exact: false })).toBeAttached({ timeout: 15000 });
+  expect(await scroller.evaluate((element) => element.scrollTop)).toBeLessThan(10);
+  await page.getByRole("button", { name: "Xuống cuối" }).click();
+  await expect(page.getByRole("button", { name: "Xuống cuối" })).toBeHidden();
+  await scroller.evaluate((element) => { element.scrollTop = 0; element.dispatchEvent(new Event("scroll")); });
+  await page.getByRole("button", { name: "Dừng" }).click();
+  await expect(page.getByRole("button", { name: "Dừng" })).toBeHidden();
+  await page.getByRole("button", { name: "+ Hội thoại mới" }).click();
+  await page.getByRole("navigation", { name: "Lịch sử hội thoại" }).getByRole("button", { name: "mock:answer", exact: true }).first().click();
+  await expect(page.getByText("mock:long", { exact: true })).toBeAttached();
+  expect(await scroller.evaluate((element) => element.scrollTop)).toBeLessThan(10);
+});
+
+test("fits a 360 px screen with reduced motion", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: /tôi là Đam/i })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
+test("streams unfinished Markdown, restored text, citations and plain code safely", async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (!String(input).endsWith("/api/chat")) return original(input, init);
+      const events = [
+        { type: "run_start", conversation_id: "c_test" },
+        { type: "block_start", id: "b", parent_id: null, block: { type: "text" } },
+        { type: "block_delta", id: "b", delta: { type: "text_delta", text: "Căn cứ **Điều" } },
+        { type: "block_delta", id: "b", delta: { type: "text_delta", text: " 36** [Điều 36, khoản 2]. Số đã khôi phục: 0912 345 678.\n\n```js\nconst x = 1;\n```\n\n```mermaid\ngraph TD; A-->B\n```\n\n<img src=\"https://invalid.example/x\">" } },
+        { type: "block_stop", id: "b" },
+        { type: "run_stop" },
+      ];
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        async start(controller) {
+          for (const [index, event] of events.entries()) {
+            const data = { v: 1, run_id: "r_test", seq: index + 1, ts: "2026-01-01T00:00:00Z", ...event };
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify(data)}\n\n`));
+            await new Promise((resolve) => setTimeout(resolve, 200));
+          }
+          controller.close();
+        },
+      });
+      return Promise.resolve(new Response(stream, { headers: { "Content-Type": "text/event-stream" } }));
+    };
+  });
+  await page.goto("/");
+  await page.getByLabel(QUESTION_LABEL).fill("Kiểm tra văn bản");
+  await page.getByRole("button", { name: "Gửi" }).click();
+  const answer = page.locator(".answer-text");
+  await expect(answer).toContainText("Căn cứ");
+  await expect(answer.locator("[data-streamdown]").first()).toBeAttached();
+  await expect(answer).toContainText("[Điều 36, khoản 2]");
+  await expect(answer).toContainText("0912 345 678");
+  await expect(answer).toContainText("const x = 1;");
+  await expect(answer).toContainText("graph TD; A-->B");
+  await expect(page.getByRole("button", { name: "Dừng" })).toBeHidden();
+  await expect(answer).toContainText("graph TD; A-->B");
+  await expect(answer.locator("img, script")).toHaveCount(0);
+  await expect(answer.getByRole("link", { name: "Điều 36, khoản 2" })).toHaveCount(0);
 });

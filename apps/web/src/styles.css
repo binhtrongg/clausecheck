@@ -88,7 +88,11 @@ button {
   border-radius: var(--radius);
   background: var(--color-surface);
   cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard);
 }
+
+button:hover:not(:disabled) { border-color: var(--primary); }
+input::placeholder, textarea::placeholder { color: var(--muted-foreground); opacity: 1; }
 
 button:focus-visible,
 textarea:focus-visible,
@@ -115,11 +119,29 @@ button:disabled {
   flex-direction: column;
   gap: var(--space);
   min-width: 0;
+  width: 100%;
+  max-width: 58rem;
+  margin-inline: auto;
 }
 
+.chat-thread { height: min(65dvh, 48rem); min-height: 18rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.chat-thread-content { display: flex; flex-direction: column; gap: var(--space-6); padding: var(--space-2); }
+.scroll-to-bottom { align-self: center; }
+
 .chat-empty {
-  color: var(--color-muted);
+  padding: clamp(2.5rem, 9vw, 6rem) 0 2rem;
+  max-width: 48rem;
+  margin: auto;
 }
+
+.empty-eyebrow { color: var(--primary); font-size: var(--text-sm); font-weight: 700; letter-spacing: .08em; }
+.mascot-placeholder { display: grid; place-items: center; width: 3.5rem; height: 3.5rem; border: 2px solid var(--mascot-accent); border-radius: 50%; color: var(--mascot-accent); font-weight: 700; font-size: var(--text-lg); }
+.chat-empty h2 { margin: .5rem 0; font-size: clamp(2rem, 5vw, 3rem); line-height: 1.18; letter-spacing: -.035em; }
+.chat-empty > p:not(.empty-eyebrow) { color: var(--muted-foreground); line-height: 1.65; }
+.suggestions { display: grid; gap: var(--space-2); margin-top: var(--space-8); }
+.suggestions button { display: flex; justify-content: space-between; gap: var(--space-4); text-align: left; padding: var(--space-4); }
+.suggestions button span { color: var(--primary); }
+.empty-disclaimer { font-size: var(--text-sm); margin-top: var(--space-6); }
 
 .turn {
   display: flex;
@@ -172,6 +194,9 @@ button:disabled {
   gap: 0.4rem;
 }
 
+.timeline-item[data-open="true"] { border-left: 3px solid var(--primary); background: var(--step-running); color: var(--step-running-foreground); padding: var(--space-2); }
+.timeline-item[data-open="false"] { color: var(--step-done-foreground); background: var(--step-done); padding: var(--space-2); }
+
 .timeline-children {
   flex-basis: 100%;
 }
@@ -192,15 +217,16 @@ button:disabled {
 .citation-chip,
 .citation-inline {
   padding: 0.15rem 0.5rem;
-  color: var(--color-accent);
-  border-color: var(--color-accent);
+  color: var(--citation-foreground);
+  background: var(--citation);
+  border-color: transparent;
 }
 
 .citation-inline {
   display: inline;
   border-width: 0 0 1px;
   border-radius: 0;
-  background: none;
+  background: var(--citation);
 }
 
 .turn-error {
@@ -208,19 +234,25 @@ button:disabled {
   margin: 0.5rem 0 0;
 }
 
+.turn-warning { color: var(--warning-foreground); background: var(--warning); border-left: 4px solid var(--warning-foreground); padding: var(--space-3); }
+
 .turn-note {
   color: var(--color-muted);
   font-size: 0.875rem;
   margin: 0.25rem 0 0;
 }
 
-.composer {
+.chat-controls {
   position: sticky;
   bottom: 0;
+  z-index: 2;
+  background: var(--color-bg);
+}
+
+.composer {
   display: flex;
   gap: 0.5rem;
   padding: 0.5rem 0;
-  background: var(--color-bg);
 }
 
 .composer textarea {
@@ -231,7 +263,8 @@ button:disabled {
   padding: 0.5rem;
   border: 1px solid var(--input);
   border-radius: var(--radius);
-  resize: vertical;
+  resize: none;
+  max-height: 180px;
 }
 
 .article-panel {
@@ -426,8 +459,19 @@ button:disabled {
   }
 }
 
+@media (max-width: 600px) {
+  .app-header, .sidebar, .app-main { padding: var(--space-3); }
+  .chat-empty { padding: var(--space-4) 0; }
+  .chat-empty h2 { font-size: 2rem; }
+  .suggestions { margin-top: var(--space-4); }
+  .suggestions button { padding: var(--space-3); }
+  .empty-disclaimer { margin-top: var(--space-4); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     scroll-behavior: auto !important;
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
   }
 }

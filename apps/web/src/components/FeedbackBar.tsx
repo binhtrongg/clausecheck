@@ -6,10 +6,10 @@ type Value = "up" | "down";
 type Phase = "idle" | "sending" | "sent" | "failed";
 
 /** Thumbs up/down for one assistant message, with an optional short note. */
-export function FeedbackBar({ runId }: { runId: string }) {
-  const [value, setValue] = useState<Value | null>(null);
+export function FeedbackBar({ runId, initialFeedback = null }: { runId: string; initialFeedback?: Value | null }) {
+  const [value, setValue] = useState<Value | null>(initialFeedback);
   const [note, setNote] = useState("");
-  const [phase, setPhase] = useState<Phase>("idle");
+  const [phase, setPhase] = useState<Phase>(initialFeedback === null ? "idle" : "sent");
   const [problem, setProblem] = useState<string | null>(null);
 
   const send = async (chosen: Value) => {

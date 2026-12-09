@@ -38,13 +38,13 @@ export function TurnView({ turn, isLast, canRetry, onRetry, onOpenCitation }: Pr
         {run.status === "complete" ? "Đã trả lời xong." : ""}
       </p>
       <Message><MessageContent className="bubble bubble-assistant" aria-busy={run.status === "running"}>
-        <Timeline run={run} />
+        <Timeline run={run} hasAnswer={text !== ""} />
         {text !== "" && (
           <AnswerText text={text} citations={cited} onOpenCitation={onOpenCitation} streaming={run.status === "running"} />
         )}
         <CitationList citations={cited} onOpenCitation={onOpenCitation} />
         <TurnProblem turn={turn} isLast={isLast} canRetry={canRetry} onRetry={onRetry} />
-        {runId !== null && canRate(turn) && <FeedbackBar runId={runId} />}
+        {runId !== null && canRate(turn) && <FeedbackBar key={runId} runId={runId} initialFeedback={stored?.feedback} />}
       </MessageContent></Message>
     </article>
   );

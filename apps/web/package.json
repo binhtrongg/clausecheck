@@ -38,6 +38,7 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b --noEmit",
     "lint": "eslint .",
+    "check:colors": "node scripts/check-hardcoded-colors.mjs",
     "test": "vitest run",
     "gen:types": "node scripts/gen-types.mjs",
     "test:e2e": "playwright test"

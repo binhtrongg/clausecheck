@@ -15,12 +15,12 @@ describe("Timeline", () => {
     render(<Timeline run={runAfter(4)} />);
     expect(screen.getByText("Đang kiểm tra điều khoản thử việc")).toBeVisible();
     expect(screen.getByText("Đọc Điều 25")).toBeVisible();
-    expect(screen.getAllByLabelText("Đang chạy")).toHaveLength(2);
+    expect(screen.getAllByText("Đang chạy")).toHaveLength(2);
   });
 
   it("shows finished steps as done and collapsed", () => {
     const { container } = render(<Timeline run={runAfter()} />);
-    expect(screen.getAllByLabelText("Đã xong")).toHaveLength(2);
+    expect(screen.getAllByText("Đã xong")).toHaveLength(2);
     expect(screen.getByText("đã đọc Điều 25")).toBeInTheDocument();
     expect(container.querySelector("details")).not.toHaveAttribute("open");
   });

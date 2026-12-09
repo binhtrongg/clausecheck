@@ -8,6 +8,7 @@ export interface StoredAnswer {
   content: string;
   citations: readonly Citation[];
   status: Message["status"];
+  feedback: Message["feedback"];
 }
 
 function storedAnswer(message: Message): StoredAnswer {
@@ -16,6 +17,7 @@ function storedAnswer(message: Message): StoredAnswer {
     content: message.content,
     citations: message.citations,
     status: message.status,
+    feedback: message.feedback,
   };
 }
 
