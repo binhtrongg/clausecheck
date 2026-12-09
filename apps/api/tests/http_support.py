@@ -23,8 +23,10 @@ def chat_app(
     monkeypatch: pytest.MonkeyPatch,
     gate: asyncio.Event | None = None,
     reached: asyncio.Event | None = None,
+    **settings: object,
 ) -> FastAPI:
-    app = create_app(Settings.model_validate({"jwt_secret": SECRET, "cookie_secure": False}))
+    base: dict[str, object] = {"jwt_secret": SECRET, "cookie_secure": False}
+    app = create_app(Settings.model_validate(base | settings))
     container: Container = app.state.container
 
     async def answer(
