@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import type { Citation } from "../api/types";
-import { CitedText } from "./Citation";
+import { CitedText, type OpenCitation } from "./Citation";
 
 export const preloadMarkdown = () => import("./MessageMarkdown");
 const Markdown = lazy(() =>
@@ -10,7 +10,7 @@ const Markdown = lazy(() =>
 interface Props {
   text: string;
   citations: readonly Citation[];
-  onOpenCitation: (citation: Citation) => void;
+  onOpenCitation: OpenCitation;
   streaming?: boolean;
 }
 

@@ -1,9 +1,11 @@
-import type { Citation } from "../api/types";
+import { useMemo } from "react";
 import { citationsWithoutMarker } from "../chat/citationMarkers";
 import { answerText, citations, outcome } from "../chat/selectors";
 import { isSaved, turnRunId, type Turn } from "../chat/turns";
 import { AnswerText } from "./AnswerText";
+import { type OpenCitation } from "./Citation";
 import { CitationList } from "./CitationList";
+import { CitationScope, type CitationScopeValue } from "./citationScope";
 import { FeedbackBar } from "./FeedbackBar";
 import { Mascot } from "./Mascot";
 import { Timeline } from "./Timeline";
@@ -15,7 +17,8 @@ interface Props {
   isLast: boolean;
   canRetry: boolean;
   onRetry: () => void;
-  onOpenCitation: (citation: Citation) => void;
+  onOpenCitation: OpenCitation;
+  registerChip: CitationScopeValue["registerChip"];
 }
 
 /** Only answers the server stored can be rated, and only once they have ended. */
@@ -26,13 +29,15 @@ function canRate(turn: Turn): boolean {
   return result === "complete" || result === "partial";
 }
 
-export function TurnView({ turn, isLast, canRetry, onRetry, onOpenCitation }: Props) {
+export function TurnView({ turn, isLast, canRetry, onRetry, onOpenCitation, registerChip }: Props) {
   const { run, stored } = turn;
   const text = stored?.content ?? answerText(run);
   const cited = stored?.citations ?? citations(run);
   const runId = turnRunId(turn);
+  const scope = useMemo(() => ({ turnId: turn.id, registerChip }), [turn.id, registerChip]);
   const waiting = run.status === "running" && text === "" && run.rootIds.length === 0;
   return (
+    <CitationScope value={scope}>
     <article className="flex flex-col gap-7">
       {turn.question !== "" && (
         <Message from="user">
@@ -73,5 +78,6 @@ export function TurnView({ turn, isLast, canRetry, onRetry, onOpenCitation }: Pr
         </MessageContent>
       </Message>
     </article>
+    </CitationScope>
   );
 }

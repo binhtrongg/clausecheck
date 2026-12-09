@@ -1,44 +1,38 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Citation } from "../api/types";
 
-interface SavedFocus {
-  element: HTMLElement;
-  turn: Element | null;
-  text: string | null;
-  className: string;
+interface OpenPanel {
+  citation: Citation;
+  /** Key of the chip that opened the panel; focus goes back to it on close. */
+  origin: string | undefined;
 }
 
 /** Which cited article is open, and returning focus to the chip that opened it. */
 export function useCitationPanel() {
-  const [openCitation, setOpenCitation] = useState<Citation | null>(null);
-  const savedFocus = useRef<SavedFocus | null>(null);
+  const [panel, setPanel] = useState<OpenPanel | null>(null);
+  const returnTo = useRef<string | undefined>(undefined);
+  // Chips register themselves, so a chip that re-rendered is found by key, not by DOM search.
+  const chips = useRef(new Map<string, HTMLElement>());
 
-  const open = useCallback((citation: Citation) => {
-    const active = document.activeElement;
-    if (active instanceof HTMLElement) {
-      savedFocus.current = {
-        element: active,
-        turn: active.closest("article"),
-        text: active.textContent,
-        className: active.className,
-      };
-    }
-    setOpenCitation(citation);
+  const open = useCallback((citation: Citation, origin?: string) => {
+    setPanel({ citation, origin });
   }, []);
 
   const close = useCallback(() => {
-    setOpenCitation(null);
-    requestAnimationFrame(() => {
-      const saved = savedFocus.current;
-      if (!saved) return;
-      // The chip may have been re-rendered while the panel was open; find its twin.
-      const twin = [...(saved.turn?.querySelectorAll("button") ?? [])].find(
-        (button) => button.textContent === saved.text && button.className === saved.className,
-      );
-      (saved.element.isConnected ? saved.element : twin)?.focus();
-      savedFocus.current = null;
-    });
+    returnTo.current = panel?.origin;
+    setPanel(null);
+  }, [panel]);
+
+  const registerChip = useCallback((key: string, element: HTMLElement | null) => {
+    if (element === null) chips.current.delete(key);
+    else chips.current.set(key, element);
   }, []);
 
-  return { openCitation, open, close };
+  useEffect(() => {
+    if (panel !== null || returnTo.current === undefined) return;
+    chips.current.get(returnTo.current)?.focus();
+    returnTo.current = undefined;
+  }, [panel]);
+
+  return { openCitation: panel?.citation ?? null, open, close, registerChip };
 }

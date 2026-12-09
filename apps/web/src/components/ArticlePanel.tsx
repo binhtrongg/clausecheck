@@ -52,18 +52,11 @@ export function ArticlePanel({ citation, onClose }: Props) {
     panelRef.current?.focus();
   }, [citation.law_id, citation.article_no]);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   return (
     <aside
       ref={panelRef}
       tabIndex={-1}
+      onKeyDown={(event) => event.key === "Escape" && onClose()}
       aria-label={`Nguyên văn ${citationLabel(citation)}`}
       // A bottom sheet on phones, a side column from md up.
       className="fixed inset-x-0 top-[20dvh] bottom-0 z-30 flex flex-col overflow-y-auto rounded-t-xl border-t bg-background shadow-lg outline-none md:static md:z-auto md:w-100 md:shrink-0 md:rounded-none md:border-t-0 md:border-l md:shadow-none"

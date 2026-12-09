@@ -1,5 +1,7 @@
+import { useContext } from "react";
 import type { Citation } from "../api/types";
 import { splitCitationMarkers } from "../chat/citationMarkers";
+import { CitationScope } from "./citationScope";
 import { Button } from "@/components/ui/button";
 
 export function citationLabel(citation: Citation): string {
@@ -7,19 +9,24 @@ export function citationLabel(citation: Citation): string {
   return `Điều ${citation.article_no}${clause}`;
 }
 
+export type OpenCitation = (citation: Citation, origin?: string) => void;
+
 interface ChipProps {
   citation: Citation;
-  onOpen: (citation: Citation) => void;
+  onOpen: OpenCitation;
 }
 
 /** A tappable reference to one article; opens its original wording. */
 export function CitationChip({ citation, onOpen }: ChipProps) {
+  const { turnId, registerChip } = useContext(CitationScope);
+  const key = `${turnId}/${citationLabel(citation)}`;
   return (
     <Button
+      ref={(element) => registerChip(key, element)}
       type="button"
       variant="ghost"
       className="mx-1 h-6 rounded-full bg-primary/10 px-2 text-[13px] font-medium text-primary hover:bg-primary/15 hover:text-primary"
-      onClick={() => onOpen(citation)}
+      onClick={() => onOpen(citation, key)}
     >
       {citationLabel(citation)}
     </Button>
@@ -29,7 +36,7 @@ export function CitationChip({ citation, onOpen }: ChipProps) {
 interface TextProps {
   text: string;
   citations: readonly Citation[];
-  onOpenCitation: (citation: Citation) => void;
+  onOpenCitation: OpenCitation;
 }
 
 /** Plain text in which every "[Điều N]" marker of a known citation becomes a chip. */

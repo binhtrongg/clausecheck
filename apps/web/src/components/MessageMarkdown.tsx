@@ -1,7 +1,7 @@
 import { Children, useMemo, type ReactNode } from "react";
 import { Streamdown, defaultRehypePlugins, type Components } from "streamdown";
 import type { Citation } from "../api/types";
-import { CitedText } from "./Citation";
+import { CitedText, type OpenCitation } from "./Citation";
 
 const safePlugins = [defaultRehypePlugins.sanitize, defaultRehypePlugins.harden];
 const isSafeUrl = (url: string) => /^(https?:|mailto:)/i.test(url);
@@ -10,7 +10,7 @@ interface Props {
   text: string;
   streaming?: boolean;
   citations: readonly Citation[];
-  onOpenCitation: (citation: Citation) => void;
+  onOpenCitation: OpenCitation;
 }
 
 /** Presentation only; never allow answer HTML or remote images into the document. */

@@ -1,9 +1,9 @@
 import type { Citation } from "../api/types";
-import { CitationChip } from "./Citation";
+import { CitationChip, type OpenCitation } from "./Citation";
 
 interface Props {
   citations: readonly Citation[];
-  onOpenCitation: (citation: Citation) => void;
+  onOpenCitation: OpenCitation;
 }
 
 /** Cited articles that the answer text does not mention inline. */

@@ -59,6 +59,7 @@ export function ChatView() {
                 canRetry={!busy}
                 onRetry={() => void retry()}
                 onOpenCitation={panel.open}
+                registerChip={panel.registerChip}
               />
             ))}
           </ConversationContent>
