@@ -91,7 +91,7 @@ export function ChatView() {
   return (
     <div className="chat-layout" data-panel={openCitation !== null}>
       <section className="chat" aria-label="Hội thoại">
-        <div className="chat-thread" ref={scrollRef} onScroll={onScroll} tabIndex={0} aria-label="Nội dung hội thoại">
+        <div className="chat-thread" ref={scrollRef} onScroll={onScroll} tabIndex={0} role="region" aria-label="Nội dung hội thoại">
         <div className="chat-thread-content" ref={contentRef}>
         {turns.length === 0 && (
           <div className="chat-empty">

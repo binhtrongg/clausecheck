@@ -88,7 +88,11 @@ button {
   border-radius: var(--radius);
   background: var(--color-surface);
   cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard);
 }
+
+button:hover:not(:disabled) { border-color: var(--primary); }
+input::placeholder, textarea::placeholder { color: var(--muted-foreground); opacity: 1; }
 
 button:focus-visible,
 textarea:focus-visible,
@@ -115,6 +119,9 @@ button:disabled {
   flex-direction: column;
   gap: var(--space);
   min-width: 0;
+  width: 100%;
+  max-width: 58rem;
+  margin-inline: auto;
 }
 
 .chat-thread { height: min(65dvh, 48rem); min-height: 18rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
@@ -464,5 +471,7 @@ button:disabled {
 @media (prefers-reduced-motion: reduce) {
   * {
     scroll-behavior: auto !important;
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
   }
 }

@@ -113,3 +113,46 @@ test("fits a 360 px screen with reduced motion", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /tôi là Đam/i })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
+
+test("streams unfinished Markdown, restored text, citations and plain code safely", async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (!String(input).endsWith("/api/chat")) return original(input, init);
+      const events = [
+        { type: "run_start", conversation_id: "c_test" },
+        { type: "block_start", id: "b", parent_id: null, block: { type: "text" } },
+        { type: "block_delta", id: "b", delta: { type: "text_delta", text: "Căn cứ **Điều" } },
+        { type: "block_delta", id: "b", delta: { type: "text_delta", text: " 36** [Điều 36, khoản 2]. Số đã khôi phục: 0912 345 678.\n\n```js\nconst x = 1;\n```\n\n```mermaid\ngraph TD; A-->B\n```\n\n<img src=\"https://invalid.example/x\">" } },
+        { type: "block_stop", id: "b" },
+        { type: "run_stop" },
+      ];
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        async start(controller) {
+          for (const [index, event] of events.entries()) {
+            const data = { v: 1, run_id: "r_test", seq: index + 1, ts: "2026-01-01T00:00:00Z", ...event };
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify(data)}\n\n`));
+            await new Promise((resolve) => setTimeout(resolve, 200));
+          }
+          controller.close();
+        },
+      });
+      return Promise.resolve(new Response(stream, { headers: { "Content-Type": "text/event-stream" } }));
+    };
+  });
+  await page.goto("/");
+  await page.getByLabel(QUESTION_LABEL).fill("Kiểm tra văn bản");
+  await page.getByRole("button", { name: "Gửi" }).click();
+  const answer = page.locator(".answer-text");
+  await expect(answer).toContainText("Căn cứ");
+  await expect(answer.locator("[data-streamdown]").first()).toBeAttached();
+  await expect(answer).toContainText("[Điều 36, khoản 2]");
+  await expect(answer).toContainText("0912 345 678");
+  await expect(answer).toContainText("const x = 1;");
+  await expect(answer).toContainText("graph TD; A-->B");
+  await expect(page.getByRole("button", { name: "Dừng" })).toBeHidden();
+  await expect(answer).toContainText("graph TD; A-->B");
+  await expect(answer.locator("img, script")).toHaveCount(0);
+  await expect(answer.getByRole("link", { name: "Điều 36, khoản 2" })).toHaveCount(0);
+});
