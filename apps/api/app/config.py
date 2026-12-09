@@ -179,6 +179,9 @@ class Settings(BaseSettings):
     planner_max_queries: int = Field(default=4, gt=0)
     planner_history_messages: int = Field(default=4, ge=0)
     planner_history_chars: int = Field(default=300, gt=0)
+    # Send the answer to the user while the model writes it. Citations are checked at the end,
+    # so an answer that cannot be verified is marked, not replaced.
+    streaming: bool = True
     # Offers calc_severance, calc_overtime and calc_leave to the planner. Needs `agentic`.
     calc_tools: bool = False
     agent_max_tool_calls: int = Field(default=3, gt=0)

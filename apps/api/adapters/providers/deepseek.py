@@ -1,18 +1,35 @@
 """DeepSeek chat completions: the LLMClient and VisionOCR adapters."""
 
 import base64
-from collections.abc import Sequence
+import logging
+from collections.abc import AsyncIterator, Sequence
 from typing import Literal
 
 from pydantic import BaseModel
 
+from adapters.providers.deepseek_stream import (
+    FINISH_STOP,
+    StreamOptions,
+    StreamState,
+    read_stream,
+)
 from adapters.providers.http import ProviderHttp
 from adapters.providers.pricing import TokenPrice
 from adapters.providers.usage import UsageMeter
 from ports.clock import Clock
 from ports.errors import PortError
-from ports.llm_client import ChatMessage, LLMResponse, ToolCall, ToolSpec
+from ports.llm_client import (
+    ChatMessage,
+    LLMResponse,
+    StreamEnd,
+    StreamPiece,
+    TextChunk,
+    ToolCall,
+    ToolSpec,
+)
 from ports.vision_ocr import PageText
+
+logger = logging.getLogger(__name__)
 
 OCR_PROMPT = "Chép lại nguyên văn toàn bộ chữ trong ảnh, không thêm gì."
 IMAGE_TYPES = frozenset({"image/png", "image/jpeg", "image/webp", "image/gif"})
@@ -68,6 +85,8 @@ class _Request(BaseModel):
     temperature: float = 0.0
     # tool_choice is never sent: with "none" the model writes its call markup into the text.
     tools: list[_Tool] | None = None
+    stream: bool | None = None
+    stream_options: StreamOptions | None = None
 
 
 class _ReplyMessage(BaseModel):
@@ -140,6 +159,40 @@ class DeepSeekChat:
             cost_usd=cost,
         )
 
+    async def stream(self, messages: list[_Message]) -> AsyncIterator[StreamPiece]:
+        """The answer in pieces, metered. A stream that breaks is charged for what is known."""
+        self._meter.check()
+        request = _Request(
+            model=self.model_id,
+            messages=messages,
+            max_tokens=self._max_tokens,
+            stream=True,
+            stream_options=StreamOptions(),
+        )
+        state = StreamState()
+        try:
+            lines = self._http.stream_lines(self._url, request)
+            async for piece in read_stream(lines, state):
+                yield TextChunk(piece)
+        finally:
+            end = self._book_stream(state)
+        if state.finish_reason != FINISH_STOP or not state.done or end is None:
+            reason = state.finish_reason or ("no end marker" if not state.done else "no usage")
+            raise PortError(f"{self.model_id} stream did not finish cleanly ({reason})")
+        yield end
+
+    def _book_stream(self, state: StreamState) -> StreamEnd | None:
+        usage = state.usage
+        if usage is None:
+            logger.warning("%s: stream gave no usage, its cost is not counted", self.model_id)
+            return None
+        multiplier = self._price.multiplier(self._clock.now())
+        cost = self._price.cost(usage.prompt_tokens, usage.completion_tokens, multiplier)
+        self._meter.record(
+            input_tokens=usage.prompt_tokens, output_tokens=usage.completion_tokens, cost_usd=cost
+        )
+        return StreamEnd(usage.prompt_tokens, usage.completion_tokens, cost)
+
 
 def _tool_calls(reply: _ReplyMessage) -> tuple[ToolCall, ...]:
     return tuple(
@@ -168,6 +221,9 @@ class DeepSeekLLM:
 
     async def complete(self, messages: Sequence[ChatMessage]) -> LLMResponse:
         return await self._chat.send([_message(m) for m in messages])
+
+    def stream(self, messages: Sequence[ChatMessage]) -> AsyncIterator[StreamPiece]:
+        return self._chat.stream([_message(m) for m in messages])
 
     async def choose_tools(
         self, messages: Sequence[ChatMessage], tools: Sequence[ToolSpec]

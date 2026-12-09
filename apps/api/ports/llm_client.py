@@ -1,8 +1,8 @@
 """LLMClient port: text generation, and tool calling for the agent."""
 
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
-from typing import Literal, Protocol
+from typing import Literal, Protocol, runtime_checkable
 
 Role = Literal["system", "user", "assistant", "tool"]
 
@@ -55,4 +55,30 @@ class ToolLLMClient(LLMClient, Protocol):
         self, messages: Sequence[ChatMessage], tools: Sequence[ToolSpec]
     ) -> LLMResponse:
         """Either ask for tools (`tool_calls`) or answer with text."""
+        ...
+
+
+@dataclass(frozen=True)
+class TextChunk:
+    """A piece of the answer, in order."""
+
+    text: str
+
+
+@dataclass(frozen=True)
+class StreamEnd:
+    """Last piece of a stream that finished: what the provider counted and charged."""
+
+    input_tokens: int
+    output_tokens: int
+    cost_usd: float | None = None
+
+
+StreamPiece = TextChunk | StreamEnd
+
+
+@runtime_checkable
+class StreamingLLMClient(LLMClient, Protocol):
+    def stream(self, messages: Sequence[ChatMessage]) -> AsyncIterator[StreamPiece]:
+        """Text pieces, then one StreamEnd. Raises PortError if the stream breaks off."""
         ...
