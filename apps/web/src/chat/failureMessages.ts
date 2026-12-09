@@ -11,6 +11,7 @@ const BY_CODE: Record<ErrorCode, string> = {
   not_found: "Không tìm thấy nội dung yêu cầu.",
   conversation_busy: "Hội thoại này đang xử lý một câu hỏi khác. Hãy chờ lượt đó xong.",
   document_not_ready: "Tài liệu đính kèm chưa xử lý xong. Hãy chờ rồi gửi lại.",
+  attachments_too_large: "Các tài liệu đính kèm quá dài. Hãy bỏ bớt tài liệu rồi gửi lại.",
   payload_too_large: "Tệp quá lớn.",
   unsupported_file: "Định dạng tệp không được hỗ trợ (chỉ PDF hoặc ảnh).",
   input_blocked: "Nội dung bị từ chối vì không được phép.",

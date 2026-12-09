@@ -37,6 +37,7 @@ ApiErrorCode = Literal[
     "not_found",
     "conversation_busy",
     "document_not_ready",
+    "attachments_too_large",
     "payload_too_large",
     "unsupported_file",
     "input_blocked",
@@ -120,6 +121,9 @@ class Message(BaseModel):
     # partial: the run failed after some text; error: it failed before any.
     status: Literal["complete", "partial", "cancelled", "error"]
     citations: list[Citation]
+    # The rating the caller gave this answer's run (same values as POST /api/feedback), or null.
+    # Always null on user messages.
+    feedback: Literal["up", "down"] | None
     created_at: datetime
 
 

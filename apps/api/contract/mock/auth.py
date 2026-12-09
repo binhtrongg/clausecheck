@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Response
 from fastapi.responses import RedirectResponse
 
-from contract.mock.state import SESSION_COOKIE, USER, State, Subject
+from contract.mock.state import SESSION_COOKIE, USER, State, Subject, error_responses
 from contract.models import Me, Quota
 
 router = APIRouter()
@@ -21,7 +21,7 @@ async def callback(code: str, state: str) -> RedirectResponse:
     return response
 
 
-@router.post("/api/auth/logout", status_code=204)
+@router.post("/api/auth/logout", status_code=204, responses=error_responses(403))
 async def logout(response: Response) -> None:
     response.delete_cookie(SESSION_COOKIE)
 

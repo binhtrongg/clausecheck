@@ -19,3 +19,11 @@ class HistoryPolicy:
     # A rough size estimate: no tokenizer is available for every provider.
     chars_per_token: float
     preview_chars: int
+
+
+@dataclass(frozen=True)
+class ConversationPolicy:
+    retention: Retention
+    history: HistoryPolicy
+    # How long a run may hold a conversation: its deadline plus a margin.
+    lock_lease: timedelta

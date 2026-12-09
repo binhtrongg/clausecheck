@@ -29,6 +29,7 @@ const STORED: Conversation = {
       run_id: "r0",
       status: "complete",
       created_at: "t",
+      feedback: null,
       citations: [],
     },
     {
@@ -38,6 +39,7 @@ const STORED: Conversation = {
       run_id: "r1",
       status: "partial",
       created_at: "t",
+      feedback: null,
       citations: [{ law_id: "lao-dong-2019", article_no: 25, clause_no: null }],
     },
   ],

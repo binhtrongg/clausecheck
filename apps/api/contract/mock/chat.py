@@ -25,6 +25,8 @@ from contract.models import ChatRequest, Conversation, Message
 from events.emitter import RunEmitter
 from events.schema import Event
 
+# An attached file whose name has this counts as over the attachment token ceiling.
+HUGE_MARK = "huge"
 DELAY_S = 0.05
 LONG_DELAY_S = 0.4
 PING_S = 15
@@ -53,6 +55,8 @@ def _check(body: ChatRequest, subject: str, state: MockState) -> None:
             raise ApiError(404, "not_found")
         if state.documents[doc_id].status != "ready":
             raise ApiError(409, "document_not_ready")
+    if any(HUGE_MARK in state.documents[doc_id].filename for doc_id in body.document_ids):
+        raise ApiError(422, "attachments_too_large")
 
 
 def _new_conversation(question: str, subject: str) -> Conversation:
@@ -77,6 +81,7 @@ def _store(
         content=question,
         status="complete",
         citations=[],
+        feedback=None,
         created_at=now(),
     )
     replied = Message(
@@ -86,6 +91,7 @@ def _store(
         content=outcome.content,
         status=outcome.status,
         citations=list(outcome.citations),
+        feedback=None,
         created_at=now(),
     )
     conversation.messages.extend([asked, replied])
@@ -129,7 +135,7 @@ async def _stream(events: list[Event], delay_s: float) -> AsyncIterator[ServerSe
     response_class=EventSourceResponse,
     responses={
         200: {"description": "SSE stream; each `data` is one `Event`"},
-        **error_responses(401, 404, 409, 422, 429),
+        **error_responses(401, 403, 404, 409, 422, 429),
     },
 )
 async def chat(body: ChatRequest, subject: Subject, state: State) -> EventSourceResponse:

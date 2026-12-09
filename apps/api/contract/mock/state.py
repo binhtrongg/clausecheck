@@ -22,6 +22,10 @@ SESSION_COOKIE = "mock_session"
 SUBJECT_HEADER = "X-Mock-User"
 USER = "user"
 GUEST = "guest"
+# A write request carrying this Origin is refused with 403, like an Origin the real server
+# does not allow. Any other Origin, or none, passes.
+FORBIDDEN_ORIGIN = "https://evil.example"
+WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 RETENTION = {GUEST: timedelta(days=7), USER: timedelta(days=30)}
 
 
@@ -46,6 +50,18 @@ class MockState:
 
 def now() -> datetime:
     return datetime.now(UTC)
+
+
+def seconds_until_quota_reset() -> int:
+    """Whole seconds to the next 00:00 UTC, when daily quota resets; at least 1."""
+    current = now()
+    midnight = (current + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    return max(1, int((midnight - current).total_seconds()))
+
+
+def refuse_foreign_origin(request: Request) -> None:
+    if request.method in WRITE_METHODS and request.headers.get("origin") == FORBIDDEN_ORIGIN:
+        raise ApiError(403, "forbidden")
 
 
 def new_id(prefix: str) -> str:

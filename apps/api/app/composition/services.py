@@ -5,7 +5,7 @@ from datetime import timedelta
 from app.chat.service import ChatDependencies, ChatService
 from app.composition.container import Container
 from app.config import Settings
-from app.conversation.policy import HistoryPolicy, Retention
+from app.conversation.policy import ConversationPolicy, HistoryPolicy, Retention
 from app.conversation.service import ConversationService
 from app.feedback.service import FeedbackService
 from app.quota.service import QuotaService
@@ -23,8 +23,10 @@ def conversation_service(container: Container, settings: Settings) -> Conversati
         settings.conversation_preview_chars,
     )
     lease = timedelta(seconds=settings.run_max_seconds + settings.conversation_lock_buffer_s)
+    policy = ConversationPolicy(retention, history, lease)
+    repositories = container.repositories
     return ConversationService(
-        container.repositories.conversations, container.clock, retention, history, lease
+        repositories.conversations, repositories.feedback, container.clock, policy
     )
 
 

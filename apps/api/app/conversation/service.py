@@ -1,13 +1,15 @@
 """Conversations of one caller. Someone else's conversation is always 'not found'."""
 
+import asyncio
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from app.auth.subject import Subject
 from app.conversation.errors import ConversationBusyError, ConversationNotFoundError
 from app.conversation.history import select_history
-from app.conversation.policy import HistoryPolicy, Retention
+from app.conversation.policy import ConversationPolicy
 from contract.models import (
     Citation,
     Conversation,
@@ -24,6 +26,7 @@ from ports.conversation_repository import (
     MessageRole,
     MessageStatus,
 )
+from ports.feedback_repository import FeedbackRepository, Rating
 from ports.llm_client import ChatMessage
 
 
@@ -54,7 +57,12 @@ def _summary(record: ConversationRecord) -> ConversationSummary:
     )
 
 
-def _message(record: MessageRecord) -> Message:
+def _rating_of(record: MessageRecord, ratings: dict[str, Rating]) -> Rating | None:
+    """Only the answer is rated; the question of the same run shares its run id."""
+    return ratings.get(record.run_id) if record.role == "assistant" else None
+
+
+def _message(record: MessageRecord, rating: Rating | None) -> Message:
     citations = [
         Citation(law_id=ref.law_id, article_no=ref.article_no, clause_no=ref.clause_no)
         for ref in record.citations
@@ -66,6 +74,7 @@ def _message(record: MessageRecord) -> Message:
         content=record.content,
         status=record.status,
         citations=citations,
+        feedback=rating,
         created_at=record.created_at,
     )
 
@@ -74,17 +83,16 @@ class ConversationService:
     def __init__(
         self,
         repository: ConversationRepository,
+        feedback: FeedbackRepository,
         clock: Clock,
-        retention: Retention,
-        history: HistoryPolicy,
-        lock_lease: timedelta,
+        policy: ConversationPolicy,
     ) -> None:
         self._repository = repository
+        self._feedback = feedback
         self._clock = clock
-        self._retention = retention
-        self._history = history
-        # How long a run may hold a conversation: its deadline plus a margin.
-        self._lock_lease = lock_lease
+        self._retention = policy.retention
+        self._history = policy.history
+        self._lock_lease = policy.lock_lease
 
     def _expiry(self, subject: Subject, now: datetime) -> datetime:
         keep: timedelta = self._retention.user if subject.kind == "user" else self._retention.guest
@@ -109,6 +117,7 @@ class ConversationService:
     async def get(self, subject: Subject, conversation_id: str) -> Conversation:
         record = await self._owned(subject, conversation_id)
         messages = await self._repository.messages(record.id)
+        ratings = await self._ratings(subject, messages)
         return Conversation(
             id=record.id,
             preview=record.preview,
@@ -116,8 +125,16 @@ class ConversationService:
             updated_at=record.updated_at,
             expires_at=record.expires_at,
             running=self._is_running(record),
-            messages=[_message(m) for m in messages],
+            messages=[_message(m, _rating_of(m, ratings)) for m in messages],
         )
+
+    async def _ratings(
+        self, subject: Subject, messages: Sequence[MessageRecord]
+    ) -> dict[str, Rating]:
+        """The rating of each answered run, so a reopened conversation shows what was rated."""
+        run_ids = sorted({m.run_id for m in messages if m.role == "assistant"})
+        found = await asyncio.gather(*(self._feedback.get(run_id) for run_id in run_ids))
+        return {f.run_id: f.value for f in found if f is not None and f.subject_id == subject.id}
 
     async def delete(self, subject: Subject, conversation_id: str) -> None:
         await self._owned(subject, conversation_id)

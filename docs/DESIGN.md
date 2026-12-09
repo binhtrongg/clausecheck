@@ -247,7 +247,7 @@ Các loại sự kiện:
   - `type`: `step`, `tool_call`, `text`, `citation`, `subagent`
   - `kind` (cho step và tool_call): `guard`, `rewrite_query`, `plan`, `search_law`, `get_article`, `search_attachment`, `calc`, `verify`, `web_search`
 - `block_delta` {id, delta}, `delta.type`: `text_delta` (chữ của câu trả lời), `status` (ví dụ "tìm được 6 điều"), `args_delta` (nếu cần)
-- `block_stop` {id, result?}
+- `block_stop` {id}: closes the block; it carries no result (the outcome of a step is a `status` delta, the answer is the `text` blocks)
 - Khối `citation` mang {law_id, article_no, clause_no}
 - `quota_update` {remaining}
 - `run_delta` {usage, stop_reason}

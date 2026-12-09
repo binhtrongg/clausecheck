@@ -228,6 +228,7 @@ export interface Message {
   citations: Citation[];
   content: string;
   created_at: string;
+  feedback: ("up" | "down") | null;
   id: string;
   role: "user" | "assistant";
   run_id: string;
@@ -277,6 +278,7 @@ export interface ErrorBody {
     | "not_found"
     | "conversation_busy"
     | "document_not_ready"
+    | "attachments_too_large"
     | "payload_too_large"
     | "unsupported_file"
     | "input_blocked"

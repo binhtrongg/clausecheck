@@ -547,6 +547,7 @@
             "not_found",
             "conversation_busy",
             "document_not_ready",
+            "attachments_too_large",
             "payload_too_large",
             "unsupported_file",
             "input_blocked",
@@ -736,6 +737,20 @@
           "format": "date-time",
           "type": "string"
         },
+        "feedback": {
+          "anyOf": [
+            {
+              "enum": [
+                "up",
+                "down"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "id": {
           "type": "string"
         },
@@ -766,6 +781,7 @@
         "content",
         "status",
         "citations",
+        "feedback",
         "created_at"
       ],
       "title": "Message",

@@ -1,11 +1,11 @@
 """Run with: uv run uvicorn contract.mock.app:app --port 8000"""
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from contract.mock import auth, chat, conversations, documents, health, laws
-from contract.mock.state import ApiError, MockState, new_id
+from contract.mock.state import ApiError, MockState, new_id, refuse_foreign_origin
 from contract.models import RETRY_AFTER_HEADER, ApiErrorCode, ErrorBody
 
 
@@ -25,7 +25,11 @@ async def _on_invalid_request(request: Request, exc: Exception) -> JSONResponse:
 
 
 def create_mock_app() -> FastAPI:
-    app = FastAPI(title="Labour law assistant API", version="0.1.0")
+    app = FastAPI(
+        title="Labour law assistant API",
+        version="0.1.0",
+        dependencies=[Depends(refuse_foreign_origin)],
+    )
     app.state.mock = MockState()
     app.add_exception_handler(ApiError, _on_api_error)
     app.add_exception_handler(RequestValidationError, _on_invalid_request)
