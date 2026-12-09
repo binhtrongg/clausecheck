@@ -59,7 +59,7 @@ describe("answer fixture", () => {
       "text",
       "citation",
     ]);
-    expect(state.blocks.b1.status).toBe("tìm được 1 điều");
+    expect(state.blocks.b1.detail).toBe("tìm được 1 điều");
   });
 
   it("concatenates text deltas without losing any", () => {
@@ -90,7 +90,7 @@ describe("tools fixture", () => {
     expect(state.blocks.b2).toMatchObject({
       parentId: "b1",
       args: '{"article_no": 25}',
-      status: "đã đọc Điều 25",
+      detail: "đã đọc Điều 25",
     });
   });
 });
@@ -138,8 +138,8 @@ describe("stream integrity", () => {
       stop(5, "b"),
       stop(6, "a"),
     ]);
-    expect(state.blocks.a).toMatchObject({ status: "a1", open: false });
-    expect(state.blocks.b).toMatchObject({ status: null, open: false });
+    expect(state.blocks.a).toMatchObject({ detail: "a1", open: false });
+    expect(state.blocks.b).toMatchObject({ detail: null, open: false });
   });
 
   it("records a violation for a delta on an unknown block and drops it", () => {
@@ -241,5 +241,98 @@ describe("local endings", () => {
 
   it("resets to the initial state", () => {
     expect(runReducer(replayFixture("answer"), { type: "reset" })).toBe(initialRunState);
+  });
+});
+
+describe("step labels and status", () => {
+  const SEARCH = {
+    type: "step",
+    kind: "search_law",
+    label: "Đang tìm: nghĩa vụ báo trước",
+    status: "running",
+  } as const;
+
+  function statusDelta(
+    seq: number,
+    id: string,
+    delta: { text: string; label?: string | null; step_status?: "running" | "done" | "error" | null },
+  ) {
+    return { ...META, seq, type: "block_delta", id, delta: { type: "status", ...delta } } satisfies Event;
+  }
+
+  it("starts a step as running with the label the server sent", () => {
+    const state = replay([RUN_START, start(2, "a", SEARCH)]);
+    expect(state.blocks.a).toMatchObject({
+      label: "Đang tìm: nghĩa vụ báo trước",
+      stepStatus: "running",
+      open: true,
+    });
+  });
+
+  it("turns the same step from running to done with the closing label and the detail", () => {
+    const state = replay([
+      RUN_START,
+      start(2, "a", SEARCH),
+      statusDelta(3, "a", { text: "Điều 36 và Điều 35", label: "Tìm được 2 điều", step_status: "done" }),
+      stop(4, "a"),
+    ]);
+    expect(state.rootIds).toEqual(["a"]);
+    expect(state.blocks.a).toMatchObject({
+      label: "Tìm được 2 điều",
+      stepStatus: "done",
+      detail: "Điều 36 và Điều 35",
+      open: false,
+    });
+    expect(state.violations).toEqual([]);
+  });
+
+  it("turns a running step into an error", () => {
+    const state = replay([
+      RUN_START,
+      start(2, "a", SEARCH),
+      statusDelta(3, "a", { text: "", label: "Tra cứu không thành công", step_status: "error" }),
+      stop(4, "a"),
+    ]);
+    expect(state.blocks.a).toMatchObject({ label: "Tra cứu không thành công", stepStatus: "error" });
+  });
+
+  it("keeps the label and treats a stop as done when the server sends no step_status", () => {
+    const state = replay([
+      RUN_START,
+      start(2, "a", { type: "step", kind: "search_law", label: "Đang tìm điều luật" }),
+      statusDelta(3, "a", { text: "tìm được 1 điều" }),
+      stop(4, "a"),
+    ]);
+    expect(state.blocks.a).toMatchObject({
+      label: "Đang tìm điều luật",
+      stepStatus: "done",
+      detail: "tìm được 1 điều",
+    });
+  });
+
+  it("reads null label and step_status, as the recorded fixtures carry them, as absent", () => {
+    const state = replay([
+      RUN_START,
+      start(2, "a", SEARCH),
+      statusDelta(3, "a", { text: "x", label: null, step_status: null }),
+    ]);
+    expect(state.blocks.a).toMatchObject({ label: SEARCH.label, stepStatus: "running" });
+  });
+
+  it("keeps an unknown kind and a very long label as they came", () => {
+    const label = "Đang tìm: " + "quyền đơn phương chấm dứt hợp đồng ".repeat(12);
+    const unknown = { type: "step", kind: "kind_from_the_future", label } as unknown as BlockStart["block"];
+    const state = replay([RUN_START, start(2, "a", unknown)]);
+    expect(state.blocks.a.label).toBe(label);
+    expect(state.violations).toEqual([]);
+  });
+
+  it("does not show a step cut off by a failed run as done", () => {
+    const state = replay([
+      RUN_START,
+      start(2, "a", SEARCH),
+      { ...META, seq: 3, type: "error", code: "upstream_error", message: "x", retryable: true },
+    ]);
+    expect(state.blocks.a).toMatchObject({ open: false, stepStatus: "error" });
   });
 });

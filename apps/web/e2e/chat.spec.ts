@@ -29,7 +29,7 @@ test("ask, see the steps, see the citation, open the article and send feedback",
   await ask(page, "mock:answer");
 
   await expect(page.getByText(/Thời gian thử việc xem/)).toBeVisible();
-  await expect(page.getByText(/Các bước đã thực hiện/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /Đã tra cứu 1 điều luật/ })).toBeVisible();
 
   const citation = page.getByRole("button", { name: "Điều 25", exact: true }).first();
   await citation.click();
@@ -49,7 +49,7 @@ test("ask, see the steps, see the citation, open the article and send feedback",
 
 test("a nested tool call shows under its subagent", async ({ page }) => {
   await ask(page, "mock:tools");
-  await page.getByText(/Các bước đã thực hiện/).click();
+  await page.getByRole("button", { name: /Đã (tra cứu|thực hiện)/ }).click();
   await expect(page.getByText("Đọc Điều 25", { exact: true })).toBeVisible();
 });
 

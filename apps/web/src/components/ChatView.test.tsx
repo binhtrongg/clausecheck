@@ -26,7 +26,7 @@ describe("chat", () => {
     await ask("Thử việc bao lâu?", { "POST /api/chat": chatStream("answer") });
     await waitFor(() => expect(screen.getByText(/Thời gian thử việc xem/)).toBeVisible());
     expect(screen.getByText("Thử việc bao lâu?")).toBeVisible();
-    expect(screen.getByText("Các bước đã thực hiện (1)")).toBeInTheDocument();
+    expect(screen.getByText("Đã tra cứu 1 điều luật")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Điều 25" }));
     expect(await screen.findByText("Điều 25. Thử việc")).toBeVisible();

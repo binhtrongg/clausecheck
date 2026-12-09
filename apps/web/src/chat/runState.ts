@@ -1,6 +1,8 @@
-import type { BlockStart, ErrorEvent, Usage } from "../api/types";
+import type { BlockStart, ErrorEvent, StepBlock, Usage } from "../api/types";
 
 export type BlockSpec = BlockStart["block"];
+/** Where a step stands; only the server's wording says what it means to the reader. */
+export type StepStatus = NonNullable<StepBlock["status"]>;
 
 export interface BlockNode {
   id: string;
@@ -12,8 +14,12 @@ export interface BlockNode {
   childIds: string[];
   /** Concatenated text_delta (text blocks). */
   text: string;
-  /** Latest status line, e.g. "tìm được 6 điều". */
-  status: string | null;
+  /** The label as the server last worded it; a step's closing label replaces its first. */
+  label: string;
+  /** Running until the server says done or error; a stop alone means done. */
+  stepStatus: StepStatus;
+  /** Latest detail line, e.g. "Điều 36 và Điều 35". */
+  detail: string | null;
   /** Concatenated args_delta (tool calls). */
   args: string;
 }
