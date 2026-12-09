@@ -30,12 +30,12 @@ function TimelineItem({ run, block }: { run: RunState; block: BlockNode }) {
 }
 
 /** Steps, tool calls and subagents of one run; collapsed once the run has finished. */
-export function Timeline({ run }: { run: RunState }) {
+export function Timeline({ run, hasAnswer = false }: { run: RunState; hasAnswer?: boolean }) {
   const steps = run.rootIds.map((id) => run.blocks[id]).filter((b) => STEP_TYPES.has(b.spec.type));
   if (steps.length === 0) return null;
   const running = run.status === "running";
   return (
-    <details className="timeline" open={running}>
+    <details className="timeline" open={running && !hasAnswer}>
       <summary>
         {running ? "Đang xử lý…" : "Các bước đã thực hiện"} ({steps.length})
       </summary>

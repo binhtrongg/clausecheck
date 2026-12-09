@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
+import { FeedbackBar } from "./FeedbackBar";
 import { chatStream, jsonResponse, noContent, requestsTo, stubApi } from "../testSupport/mockApi";
 
 async function answered(feedback: ReturnType<typeof jsonResponse>) {
@@ -20,6 +21,11 @@ async function answered(feedback: ReturnType<typeof jsonResponse>) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("feedback", () => {
+  it("shows the restored rating as already sent", () => {
+    render(<FeedbackBar runId="saved" initialFeedback="down" />);
+    expect(screen.getByRole("button", { name: "Câu trả lời chưa tốt" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText(/Đã gửi đánh giá/)).toBeVisible();
+  });
   it("sends thumbs-up with the run id and a note", async () => {
     const fetchMock = await answered(noContent);
     await userEvent.type(screen.getByLabelText("Ghi chú (không bắt buộc)"), "rất rõ");

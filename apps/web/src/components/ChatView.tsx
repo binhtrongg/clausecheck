@@ -8,6 +8,9 @@ import { ArticlePanel } from "./ArticlePanel";
 import { AttachmentBar } from "./AttachmentBar";
 import { Composer } from "./Composer";
 import { TurnView } from "./TurnView";
+import { brand } from "../brand";
+
+const suggestions = ["Thời gian thử việc tối đa là bao lâu?", "Khi nào người lao động được nghỉ phép năm?", "Tôi cần báo trước bao lâu khi nghỉ việc?"];
 
 export function ChatView() {
   const { state, send, cancel, retry } = useChat();
@@ -17,13 +20,23 @@ export function ChatView() {
   const [openCitation, setOpenCitation] = useState<Citation | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const restoredTurnRef = useRef<string | null>(null);
+  const followRef = useRef(true);
   const { turns, busy, conversationId } = state;
   const lastTurn = turns[turns.length - 1];
   const quota = lastTurn?.run.quotaRemaining ?? null;
   const { clear: clearAttachments } = attachments;
 
   useEffect(() => {
-    endRef.current?.scrollIntoView?.({ block: "end" });
+    const onScroll = () => {
+      const root = document.scrollingElement;
+      if (root) followRef.current = root.scrollHeight - root.scrollTop - root.clientHeight < 96;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (followRef.current) endRef.current?.scrollIntoView?.({ block: "end" });
   }, [turns]);
 
   useEffect(() => {
@@ -44,6 +57,7 @@ export function ChatView() {
   }, [conversationId, turns.length, clearAttachments]);
 
   const submit = (question: string) => {
+    followRef.current = true;
     setDraft("");
     void send(question, attachments.readyIds);
   };
@@ -52,7 +66,13 @@ export function ChatView() {
     <div className="chat-layout" data-panel={openCitation !== null}>
       <section className="chat" aria-label="Hội thoại">
         {turns.length === 0 && (
-          <p className="chat-empty">Hãy đặt một câu hỏi về luật lao động.</p>
+          <div className="chat-empty">
+            <p className="empty-eyebrow">TRỢ LÝ TRA CỨU LUẬT LAO ĐỘNG</p>
+            <h2>{brand.greeting}</h2>
+            <p>Hãy kể tôi nghe điều bạn muốn tìm hiểu về công việc.</p>
+            <div className="suggestions" aria-label="Câu hỏi gợi ý">{suggestions.map((question) => <button key={question} type="button" disabled={busy || attachments.hasPending} onClick={() => submit(question)}>{question} <span aria-hidden="true">↗</span></button>)}</div>
+            <p className="empty-disclaimer">{brand.disclaimer}</p>
+          </div>
         )}
         {turns.map((turn, index) => (
           <TurnView
