@@ -12,13 +12,19 @@ import logging
 import time
 from dataclasses import dataclass
 
-from adapters.fakes.event_sink import RecordingEventSink
 from agent.agentic import AgenticSearch, SearchOutcome
 from agent.answer import Answer, AnswerPipeline
+from agent.context import RunContext
 from app.composition import Container, build_agent, build_container
 from app.config import Settings
 from eval.runners.dataset import DevQuestion, load_dev
-from eval.runners.delivery import add_delivery_argument, answer_text, step_kinds, streaming_for
+from eval.runners.delivery import (
+    TimedSink,
+    add_delivery_argument,
+    answer_text,
+    step_kinds,
+    streaming_for,
+)
 from eval.runners.dev_run import EVAL_DIR, _config, _record
 from eval.runners.report import (
     QuestionResult,
@@ -88,16 +94,20 @@ def _result(question: DevQuestion, ranked: list[int]) -> QuestionResult:
 
 
 async def answer_question(
-    container: Container, pipeline: AnswerPipeline, question: DevQuestion, result: QuestionResult
+    container: Container,
+    pipeline: AnswerPipeline,
+    question: DevQuestion,
+    result: QuestionResult,
+    context: RunContext | None = None,
 ) -> Answer | None:
     """Run one question, filling in `result` with the answer and what it cost."""
     for attempt in range(1, ATTEMPTS + 1):
-        sink = RecordingEventSink()
+        sink = TimedSink()
         emitter = RunEmitter(sink, container.clock, run_id=question.id)
         cost_before = container.meter.run.cost_usd
         started = time.monotonic()
         try:
-            answer = await pipeline.run(question.question, emitter)
+            answer = await pipeline.run(question.question, emitter, context=context)
             break
         except BudgetExceededError:
             raise
@@ -115,6 +125,10 @@ async def answer_question(
     record.context_chars = sum(len(c.text) for a in answer.retrieved for c in a.chunks)
     record.search = _search_record(answer.search) if answer.search else None
     record.steps = step_kinds(sink)
+    record.amendment_ids = list(answer.amendment_ids)
+    if sink.first_text_at is not None:
+        record.first_text_seconds = round(sink.first_text_at - started, 2)
+    record.attachment_ignored = question.has_attachment and not (context and context.attachments)
     result.answer = record
     return answer
 

@@ -2,7 +2,7 @@
 
 Bộ câu hỏi dùng để đo chất lượng của ClauseCheck (xem `docs/DESIGN.md`, mục 9). Đây là phần quan trọng nhất của dự án: mọi lựa chọn về chunking, embedding, rerank, các tầng agentic đều được quyết định bằng số đo trên bộ này.
 
-**Trạng thái:** tập `test` (24 câu) đã duyệt và đóng băng, xem `TEST_FROZEN.md`. Tập `dev` (26 câu) và các câu còn lại chưa duyệt (`verified: false` trong `labels.jsonl`).
+**Trạng thái:** tập `test` (24 câu) đã duyệt và đóng băng, xem `TEST_FROZEN.md`. Tập `dev` (28 câu, gồm q311 và q312 thêm 12/2026 cho `refuse_unlawful`, chưa duyệt, hành vi này chưa được người hiệu chỉnh) và các câu còn lại chưa duyệt (`verified: false` trong `labels.jsonl`).
 
 ## Các tệp
 

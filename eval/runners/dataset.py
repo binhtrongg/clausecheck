@@ -44,6 +44,8 @@ class DevQuestion(BaseModel):
     group: Literal["A", "B", "C", "D", "E"]
     question: str
     has_attachment: bool
+    # Paths inside the golden folder, as written in questions.jsonl.
+    attachments: list[str]
     expected: list[int]
     label_verified: bool
     # Expected articles whose role is core, and whether the owner reviewed the roles.
@@ -72,6 +74,7 @@ def _dev_question(question: _Question, label: _Label, roles: list[_Role]) -> Dev
         group=question.group,
         question=question.question,
         has_attachment=bool(question.attachments),
+        attachments=question.attachments,
         expected=expected,
         label_verified=label.verified,
         core=sorted(role.article for role in roles if role.role == "core"),

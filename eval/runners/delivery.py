@@ -7,10 +7,11 @@ refusal if it still cites nothing); reports made that way are not comparable wit
 """
 
 import argparse
+import time
 
 from adapters.fakes.event_sink import RecordingEventSink
 from agent.answer import Answer
-from events.schema import BlockDelta, BlockStart, StepBlock, TextDelta
+from events.schema import BlockDelta, BlockStart, Event, StepBlock, TextDelta
 
 WHOLE_ANSWER_HELP = (
     "legacy path: no streaming, the answer is checked whole and asked again once. "
@@ -48,3 +49,17 @@ def step_kinds(sink: RecordingEventSink) -> list[str]:
         for event in sink.events
         if isinstance(event, BlockStart) and isinstance(event.block, StepBlock)
     ]
+
+
+class TimedSink(RecordingEventSink):
+    """Keeps the events and when the first text of the answer arrived."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.first_text_at: float | None = None
+
+    async def emit(self, event: Event) -> None:
+        is_text = isinstance(event, BlockDelta) and isinstance(event.delta, TextDelta)
+        if is_text and self.first_text_at is None:
+            self.first_text_at = time.monotonic()
+        await super().emit(event)

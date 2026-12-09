@@ -21,6 +21,7 @@ QUESTION = DevQuestion(
     group="A",
     question="Thử việc bao lâu?",
     has_attachment=False,
+    attachments=[],
     expected=[2],
     label_verified=False,
     core=[2],
