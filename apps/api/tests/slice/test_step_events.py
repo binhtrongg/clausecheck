@@ -6,15 +6,17 @@ from events.emitter import RunEmitter
 from events.schema import BlockDelta, BlockStart, StatusDelta, StepBlock
 from tests.slice.test_agentic import build_agent, emitter_for, search_call
 
+StepRow = tuple[str, str, str, str, str | None, list[int] | None]
 
-def step_story(sink: RecordingEventSink) -> list[tuple[str, str, str, str, str | None]]:
-    """(kind, label at start, label at end, detail, status at end) of every step."""
+
+def step_story(sink: RecordingEventSink) -> list[StepRow]:
+    """(kind, label at start, label at end, detail, status at end, article ids) per step."""
     starts = {
         e.id: e.block
         for e in sink.events
         if isinstance(e, BlockStart) and isinstance(e.block, StepBlock)
     }
-    story: list[tuple[str, str, str, str, str | None]] = []
+    story: list[StepRow] = []
     for event in sink.events:
         if not (isinstance(event, BlockDelta) and isinstance(event.delta, StatusDelta)):
             continue
@@ -27,6 +29,7 @@ def step_story(sink: RecordingEventSink) -> list[tuple[str, str, str, str, str |
                 event.delta.label or "",
                 event.delta.text,
                 event.delta.step_status,
+                event.delta.article_ids,
             )
         )
     return story
@@ -71,15 +74,16 @@ async def test_the_same_run_id_gives_the_same_wording() -> None:
     assert any([await story(f"run-{n}") != await story("run-1") for n in range(2, 12)])
 
 
-SNAPSHOT: list[tuple[str, str, str, str, str | None]] = [
-    ("plan", "Đang phân tích câu hỏi", "Phân tích xong", "cần tra 1 lượt", "done"),
-    ("search_law", "Đang tìm: quyền đơn phương", "Tìm được 1 điều", "Điều 2", "done"),
+SNAPSHOT: list[StepRow] = [
+    ("plan", "Đang phân tích câu hỏi", "Phân tích xong", "cần tra 1 lượt", "done", None),
+    ("search_law", "Đang tìm: quyền đơn phương", "Tìm được 1 điều", "Điều 2", "done", [2]),
     (
         "evaluate",
         "Đang cân nhắc xem đã đủ căn cứ chưa",
         "Đã cân nhắc xong",
         "cần tra thêm",
         "done",
+        None,
     ),
     (
         "search_law",
@@ -87,6 +91,7 @@ SNAPSHOT: list[tuple[str, str, str, str, str | None]] = [
         "Thấy 1 điều đáng xem",
         "Điều 2",
         "done",
+        [2],
     ),
-    ("evaluate", "Đang đọc các điều vừa tìm", "Đã đọc xong", "đủ căn cứ", "done"),
+    ("evaluate", "Đang đọc các điều vừa tìm", "Đã đọc xong", "đủ căn cứ", "done", None),
 ]

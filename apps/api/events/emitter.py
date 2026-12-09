@@ -164,7 +164,11 @@ class RunEmitter:
             detail = articles_detail(articles)
         else:
             label = self._narrator.done_label(ticket)
-        await self.delta(block_id, StatusDelta(text=detail or "", label=label, step_status=status))
+        found = list(articles) if articles is not None and status == "done" else None
+        await self.delta(
+            block_id,
+            StatusDelta(text=detail or "", label=label, step_status=status, article_ids=found),
+        )
 
     async def end_step_with(
         self, block_id: str, label: str, detail: str, status: StepStatus

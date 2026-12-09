@@ -79,12 +79,15 @@ export interface TextDelta {
 /**
  * The detail line of a block. A step also sends its closing label and status here.
  *
- * `label` and `step_status` are optional so that the older form, `text` alone, stays valid.
+ * `label`, `step_status` and `article_ids` are optional so that the older form, `text` alone,
+ * stays valid. `article_ids` are the article numbers a finished search step found, taken from
+ * the retrieval result; they are per step, so a client merges duplicates across steps itself.
  *
  * This interface was referenced by `ApiContract`'s JSON-Schema
  * via the `definition` "StatusDelta".
  */
 export interface StatusDelta {
+  article_ids?: number[] | null;
   label?: string | null;
   step_status?: ("running" | "done" | "error") | null;
   text: string;
