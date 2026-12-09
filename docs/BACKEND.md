@@ -184,3 +184,8 @@ Endpoint `law/` làm thật ở bước 3; `InputGuard` cho chat ở bước 6, 
 ## Ghi chú cài đặt health
 
 - `GET /health`: tiến trình còn sống, không kiểm gì. `GET /health/ready`: hỏi song song từng phụ thuộc, mỗi cái trong `ready_timeout_s` (2 giây): Postgres (`SELECT 1`) và Qdrant (liệt kê collection); với lưu trữ trong bộ nhớ thì không có gì để hỏi. **Không bao giờ gọi LLM hay dịch vụ trả phí.** 200 khi tất cả `ok`; ngược lại 503 cùng thân `{status: "unavailable", checks: {...}}` với từng mục `ok`, `failed` hoặc `timeout`. Lỗi gốc chỉ vào log (tên loại), không vào phản hồi. Hợp đồng và server giả có cả hai đường dẫn.
+
+## Ghi chú cài đặt lỗi Qdrant và CI
+
+- Adapter Qdrant bọc lỗi thư viện thành `VectorStoreError` (một `PortError`): không kết nối được, hết thời gian, thiếu collection (`IndexMissingError`, không thử lại được) và lỗi khác. Chuỗi lỗi cố định theo mã bằng tiếng Việt, không chứa địa chỉ hay nội dung phản hồi của Qdrant; log chỉ ghi loại lỗi hoặc mã HTTP. Lượt chat gặp các lỗi này kết thúc bằng `upstream_error`, `retryable` lấy từ lỗi (thiếu chỉ mục: false).
+- CI có job `api-postgres`: Postgres thật (service container, database `clausecheck_test`), chạy migration trên database rỗng, `alembic check`, rồi các test `integration` chỉ cần Postgres. Các test này xóa bảng nên từ chối chạy nếu thiếu `ALLOW_DB_WIPE=1` hoặc tên database không chứa `test`. Test Qdrant thật và test gọi dịch vụ trả phí không chạy trong CI. `tests/test_migrations.py` khẳng định chỉ có một head.

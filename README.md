@@ -68,10 +68,10 @@ uv run uvicorn contract.mock.app:app          # server giả theo hợp đồng 
 cd apps/web && pnpm install && pnpm typecheck && pnpm lint && pnpm test
 ```
 
-Test với Postgres thật chạy khi có `DATABASE_URL` (xóa hết bảng trong database đó, chỉ dùng database dùng một lần):
+Test với Postgres thật chạy khi có `DATABASE_URL`. Chúng xóa hết bảng, nên chỉ chạy khi tên database chứa `test` và đặt `ALLOW_DB_WIPE=1` (CI đặt sẵn trên service container):
 
 ```bash
-DATABASE_URL=postgresql+asyncpg://user:pass@localhost:5432/test uv run pytest -m integration tests/contract
+ALLOW_DB_WIPE=1 DATABASE_URL=postgresql+asyncpg://user:pass@localhost:5432/clausecheck_test uv run pytest -m integration tests/contract
 ```
 
 Một số test `integration` khác gọi dịch vụ trả phí; đừng chạy cả bộ `-m integration`.
