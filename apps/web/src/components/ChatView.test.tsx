@@ -28,7 +28,7 @@ describe("chat", () => {
     expect(screen.getByText("Thử việc bao lâu?")).toBeVisible();
     expect(screen.getByText("Các bước đã thực hiện (1)")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "[Điều 25]" }));
+    await userEvent.click(screen.getByRole("button", { name: "Điều 25" }));
     expect(await screen.findByText("Điều 25. Thử việc")).toBeVisible();
     expect(screen.getByRole("complementary")).toBeVisible();
   });

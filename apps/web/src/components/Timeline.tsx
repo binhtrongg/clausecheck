@@ -1,5 +1,13 @@
-import type { RunState, BlockNode } from "../chat/runState";
-import { Trace, TraceIcon, TraceLine, TraceTitle } from "./ui/trace";
+import { useState } from "react";
+import { CheckIcon, LoaderCircleIcon } from "lucide-react";
+import type { BlockNode, RunState } from "../chat/runState";
+import {
+  ChainOfThought,
+  ChainOfThoughtContent,
+  ChainOfThoughtHeader,
+  ChainOfThoughtStep,
+} from "./ai-elements/chain-of-thought";
+import { Mascot } from "./Mascot";
 
 const STEP_TYPES: ReadonlySet<string> = new Set(["step", "tool_call", "subagent"]);
 
@@ -10,41 +18,45 @@ function label(block: BlockNode): string {
     : "";
 }
 
-function TimelineItem({ run, block }: { run: RunState; block: BlockNode }) {
-  const children = block.childIds.map((id) => run.blocks[id]);
-  return (
-    <li className="timeline-item" data-open={block.open}>
-      <TraceLine status={block.open ? "running" : undefined}>
-        <TraceIcon>{block.open ? "●" : "✓"}</TraceIcon>
-        <TraceTitle><span className="timeline-state">{block.open ? "Đang chạy" : "Đã xong"}</span>{" · "}<span className="timeline-label">{label(block)}</span></TraceTitle>
-      </TraceLine>
-      {block.status !== null && <span className="timeline-status">{block.status}</span>}
-      {children.length > 0 && (
-        <ul className="timeline-children">
-          {children.map((child) => (
-            <TimelineItem key={child.id} run={run} block={child} />
-          ))}
-        </ul>
-      )}
-    </li>
-  );
+function Steps({ run, ids }: { run: RunState; ids: readonly string[] }) {
+  return ids.map((id) => {
+    const block = run.blocks[id];
+    return (
+      <ChainOfThoughtStep
+        key={id}
+        status={block.open ? "active" : "complete"}
+        icon={block.open ? LoaderCircleIcon : CheckIcon}
+        label={
+          <>
+            <span className="sr-only">{block.open ? "Đang chạy" : "Đã xong"}: </span>
+            <span>{label(block)}</span>
+          </>
+        }
+        description={block.status}
+      >
+        <Steps run={run} ids={block.childIds} />
+      </ChainOfThoughtStep>
+    );
+  });
 }
 
-/** Steps, tool calls and subagents of one run; collapsed once the run has finished. */
+/** Steps, tool calls and subagents of one run; collapsed once the answer starts. */
 export function Timeline({ run, hasAnswer = false }: { run: RunState; hasAnswer?: boolean }) {
-  const steps = run.rootIds.map((id) => run.blocks[id]).filter((b) => STEP_TYPES.has(b.spec.type));
-  if (steps.length === 0) return null;
+  // The reader's own toggle wins over the automatic open/closed state.
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const stepIds = run.rootIds.filter((id) => STEP_TYPES.has(run.blocks[id].spec.type));
+  if (stepIds.length === 0) return null;
   const running = run.status === "running";
   return (
-    <details className="timeline" open={running && !hasAnswer}>
-      <summary>
-        {running ? "Đang xử lý…" : "Các bước đã thực hiện"} ({steps.length})
-      </summary>
-      <Trace><ul>
-        {steps.map((block) => (
-          <TimelineItem key={block.id} run={run} block={block} />
-        ))}
-      </ul></Trace>
-    </details>
+    <ChainOfThought open={chosen ?? (running && !hasAnswer)} onOpenChange={setChosen}>
+      <ChainOfThoughtHeader
+        icon={<Mascot size={28} state={running ? "searching" : "done"} decorative />}
+      >
+        {running ? "Đang xử lý…" : "Các bước đã thực hiện"} ({stepIds.length})
+      </ChainOfThoughtHeader>
+      <ChainOfThoughtContent>
+        <Steps run={run} ids={stepIds} />
+      </ChainOfThoughtContent>
+    </ChainOfThought>
   );
 }

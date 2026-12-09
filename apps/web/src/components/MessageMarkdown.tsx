@@ -1,21 +1,53 @@
-import { useMemo } from "react";
+import { Children, useMemo, type ReactNode } from "react";
 import { Streamdown, defaultRehypePlugins, type Components } from "streamdown";
 import type { Citation } from "../api/types";
-import { splitCitationMarkers } from "../chat/citationMarkers";
+import { CitedText } from "./Citation";
 
 const safePlugins = [defaultRehypePlugins.sanitize, defaultRehypePlugins.harden];
+const isSafeUrl = (url: string) => /^(https?:|mailto:)/i.test(url);
+
+interface Props {
+  text: string;
+  streaming?: boolean;
+  citations: readonly Citation[];
+  onOpenCitation: (citation: Citation) => void;
+}
 
 /** Presentation only; never allow answer HTML or remote images into the document. */
-export function MessageMarkdown({ text, streaming = false, citations, onOpenCitation }: { text: string; streaming?: boolean; citations: readonly Citation[]; onOpenCitation: (citation: Citation) => void }) {
+export function MessageMarkdown({ text, streaming = false, citations, onOpenCitation }: Props) {
   const components = useMemo<Components>(() => {
-    function renderText(child: React.ReactNode): React.ReactNode {
-      if (typeof child !== "string") return child;
-      return splitCitationMarkers(child, citations).map((segment, index) => segment.kind === "text" ? segment.text : <button key={index} type="button" className="citation-inline" onClick={() => onOpenCitation(segment.citation)}>{segment.text}</button>);
-    }
+    const withChips = (child: ReactNode): ReactNode =>
+      typeof child === "string" ? (
+        <CitedText text={child} citations={citations} onOpenCitation={onOpenCitation} />
+      ) : (
+        child
+      );
     return {
-    a: ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>,
-    p: ({ children }) => <p>{Array.isArray(children) ? children.map(renderText) : renderText(children)}</p>,
+      a: ({ href, children }) => (
+        <a
+          className="text-primary underline underline-offset-2"
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {children}
+        </a>
+      ),
+      p: ({ children }) => <p>{Children.map(children, withChips)}</p>,
     };
   }, [citations, onOpenCitation]);
-  return <Streamdown skipHtml rehypePlugins={safePlugins} disallowedElements={["img"]} components={components} isAnimating={streaming} animated={false} urlTransform={(url) => /^(https?:|mailto:)/i.test(url) ? url : ""}>{text}</Streamdown>;
+
+  return (
+    <Streamdown
+      skipHtml
+      rehypePlugins={safePlugins}
+      disallowedElements={["img"]}
+      components={components}
+      isAnimating={streaming}
+      animated={false}
+      urlTransform={(url) => (isSafeUrl(url) ? url : "")}
+    >
+      {text}
+    </Streamdown>
+  );
 }

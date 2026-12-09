@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
@@ -72,8 +72,7 @@ describe("Sidebar", () => {
     render(<App />);
     await userEvent.click(await screen.findByRole("button", { name: "Thử việc" }));
     expect(await screen.findByText("Thử việc bao lâu?")).toBeVisible();
-    const list = screen.getByRole("list", { name: "Điều luật được trích dẫn" });
-    expect(within(list).getByRole("button", { name: "Điều 25" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Điều 25" })).toBeVisible();
     expect(screen.getByText("Câu trả lời bị gián đoạn giữa chừng.")).toBeVisible();
   });
 

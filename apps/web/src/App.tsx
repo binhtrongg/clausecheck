@@ -1,34 +1,55 @@
-import "./styles.css";
+import { MenuIcon, PlusIcon } from "lucide-react";
 import { ChatProvider } from "./chat/ChatProvider";
+import { useChat } from "./chat/chatContext";
+import { AppSidebar } from "./components/Sidebar";
 import { ChatView } from "./components/ChatView";
-import { Header } from "./components/Header";
 import { LoginErrorBanner } from "./components/LoginErrorBanner";
-import { Sidebar } from "./components/Sidebar";
 import { SessionProvider } from "./session/SessionProvider";
-import { brand } from "./brand";
+import { Button } from "@/components/ui/button";
+import { SidebarInset, SidebarProvider, useSidebar } from "@/components/ui/sidebar";
 
-export const DISCLAIMER = brand.disclaimer;
+/** Phone-only top bar: the conversation list lives in a drawer. */
+function MobileHeader() {
+  const { toggleSidebar, isMobile } = useSidebar();
+  const { state, newConversation } = useChat();
+  if (!isMobile) return null;
+  return (
+    <header className="flex h-14 flex-none items-center justify-between border-b px-1">
+      <Button variant="ghost" size="icon-lg" aria-label="Mở danh sách hội thoại" onClick={toggleSidebar}>
+        <MenuIcon />
+      </Button>
+      <span className="text-[17px] font-semibold">Đam</span>
+      <Button
+        variant="ghost"
+        size="icon-lg"
+        aria-label="Hội thoại mới"
+        disabled={state.busy}
+        onClick={newConversation}
+      >
+        <PlusIcon />
+      </Button>
+    </header>
+  );
+}
 
 export function App() {
   return (
     <SessionProvider>
       <ChatProvider>
-        <div className="app">
-          <a className="skip-link" href="#main">
+        <SidebarProvider>
+          <a
+            className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-background focus:p-2"
+            href="#main"
+          >
             Bỏ qua tới nội dung chính
           </a>
-          <Header />
-          <LoginErrorBanner />
-          <div className="app-body">
-            <Sidebar />
-            <main className="app-main" id="main">
-              <ChatView />
-            </main>
-          </div>
-          <footer className="app-footer">
-            <p role="note">{DISCLAIMER}</p>
-          </footer>
-        </div>
+          <AppSidebar />
+          <SidebarInset id="main" className="h-dvh">
+            <MobileHeader />
+            <LoginErrorBanner />
+            <ChatView />
+          </SidebarInset>
+        </SidebarProvider>
       </ChatProvider>
     </SessionProvider>
   );

@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
+import { XIcon } from "lucide-react";
 import {
   clearLoginErrorFromUrl,
   loginErrorMessage,
   readLoginError,
   type LoginError,
 } from "../session/loginError";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 
 export function LoginErrorBanner() {
   const [error, setError] = useState<LoginError | null>(() =>
@@ -16,11 +19,11 @@ export function LoginErrorBanner() {
   }, []);
   if (error === null) return null;
   return (
-    <div role="alert" className="banner banner-error">
+    <Alert variant="destructive" className="flex items-center justify-between rounded-none border-x-0 border-t-0">
       <span>{loginErrorMessage(error)}</span>
-      <button type="button" onClick={() => setError(null)}>
-        Đóng
-      </button>
-    </div>
+      <Button type="button" variant="ghost" size="icon" aria-label="Đóng" onClick={() => setError(null)}>
+        <XIcon />
+      </Button>
+    </Alert>
   );
 }

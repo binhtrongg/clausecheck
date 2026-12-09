@@ -1,7 +1,9 @@
 import { useEffect, useRef } from "react";
+import { XIcon } from "lucide-react";
 import type { Article, Citation } from "../api/types";
 import { useArticle } from "../law/useArticle";
-import { citationLabel } from "./CitationList";
+import { citationLabel } from "./Citation";
+import { Button } from "@/components/ui/button";
 
 interface Props {
   citation: Citation;
@@ -11,17 +13,21 @@ interface Props {
 function ArticleBody({ article, clauseNo }: { article: Article; clauseNo: string | null }) {
   return (
     <>
-      <h3>{article.title}</h3>
-      <p className="article-meta">
+      <h3 className="text-base font-semibold leading-snug">{article.title}</h3>
+      <p className="text-[13px] text-muted-foreground">
         {article.chapter}
         {article.section ? ` · ${article.section}` : ""}
       </p>
-      <ol className="article-clauses">
+      <ol className="mt-3 flex flex-col gap-3 text-[15px] leading-[1.7]">
         {article.clauses.map((clause) => (
-          <li key={clause.clause_no} data-highlight={clause.clause_no === clauseNo}>
+          <li
+            key={clause.clause_no}
+            data-highlight={clause.clause_no === clauseNo}
+            className="rounded-lg px-3 py-2 text-muted-foreground data-[highlight=true]:bg-primary/10 data-[highlight=true]:text-foreground"
+          >
             {clause.text}
             {clause.points.length > 0 && (
-              <ul>
+              <ul className="mt-1">
                 {clause.points.map((point) => (
                   <li key={point.letter}>
                     {point.letter}) {point.text}
@@ -58,22 +64,32 @@ export function ArticlePanel({ citation, onClose }: Props) {
     <aside
       ref={panelRef}
       tabIndex={-1}
-      className="article-panel"
       aria-label={`Nguyên văn ${citationLabel(citation)}`}
+      // A bottom sheet on phones, a side column from md up.
+      className="fixed inset-x-0 top-[20dvh] bottom-0 z-30 flex flex-col overflow-y-auto rounded-t-xl border-t bg-background shadow-lg outline-none md:static md:z-auto md:w-100 md:shrink-0 md:rounded-none md:border-t-0 md:border-l md:shadow-none"
     >
-      <div className="article-panel-head">
-        <h2>{citationLabel(citation)}</h2>
-        <button type="button" onClick={onClose} aria-label="Đóng panel điều luật">
-          ✕
-        </button>
+      <div className="flex items-start justify-between px-5 pt-5 pb-3">
+        <h2 className="text-lg font-semibold leading-snug">{citationLabel(citation)}</h2>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="-mt-1 -mr-2 text-muted-foreground"
+          onClick={onClose}
+          aria-label="Đóng panel điều luật"
+        >
+          <XIcon />
+        </Button>
       </div>
-      {state.status === "loading" && <p role="status">Đang tải điều luật…</p>}
-      {state.status === "error" && (
-        <p role="alert">Không tải được nguyên văn điều luật. Vui lòng thử lại sau.</p>
-      )}
-      {state.status === "ready" && (
-        <ArticleBody article={state.article} clauseNo={citation.clause_no} />
-      )}
+      <div className="flex flex-col gap-1 px-5 pb-5">
+        {state.status === "loading" && <p role="status">Đang tải điều luật…</p>}
+        {state.status === "error" && (
+          <p role="alert">Không tải được nguyên văn điều luật. Vui lòng thử lại sau.</p>
+        )}
+        {state.status === "ready" && (
+          <ArticleBody article={state.article} clauseNo={citation.clause_no} />
+        )}
+      </div>
     </aside>
   );
 }
