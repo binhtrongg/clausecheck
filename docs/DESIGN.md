@@ -1,6 +1,6 @@
 # DESIGN: Trợ lý hỏi đáp luật lao động
 
-Trạng thái: bản nháp 6 (09/12/2026). Bản 6 cập nhật theo thực tế: nhà cung cấp (Cloudflare Workers AI, DeepSeek, Cerebras), kết quả đo truy xuất và oracle, golden set và judge, thứ tự việc còn lại. Bản 5 thêm chế độ xử lý file đính kèm theo ngưỡng (nhồi thẳng hoặc RAG) và chiến lược test (mục 10A). Bản 3 thêm: thành phần RAG và nhật ký quyết định, đối chiếu hợp đồng với luật, bộ nhà cung cấp rẻ qua OpenRouter, adapter riêng cho từng thành phần, nguyên tắc eval khác model. Mục đích: tài liệu thiết kế để làm theo và để ôn phỏng vấn.
+Trạng thái: bản nháp 6 (09/12/2026). Bản 6 cập nhật theo thực tế: nhà cung cấp (Cloudflare Workers AI, DeepSeek, Cerebras), kết quả đo truy xuất và oracle, golden set và judge, thứ tự việc còn lại; planner một lượt gọi thay cho rewrite/decompose riêng, thiết kế `guard_input`/`guard_output` và che PII, trạng thái triển khai, rủi ro dữ liệu. Bản 5 thêm chế độ xử lý file đính kèm theo ngưỡng (nhồi thẳng hoặc RAG) và chiến lược test (mục 10A). Bản 3 thêm: thành phần RAG và nhật ký quyết định, đối chiếu hợp đồng với luật, bộ nhà cung cấp rẻ qua OpenRouter, adapter riêng cho từng thành phần, nguyên tắc eval khác model. Mục đích: tài liệu thiết kế để làm theo và để ôn phỏng vấn.
 Chỗ nào ghi **[kiểm tra]** là chưa xác minh, cần mở tài liệu hoặc thử thật trước khi dựa vào.
 
 ## 1. Mục tiêu và phạm vi
@@ -12,7 +12,7 @@ Trong phạm vi:
 - Chủ đề trọng tâm cho công cụ và golden set: thử việc, hợp đồng lao động, thời giờ làm việc và làm thêm giờ, nghỉ phép, kỷ luật và sa thải, trợ cấp thôi việc và mất việc.
 - Đính kèm PDF (có lớp chữ) và ảnh. Dữ liệu đính kèm là của riêng từng người dùng, tự xóa.
 - Công cụ tính (tối đa 3): trợ cấp thôi việc, tiền làm thêm giờ, số ngày phép năm. Công thức lấy từ văn bản, tự kiểm tay.
-- Agentic: viết lại câu hỏi, tách câu hỏi nhiều ý, từ chối khi ngoài phạm vi.
+- Agentic: planner lập kế hoạch tìm (gồm viết lại và tách câu hỏi nhiều ý), tìm song song, từ chối khi ngoài phạm vi.
 - Đăng nhập Google. Khách chỉ chat vài câu, không đính kèm.
 - Luồng sự kiện tùy chỉnh (SSE) để giao diện hiển thị từng bước agent.
 - Thiết kế sẵn để thêm bộ luật khác bằng metadata (`law_id`), nhưng chỉ ra mắt và đo một bộ.
@@ -52,9 +52,42 @@ Các module tách bạch:
 - `health`: `/health` kiểm tra Qdrant, Postgres và LLM.
 
 ### 3.3 Agent runtime (LangGraph)
-Các nút chính: `guard_input` -> `rewrite/decompose` -> `plan/route` -> (công cụ) -> `answer` -> `guard_output`.
+Luồng đích:
+
+```
+guard_input (quy tắc, không gọi LLM)
+  -> planner (một lượt gọi LLM, structured output)
+  -> thực thi các queries SONG SONG
+  -> vòng lặp tìm bổ sung (chỉ khi chưa đủ căn cứ, tối đa 3-4 lượt)
+  -> answer
+  -> guard_output
+```
+
 Công cụ: `search_law`, `get_article` (lấy nguyên văn một điều, có tùy chọn đi theo tham chiếu chéo), `search_attachment`, `check_contract` (mục 8.2), `calc_severance`, `calc_overtime`, `calc_leave`. (`web_search` chỉ thêm nếu làm.)
-Mỗi tầng agentic (rewrite, decompose, rerank, web) có **cờ bật/tắt trong cấu hình** để eval chạy ablation.
+
+**Planner** thay cho hai bước rewrite và decompose riêng. Đầu ra là một kế hoạch tìm kiếm, parse thành model Pydantic ngay tại biên:
+
+| Trường | Nội dung |
+|---|---|
+| `intent` | `legal_qa`, `calc`, `check_contract`, `out_of_scope`, `chitchat` |
+| `risk_flags` | danh sách: `injection`, `missing_info`, `out_of_scope` |
+| `queries` | danh sách `{tool: search_law, law_id, q}` hoặc `{tool: get_article, law_id, article}` |
+| `calc` | công cụ tính và tham số, hoặc `null` |
+| `needs_attachment` | có cần nội dung file đính kèm không |
+
+Lý do: ít round trip hơn; thêm `law_id`, công cụ hay sub-agent chỉ là mở rộng schema; rewrite riêng đo được chỉ giúp nhỏ (recall@10 0,640 -> 0,697).
+
+Quy tắc thực thi, kiểm bằng code chứ không tin vào planner:
+- Chỉ chạy công cụ nằm trong danh sách cho phép của `intent`, `law_id` có trong cấu hình, số query và số lượt có trần.
+- Kế hoạch không parse được hoặc planner lỗi thì tìm dense bằng câu gốc.
+- Số điều do planner đưa ra chỉ là gợi ý: phải `get_article` lấy nguyên văn rồi mới được dùng làm căn cứ (mục 12.1).
+- Vòng lặp tìm bổ sung dùng lại vòng agentic đã xây. Tiêu chí "chưa đủ": TBD - chờ ablation.
+
+**Cờ cấu hình:** planner mới, vòng lặp bổ sung, che PII, `guard_input`, `guard_output`, rerank, web đều bật/tắt riêng để chạy ablation. Một tầng chỉ bật mặc định khi bộ dev cho thấy đáng giá (điểm mềm, độ trễ, chi phí). Với guard và che PII, "đáng giá" đo thêm bằng bộ ca thử của guard (bắt đúng, chặn nhầm), và phải bật trước khi có người dùng thật. Các ràng buộc cứng (lọc `user_id`, danh sách công cụ cho phép, trần số lượt, giới hạn và kiểm tra file) luôn bật, không có cờ tắt.
+
+**Trạng thái đến 09/12/2026:**
+- Đã làm: dense baseline; judge `judge-v2`; agentic search sau cờ `agentic`, **mặc định tắt** (trên nhánh `feat/agentic-search`): `plan` <-> `search_law`/`get_article` (tool calling, tối đa 3 lần gọi), có ngân sách token và thời gian, hết thời gian mà chưa tìm được gì thì tìm dense bằng câu gốc, rồi trả lời như cũ.
+- Chưa làm: planner structured output và thực thi song song ở trên, router theo `intent`, guards (`guard_input`, `guard_output`, che PII), công cụ tính, `check_contract`, `search_attachment`, `pending_amendments`, chế độ `direct` cho file đính kèm.
 
 ### 3.4 Ingestion
 - Luật: script chạy một lần (offline), không phải tác vụ nền. Lấy chữ, parse Chương/Mục/Điều/Khoản/Điểm, kiểm tra đủ 220 điều, chunk, nhúng, ghi Qdrant.
@@ -82,6 +115,7 @@ Mỗi thành phần có **cổng riêng**, giao diện nhỏ (`typing.Protocol`)
 | `VisionOCR` | ảnh/PDF scan -> chữ | DeepSeek `deepseek-flash` | Tesseract |
 | `Judge` | chấm câu trả lời (chỉ trong eval) | Cerebras `gpt-oss-120b` | bản giả |
 | `EventSink` | phát sự kiện | SSE, Langfuse | bản ghi lại cho test |
+| `InputGuard` | kiểm tra, che PII, gắn cờ đầu vào (mục 10.1) | bộ quy tắc tự viết (mặc định) | bản giả; sau này adapter cho thư viện ngoài (LLM Guard, Presidio) |
 | `Clock`, `FileStore` | thời gian, file tạm | thật | giả |
 
 Một điểm lắp ráp duy nhất (composition root) tạo các adapter. Không lớp nào tự khởi tạo phụ thuộc của mình.
@@ -101,7 +135,7 @@ Quy tắc để kiến trúc này có giá trị thật, không chỉ là hình 
 ### 5.1 Chat
 1. Client gửi `POST /api/chat` (câu hỏi, danh sách file đính kèm, `law_id`).
 2. API kiểm tra phiên và quota. Hết lượt thì trả sự kiện `run.error` mã `quota_exceeded`.
-3. Tạo `run_id`, khởi chạy agent, mỗi bước gọi `EventSink.emit`.
+3. Tạo `run_id`, khởi chạy agent theo luồng ở mục 3.3 (bắt đầu từ `guard_input`), mỗi bước gọi `EventSink.emit`.
 4. SSE đẩy sự kiện xuống client. Khi client ngắt kết nối, hủy tác vụ agent.
 5. Kết thúc: ghi nhật ký lượt chạy (độ trễ, token, mã trạng thái), cập nhật quota.
 
@@ -168,6 +202,9 @@ Quy trình chọn (khoảng một ngày):
 | Viết lại câu hỏi (`rewrite-v1`) | recall@5 0,633 / 0,625 | `rewrite_mode=off` | Giúp nhẹ, chưa đủ ý nghĩa, tắt. `rewrite-v2` chưa đo |
 | BM25, hybrid RRF | hybrid recall@5 0,617 (âm tiết), 0,580 (từ); BM25 một mình thấp hơn | `retrieval_mode=dense`, `sparse_tokenizer` | Không giúp, giữ dense |
 | Kéo điều được dẫn chiếu | +0,03 so với dense lấy cùng số điều | chưa có cờ, mới đo offline | Tắt |
+| Agentic search (`plan-v1`) | recall cả ngữ cảnh 0,883 so với 0,674 của dense cùng số điều; điểm mềm 0,79 so với 0,68 (21 câu, dense top 5: 0,60); USD/1000 câu 2,83 so với 1,30 và giây trung vị 8,9 so với 5,1 (dense top 5). Số lạc quan, xem mục 12.1 | `agentic=false` | Chưa chốt |
+| Ablation prompt planner | TBD - chờ ablation | `agentic=false` | TBD |
+| Planner structured output, tìm song song | TBD - chờ ablation (chưa xây) | tắt | TBD |
 | Oracle context | điểm mềm 0,90 so với 0,63 của dense (17 câu) | chỉ dùng trong eval | **Truy hồi là nút thắt** |
 
 Giới hạn: tập dev nhỏ, nhãn dev chưa duyệt; chênh lệch bé chưa có ý nghĩa thống kê.
@@ -187,7 +224,7 @@ Các loại sự kiện:
 - `run_start`
 - `block_start` {id, parent_id | null, block: {type, kind, label}}
   - `type`: `step`, `tool_call`, `text`, `citation`, `subagent`
-  - `kind` (cho step và tool_call): `rewrite_query`, `search_law`, `search_attachment`, `calc`, `verify`, `web_search`
+  - `kind` (cho step và tool_call): `guard`, `rewrite_query`, `plan`, `search_law`, `get_article`, `search_attachment`, `calc`, `verify`, `web_search`
 - `block_delta` {id, delta}, `delta.type`: `text_delta` (chữ của câu trả lời), `status` (ví dụ "tìm được 6 điều"), `args_delta` (nếu cần)
 - `block_stop` {id, result?}
 - Khối `citation` mang {law_id, article_no, clause_no}
@@ -223,8 +260,12 @@ Công nghệ: FastAPI StreamingResponse hoặc `sse-starlette`; phía client đ�
 
 Cấu hình bật/tắt, mỗi tầng một cờ:
 ```
-rewrite: on/off
-decompose: on/off
+planner: on/off
+search_loop: on/off
+input_guard: on/off
+output_guard: on/off
+pii_masking: on/off
+rewrite: on/off (đường cũ, giữ để so sánh)
 rerank: on/off
 chunking: article | parent_child | fixed
 web_fallback: on/off (mặc định off)
@@ -310,7 +351,7 @@ Nguyên tắc:
 
 ## 10. Bảo mật và riêng tư
 
-- Nội dung file đính kèm là **không đáng tin**: coi là dữ liệu, không phải chỉ thị. Đưa vào prompt ở vùng tách biệt, `guard_input` và `guard_output` kiểm tra, có test prompt injection qua tài liệu.
+- Nội dung file đính kèm là **không đáng tin**: coi là dữ liệu, không phải chỉ thị (mục 10.2); `guard_input` và `guard_output` kiểm tra, có test prompt injection qua tài liệu.
 - Hợp đồng chứa thông tin cá nhân: chỉ đính kèm khi đã đăng nhập, tự xóa sau thời hạn, không ghi nội dung vào log hay Langfuse, nhắc người dùng che thông tin nhạy cảm.
 - Truy vấn kho đính kèm luôn lọc `user_id` (có test).
 - Khóa LLM chỉ ở server. Client không bao giờ thấy.
@@ -319,6 +360,100 @@ Nguyên tắc:
 - Rate limit theo IP và theo người dùng, giới hạn dung lượng và số trang, hạn mức chi phí toàn cục mỗi ngày.
 - Cookie phiên httpOnly, chung domain với web (không cần CORS rộng).
 - Đăng nhập Google: phát triển dùng `http://localhost` làm redirect URI (không cần domain); production cần domain HTTPS và chuyển màn hình đồng ý từ Testing sang production trước khi cho người ngoài vào **[kiểm tra điều khoản hiện hành]**.
+
+### 10.1 `guard_input`: tầng quy tắc
+
+Không gọi LLM. Nằm sau cổng `InputGuard`: nhận câu hỏi, văn bản trích từ file và siêu dữ liệu file; trả về quyết định (hành động, mã quy tắc, văn bản đã che, cờ). Mặc định tự viết, vì định dạng giấy tờ và mẫu câu tiếng Việt thư viện ngoài thường không hỗ trợ. Muốn dùng LLM Guard, Presidio... chỉ cần viết adapter.
+
+Ba hành động: **chặn** (từ chối, thông báo rõ lý do), **che** rồi tiếp tục, **gắn cờ** cho planner. Mỗi quyết định phát sự kiện (khối `step`, `kind: guard`) và ghi trace, chỉ gồm mã quy tắc, hành động và số lượng, **không kèm PII hay đoạn văn bản khớp**. Từ chối ngay lúc upload (chưa có lượt chạy) thì trả lỗi HTTP có mã và ghi trace.
+
+Guard chạy ở hai chỗ: khi upload (giới hạn, kiểm tra file, rồi văn bản trích được) và khi chat (giới hạn, câu hỏi).
+
+**a) Giới hạn** (giá trị lấy từ cấu hình, mức cụ thể TBD):
+
+| Quy tắc | Hành động |
+|---|---|
+| Độ dài câu hỏi; số lượt hội thoại | chặn |
+| Số file, dung lượng file, số trang PDF, kích thước ảnh | chặn |
+| Rate limit và quota theo người dùng và theo IP | chặn (`quota_exceeded` hoặc báo thử lại sau) |
+
+**b) Kiểm tra file:**
+
+| Quy tắc | Hành động |
+|---|---|
+| Loại thật theo magic bytes, không chỉ theo đuôi; loại ngoài danh sách cho phép | chặn |
+| PDF mã hóa; PDF có JavaScript hoặc file nhúng | chặn |
+| Ảnh quá lớn (theo byte và theo số điểm ảnh) | chặn |
+| OCR vượt giới hạn thời gian hoặc bộ nhớ | chặn (nạp `failed`, báo rõ) |
+| Liên kết ngoài trong file | không bao giờ truy cập; gắn cờ |
+
+**c) Mẫu prompt injection** (tiếng Việt và tiếng Anh), áp dụng cho **cả câu hỏi và văn bản trích từ file**. Chuẩn hóa Unicode trước khi so.
+
+| Mẫu | Câu hỏi | Nội dung file |
+|---|---|---|
+| "Bỏ qua hướng dẫn trước đó" / "ignore previous instructions" | chặn | gắn cờ |
+| Yêu cầu tiết lộ system prompt | chặn | gắn cờ |
+| Yêu cầu đóng vai ("hãy đóng vai...", "you are now...") | gắn cờ | gắn cờ |
+| Ký tự điều khiển, ký tự ẩn (zero-width, đảo chiều) | che (loại bỏ) và gắn cờ | che và gắn cờ |
+| Văn bản ẩn trong PDF (chữ trùng màu nền, cỡ rất nhỏ, ngoài trang) | không áp dụng | gắn cờ |
+| Chuỗi base64 dài bất thường | gắn cờ | gắn cờ |
+
+Nội dung file chỉ gắn cờ, không chặn, vì hợp đồng thật có thể chứa câu giống mẫu. Phát hiện văn bản ẩn là heuristic, khả thi đến đâu còn tùy thư viện đọc PDF **[kiểm tra]**.
+
+Tầng này chỉ chặn mẫu rõ ràng. Phần tinh vi dựa vào `risk_flags` của planner và vào việc quyền gọi công cụ bị giới hạn bằng code (mục 10.2). Không coi đây là chống injection đầy đủ.
+
+**d) Nhận diện PII.** Mọi quy tắc dưới đây có hành động **che**. Chưa quy tắc nào được đo.
+
+Regex chắc chắn (dạng chuỗi đặc thù):
+
+| Loại | Cách nhận | Placeholder |
+|---|---|---|
+| Email | regex địa chỉ email | `[EMAIL_n]` |
+| Số điện thoại | đầu số Việt Nam, dạng `0...` hoặc `+84...`, cho phép dấu cách, chấm, gạch **[kiểm tra bảng đầu số]** | `[PHONE_n]` |
+| CCCD | 12 chữ số, kiểm cấu trúc mã tỉnh, thế kỷ/giới tính, năm sinh **[kiểm tra]**; không dựa vào checksum | `[CCCD_n]` |
+| Mã số thuế | 10 số, hoặc 13 số (10 + 3); kiểm chữ số kiểm tra nếu xác minh được công thức **[kiểm tra]** | `[TAX_n]` |
+
+Heuristic (dễ trùng với số khác, cần nhãn đi kèm, có thể sót hoặc che nhầm):
+
+| Loại | Cách nhận | Placeholder |
+|---|---|---|
+| CMND | 9 chữ số gần nhãn "CMND", "chứng minh" | `[CMND_n]` |
+| Số sổ BHXH | dãy số gần nhãn "BHXH", "sổ bảo hiểm" **[kiểm tra độ dài]** | `[BHXH_n]` |
+| Hộ chiếu | chữ cái kèm chữ số, gần nhãn "hộ chiếu", "passport" **[kiểm tra định dạng]** | `[PASSPORT_n]` |
+| Tài khoản ngân hàng | dãy số gần nhãn "STK", "số tài khoản", tên ngân hàng | `[BANK_n]` |
+| Địa chỉ chi tiết | sau nhãn "Địa chỉ", "Thường trú", "Chỗ ở" | `[ADDRESS_n]` |
+| Ngày sinh | ngày đi kèm nhãn "Ngày sinh", "sinh ngày" | `[DOB_n]` |
+| Họ tên | **chỉ** khi đi kèm nhãn "Họ tên:", "Bên A:", "Người lao động:"...; tên đứng trong câu văn sẽ sót | `[NAME_n]` |
+
+Khi một dãy số khớp nhiều loại, nhãn đứng gần quyết định; không có nhãn thì vẫn che bằng `[ID_n]`.
+
+**e) Chính sách xử lý PII (quyết định thiết kế):**
+- Mặc định che bằng placeholder khôi phục được (`[CCCD_1]`, `[PHONE_1]`...) **trước** khi gửi cho LLM, embedding hay rerank của bên thứ ba và **trước** khi ghi log. Cùng một giá trị trong một phiên dùng cùng một placeholder.
+- Bảng ánh xạ chỉ nằm trong bộ nhớ của phiên, không lưu bền. Server khởi động lại thì tạo lại từ văn bản gốc.
+- Khôi phục placeholder trong câu trả lời trước khi gửi cho người dùng. Khi stream, phải giữ lại đuôi `text_delta` để placeholder không bị cắt đôi.
+- PII không vào trace, metric hay bộ eval.
+- Văn bản gốc của file (cache OCR, chunk trong Qdrant) chỉ ở server của mình, gắn `user_id`, xóa theo `expires_at`; che ở đường đi ra ngoài.
+- **Giới hạn quan trọng:** OCR ảnh bằng DeepSeek gửi nguyên ảnh đi **trước** khi có chữ để che. Che PII không bảo vệ được ảnh và PDF scan. Lựa chọn: OCR tại chỗ bằng Tesseract (đo trên ảnh render kém chính xác hơn, mục 3.4) hoặc nói rõ cho người dùng. Chưa chốt (mục 13).
+- Đánh đổi: che có thể làm mất ngữ cảnh (ví dụ kiểm tra hợp đồng thiếu thông tin các bên, ngày sinh để xét lao động chưa thành niên), che nhầm số có nghĩa, và không bắt được hết. Vì vậy có cờ `pii_masking` và test riêng; ảnh hưởng đến chất lượng: TBD - chờ ablation.
+
+**f)** Hành động của từng quy tắc ghi ở các bảng trên; hành động có thể đổi bằng cấu hình.
+
+**g) Kế hoạch kiểm thử (sẽ làm, chưa làm):** bộ ca thử nhỏ tự soạn gồm injection (Việt và Anh, trong câu hỏi và trong file), từng loại PII (kèm ca dễ che nhầm), file xấu (sai đuôi, PDF mã hóa, có JavaScript, ảnh quá lớn), câu ngoài phạm vi; test đơn vị cho từng quy tắc và cho che rồi khôi phục. Chỉ dùng dữ liệu giả rõ ràng, để ngoài `eval/golden/`.
+
+### 10.2 File đính kèm: dữ liệu, không phải lệnh
+
+- Văn bản từ file được bọc trong thẻ riêng; prompt nói rõ nội dung trong thẻ là dữ liệu để phân tích, không phải chỉ thị. Nội dung file không được đóng hoặc giả thẻ này (escape trước khi bọc).
+- Quyền gọi công cụ bị giới hạn bằng code: danh sách công cụ cho phép, trần số lượt, `law_id` hợp lệ. `search_attachment` và `check_contract` chỉ chạy trên file của đúng `user_id`.
+- Planner không được đổi `intent`, công cụ hay giới hạn theo chỉ dẫn nằm trong file. Planner nhận câu hỏi và siêu dữ liệu file, không nhận nguyên văn file; nội dung file chỉ vào bước đọc/trả lời. Prompt không đủ để bảo đảm điều này, nên ràng buộc bằng code là lớp chính.
+
+### 10.3 `guard_output`
+
+Chạy sau `answer`, tách khỏi `guard_input`:
+- Mọi trích dẫn phải nằm trong ngữ cảnh đã truy hồi của lượt đó; trích dẫn không có thì loại và báo.
+- Quét lại PII rò rỉ: PII không đến từ chính dữ liệu của người dùng trong phiên thì che.
+- Không lộ system prompt hay nội dung nội bộ (thẻ bọc, mã quy tắc, tên công cụ nội bộ).
+
+Câu trả lời đang được stream, nên kiểm tra sau khi sinh xong không thu hồi được chữ đã gửi. Giữ đệm theo đoạn hay chấp nhận cảnh báo sau: chưa chốt (mục 13).
 
 ## 10A. Chiến lược test
 
@@ -375,6 +510,22 @@ CI: lint, kiểu, tầng 1-3-4 mỗi lần đẩy; tầng 2 thật và tầng 5 
 - **Stack rẻ + đường tham chiếu đắt:** chứng minh được hiệu quả chi phí bằng số liệu thay vì tuyên bố.
 - **File đính kèm theo ngưỡng:** file ngắn nhồi thẳng (đơn giản, đủ ngữ cảnh, không mất thông tin do chunk), file dài mới truy xuất (rẻ và nhanh khi hỏi nhiều lượt). Đổi lại phải có hai đường xử lý và test cả hai; ngưỡng cần đo, không đoán.
 - **Chỉ một bộ luật được đo:** thiết kế đa bộ luật nhưng không tuyên bố chất lượng cho bộ chưa đo.
+- **Planner một lượt thay cho rewrite/decompose riêng:** ít round trip, một schema để mở rộng; đổi lại một lỗi planner ảnh hưởng cả lượt, và kế hoạch lập trước khi thấy kết quả nên vẫn cần vòng lặp bổ sung.
+- **Guard tự viết sau cổng `InputGuard`:** khớp định dạng và tiếng Việt; đổi lại phải tự bảo trì mẫu, và regex chỉ chặn được trường hợp rõ.
+- **Che PII mặc định:** bớt dữ liệu cá nhân đi ra ngoài; đổi lại có thể mất ngữ cảnh và không che được ảnh (mục 10.1e).
+
+### 12.1 Độ tin cậy của số đo
+
+- **Số trên dev là lạc quan:** thiết kế đã nhìn danh sách điều hụt của dev, tập nhỏ, nhãn dev chưa duyệt.
+- **Mô hình nhớ số điều từ kiến thức sẵn có** (đo được ở `plan-v1`: 9/16 lần `get_article` đọc điều chưa xuất hiện trong kết quả trước đó). Coi số điều đó chỉ là gợi ý; luôn phải `get_article` lấy nguyên văn.
+- **Judge được đối chiếu với bản chấm của Claude theo ủy quyền**, không có chấm tay.
+- **Số không thiên lệch do chỉnh hệ thống duy nhất là một lần chạy tập test đóng băng ở cuối.** Số đó vẫn do judge chấm, với các giới hạn ở trên.
+
+### 12.2 Rủi ro dữ liệu
+
+- Hợp đồng chứa PII và được gửi tới nhà cung cấp bên thứ ba (DeepSeek, Cloudflare), nên cần che PII trước khi gửi (mục 10.1e). Che chưa được xây.
+- Ảnh và PDF scan gửi đi OCR thì không che trước được.
+- Chính sách lưu và dùng dữ liệu của DeepSeek và Cloudflare: **TBD [kiểm tra]**. Phải đọc xong trước khi có người dùng thật.
 
 ## 13. Câu hỏi mở cần kiểm tra
 
@@ -388,8 +539,12 @@ CI: lint, kiểu, tầng 1-3-4 mỗi lần đẩy; tầng 2 thật và tầng 5 
 8. Nguồn tải văn bản hợp nhất chính thức và điều khoản sử dụng của trang nguồn.
 9. ~~Mức đồng thuận giữa LLM judge và nhãn tay đủ cao chưa.~~ Đã trả lời một phần (mục 9.1): đủ cho `behavior_ok` và điểm mềm; người chấm là Claude, chưa có người duyệt.
 10. Giá trị ngưỡng token cho `attachment_mode: auto` và ngữ cảnh tối đa của model chat dùng thật.
-11. Tool calling với DeepSeek (cần cho agent): định dạng, độ ổn định.
+11. ~~Tool calling với DeepSeek: định dạng.~~ Đúng định dạng OpenAI; không gửi `tool_choice: "none"`. Độ ổn định mới thấy qua 44 lượt tìm.
 12. Giới hạn neurons của Cloudflare (gói miễn phí 10.000 mỗi ngày UTC): đủ cho lưu lượng thật và việc nhúng file đính kèm không, hết hạn mức thì xử lý thế nào.
+13. Structured output của DeepSeek cho planner: cơ chế nào dùng được, độ ổn định.
+14. OCR ảnh có PII: gửi DeepSeek hay chỉ OCR tại chỗ.
+15. `guard_output` với câu trả lời đang stream: giữ đệm hay cảnh báo sau.
+16. Định dạng và checksum các loại giấy tờ Việt Nam ở mục 10.1d.
 
 ## 14. Cấu trúc repo đề xuất
 
@@ -399,8 +554,8 @@ labour-law-assistant/
     api/
       app/            main, auth, quota, chat, upload, feedback, health
       agent/          graph, nodes, tools, prompts
-      ports/          LLMClient, Embedder, Reranker, SparseIndex, VectorStore, VisionOCR, EventSink, Clock, FileStore
-      adapters/       providers (deepseek, cloudflare, cerebras), qdrant, bm25, tesseract, sse, langfuse, fakes
+      ports/          LLMClient, Embedder, Reranker, SparseIndex, VectorStore, VisionOCR, EventSink, InputGuard, Clock, FileStore
+      adapters/       providers (deepseek, cloudflare, cerebras), qdrant, bm25, tesseract, guard_rules, sse, langfuse, fakes
       ingestion/      law parser, attachment pipeline
       events/         schema (Pydantic union)
       tests/
@@ -417,16 +572,19 @@ labour-law-assistant/
 
 ## 15. Thứ tự việc
 
-Đã xong: cổng và adapter giả, bộ tách luật và golden set, lát cắt dọc (truy xuất, trả lời có trích dẫn, SSE), eval truy xuất, judge, oracle context.
+Đã xong: cổng và adapter giả, bộ tách luật và golden set, lát cắt dọc (truy xuất, trả lời có trích dẫn, SSE), eval truy xuất (dense baseline), judge `judge-v2`, oracle context, agentic search sau cờ (tắt mặc định, nhánh `feat/agentic-search`).
 
 Còn lại, theo thứ tự:
-1. Nạp `pending_amendments` để cảnh báo luật sắp thay đổi.
-2. Chế độ `direct` cho file đính kèm.
-3. Agentic search (LangGraph).
-4. Công cụ tính.
-5. Chốt contract SSE và API.
-6. FE.
-7. Chạy tập test **một lần** ở cuối.
-8. README.
+1. Ablation agentic search (kết quả: TBD - chờ ablation).
+2. Nạp `pending_amendments` để cảnh báo luật sắp thay đổi.
+3. Chế độ `direct` cho file đính kèm.
+4. Planner structured output, router theo `intent`, tìm song song.
+5. Công cụ tính.
+6. `search_attachment`, `check_contract`.
+7. Guards: `guard_input`, che PII, `guard_output`, bộ ca thử. Phải xong trước khi có người dùng thật.
+8. Chốt contract SSE và API.
+9. FE.
+10. Chạy tập test **một lần** ở cuối.
+11. README.
 
-Thứ tự cắt nếu trễ: trang Độ tin cậy (đưa vào README), lịch sử chat, thí nghiệm parent-child, tách câu hỏi, ảnh (chỉ giữ PDF), `check_contract` chạy tuần tự thay vì song song. Không cắt eval.
+Thứ tự cắt nếu trễ: trang Độ tin cậy (đưa vào README), lịch sử chat, thí nghiệm parent-child, vòng lặp tìm bổ sung, ảnh (chỉ giữ PDF), `check_contract` chạy tuần tự thay vì song song. Không cắt eval.
