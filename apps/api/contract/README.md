@@ -36,3 +36,7 @@ Cần là người đăng nhập. `POST /api/upload` trả `pending`; gọi `GET
 ## Fixture SSE
 
 `fixtures/*.sse` đúng định dạng trên đường truyền (CRLF, `id` bằng `seq`, `ping` là comment), dùng để test reducer. Sinh lại: `uv run python -m contract.record`.
+
+## Đăng nhập Google: callback lỗi
+
+`GET /api/auth/google/callback` luôn trả 302 (đây là điều hướng của trình duyệt, không phải JSON). Khi thất bại nó chuyển về trang chủ với `?login_error=state` (state hoặc cookie đăng nhập sai, hết hạn) hoặc `?login_error=provider` (Google từ chối). FE xử lý hai giá trị này.

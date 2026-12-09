@@ -144,8 +144,10 @@ Endpoint `law/` làm thật ở bước 3; `InputGuard` cho chat ở bước 6, 
 
 ## Ghi chú cài đặt auth
 
-- Google qua Authlib (code flow + PKCE S256, `state` và `nonce`); id_token kiểm bằng `joserfc` (RS256, `iss`, `aud`, `exp`, `nonce`). `authlib.jose` đã deprecated nên không dùng. Authlib bản này chạy trên `httpx2`, nên adapter import `httpx2`.
+- Google qua Authlib (code flow + PKCE S256, `state` và `nonce`); id_token kiểm bằng `joserfc` (RS256, `iss`, `aud`, `exp`, `nonce`). `authlib.jose` đã deprecated nên không dùng. Adapter Google dùng `httpx2` (do Pydantic duy trì, có sẵn trong cây phụ thuộc qua langsmith/langgraph, ràng buộc `>=2,<3` trùng langsmith); Authlib tự dùng `httpx2` nếu có, và không yêu cầu nó.
 - Ba loại JWT HS256 trong cookie HttpOnly, SameSite=Lax, Secure (tắt được cho dev): `session` (1 ngày, mang tên và email, bảng `users` không lưu dữ liệu cá nhân), `guest` (30 ngày), `oauth_flow` (10 phút, chỉ gửi tới `/api/auth/google`).
 - Callback lỗi (state sai, Google từ chối) chuyển về trang chủ với `?login_error=state|provider`, vì đây là điều hướng của trình duyệt.
 - 403 `forbidden` chỉ dành cho kiểm Origin ở `/api/*` với phương thức ghi.
 - Chưa dùng `Subject` trong chat: gắn vào cùng với quota (Việc 3).
+- JWT là stateless nên đăng xuất chỉ xóa cookie `session`; token đã phát vẫn hợp lệ tới khi hết hạn nếu ai đó giữ bản sao. Vì vậy `session` chỉ sống 1 ngày.
+- Dev: đặt `CLAUSECHECK_COOKIE_SECURE=false` nếu trình duyệt không nhận cookie Secure trên `http://localhost` (Safari).
