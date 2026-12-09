@@ -67,8 +67,10 @@ export function TurnView({ turn, isLast, canRetry, onRetry, onOpenCitation, regi
           <MessageContent>{turn.question}</MessageContent>
         </Message>
       )}
-      <Message from="assistant" className="flex-row items-start gap-3">
-        <div className="shrink-0">
+      <Message from="assistant" className="relative flex-row items-start gap-3">
+        {/* Hangs in the left margin once the chat is wide enough for the 720 px column plus
+            the avatar (860 px); narrower (phones, article panel open) it sits beside the text. */}
+        <div className="shrink-0 @min-[860px]:absolute @min-[860px]:top-0 @min-[860px]:-left-16">
           <Mascot size={AVATAR_SIZE} state={mood} decorative />
         </div>
         <MessageContent className="flex-1 pt-1.5" aria-busy={run.status === "running"}>
