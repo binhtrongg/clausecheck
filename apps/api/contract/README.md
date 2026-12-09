@@ -45,3 +45,7 @@ Cần là người đăng nhập. `POST /api/upload` trả `pending`; gọi `GET
 ## Retry-After
 
 Mọi phản hồi HTTP 429 (`rate_limited`, và `quota_exceeded` ở upload) mang header `Retry-After`: số giây nguyên, tối thiểu 1, sau đó mới nên gửi lại. OpenAPI khai header này cho từng 429. Với `rate_limited` đó là thời gian còn lại của cửa sổ một phút; `quota_exceeded` trong stream chat không phải HTTP 429 nên không có header (lượt reset lúc 00:00 UTC).
+
+## Feedback
+
+`POST /api/feedback` nhận `run_id`, `value` và `note` (tùy chọn, tối đa 500 ký tự), trả 204. Lượt không phải của người gọi hoặc không tồn tại là 404 `not_found`; thân yêu cầu sai là 422.

@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.conversation.errors import ConversationBusyError, ConversationNotFoundError
+from app.feedback.errors import RunNotFoundError
 from app.http.request_context import current_request_id
 from contract.models import RETRY_AFTER_HEADER, ApiErrorCode, ErrorBody
 from ports.conversation_repository import InvalidCursorError
@@ -62,6 +63,7 @@ def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(RequestValidationError, _invalid)
     app.add_exception_handler(InvalidCursorError, _invalid)
     app.add_exception_handler(ConversationNotFoundError, _not_found)
+    app.add_exception_handler(RunNotFoundError, _not_found)
     app.add_exception_handler(ConversationBusyError, _busy)
     app.add_exception_handler(StarletteHTTPException, _http_error)
     app.add_exception_handler(Exception, _unexpected)

@@ -167,3 +167,9 @@ Endpoint `law/` làm thật ở bước 3; `InputGuard` cho chat ở bước 6, 
 - Lịch sử: chỉ những lượt đã trả lời `complete` (cả câu hỏi và câu trả lời), lấy từ mới tới cũ, giữ nguyên cả lượt, tối đa `history_max_messages` tin (10) và `history_token_budget` token (2000). Số token là ước lượng theo ký tự (`history_chars_per_token`, 3,0), chưa đo với tokenizer thật. Lịch sử chỉ vào câu lệnh tạo câu trả lời, **chưa** vào bước tìm điều luật: câu hỏi nối tiếp kiểu "thế còn thử việc thì sao" vẫn được tìm bằng nguyên văn câu đó. Cần viết lại câu hỏi theo ngữ cảnh nếu đo thấy kém.
 - Hết hạn: khách 7 ngày, người đăng nhập 30 ngày, tính từ hoạt động cuối (mỗi tin mới dời hạn). Một tác vụ trong lifespan xóa mỗi `conversation_cleanup_interval_s` (1 giờ) và lỗi của một vòng không làm dừng tác vụ.
 - Không log nội dung: log chỉ có mã lượt, tên loại lỗi; có test kiểm câu hỏi không xuất hiện trong log.
+
+## Ghi chú cài đặt feedback
+
+- `POST /api/feedback` (204): `run_id`, `value` (`up`|`down`), `note` (tùy chọn, tối đa 500 ký tự; đã thêm vào hợp đồng). Chỉ người sở hữu `run_id` (khách theo cookie hoặc người dùng) đánh giá được; lượt của người khác hoặc không tồn tại đều là 404. Quyền sở hữu đọc từ `RunLog` (`subject_id` của lượt), không từ yêu cầu.
+- Mỗi lượt một đánh giá; gửi lại thì thay thế (kể cả ghi chú). Lưu `subject_id`, nhãn, ghi chú, thời điểm (migration 0004). Ghi chú không vào log.
+- `RunLog` được ghi khi lượt kết thúc, sau sự kiện cuối; một đánh giá gửi trong vài mili giây đầu có thể bị 404. Với người dùng thật điều này khó xảy ra, nên chưa xử lý.

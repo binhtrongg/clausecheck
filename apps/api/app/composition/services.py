@@ -7,6 +7,7 @@ from app.composition.container import Container
 from app.config import Settings
 from app.conversation.policy import HistoryPolicy, Retention
 from app.conversation.service import ConversationService
+from app.feedback.service import FeedbackService
 from app.quota.service import QuotaService
 
 
@@ -41,3 +42,8 @@ def chat_service(
             conversations=conversations,
         )
     )
+
+
+def feedback_service(container: Container) -> FeedbackService:
+    repositories = container.repositories
+    return FeedbackService(repositories.run_log, repositories.feedback, container.clock)

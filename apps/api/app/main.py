@@ -16,11 +16,13 @@ from app.composition import (
     build_quota,
     chat_service,
     conversation_service,
+    feedback_service,
 )
 from app.composition.container import Container
 from app.config import Settings
 from app.conversation.cleanup import run_cleanup
 from app.conversation.router import conversation_router
+from app.feedback.router import feedback_router
 from app.http.errors import register_error_handlers
 from app.http.logging import configure_logging
 from app.http.origin import OriginMiddleware
@@ -79,6 +81,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     chat = chat_service(container, quota, conversations)
     app.include_router(chat_router(chat, auth.current_subject))
     app.include_router(conversation_router(conversations, auth.current_subject))
+    app.include_router(feedback_router(feedback_service(container), auth.current_subject))
     register_error_handlers(app)
     # The last one added is the outermost: ids and logs cover refused requests too.
     app.add_middleware(RateLimitMiddleware, rules=_rate_rules(settings))

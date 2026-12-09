@@ -49,8 +49,10 @@ async def test_a_run_is_stored_without_any_text(repositories: Repositories) -> N
 
 async def test_a_new_rating_replaces_the_old_one(repositories: Repositories) -> None:
     await repositories.feedback.save(Feedback("r1", "s", "up", NOW))
-    await repositories.feedback.save(Feedback("r1", "s", "down", NOW))
-    assert await repositories.feedback.get("r1") == Feedback("r1", "s", "down", NOW)
+    await repositories.feedback.save(Feedback("r1", "s", "down", NOW, note="sai điều luật"))
+    assert await repositories.feedback.get("r1") == Feedback(
+        "r1", "s", "down", NOW, "sai điều luật"
+    )
     assert await repositories.feedback.get("missing") is None
 
 
