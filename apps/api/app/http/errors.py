@@ -1,0 +1,52 @@
+"""Errors in the shape of the contract: {code, request_id}."""
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from app.http.request_context import current_request_id
+from contract.models import ApiErrorCode, ErrorBody
+
+NOT_FOUND = 404
+UNPROCESSABLE = 422
+SERVER_ERROR = 500
+
+
+class ApiError(Exception):
+    def __init__(self, status: int, code: ApiErrorCode) -> None:
+        super().__init__(code)
+        self.status = status
+        self.code = code
+
+
+def error_response(status: int, code: ApiErrorCode) -> JSONResponse:
+    body = ErrorBody(code=code, request_id=current_request_id())
+    return JSONResponse(body.model_dump(), status_code=status)
+
+
+async def _api_error(request: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, ApiError)  # registered for ApiError only
+    return error_response(exc.status, exc.code)
+
+
+async def _invalid(request: Request, exc: Exception) -> JSONResponse:
+    return error_response(UNPROCESSABLE, "invalid_request")
+
+
+async def _http_error(request: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, StarletteHTTPException)  # registered for it only
+    if exc.status_code == NOT_FOUND:
+        return error_response(NOT_FOUND, "not_found")
+    return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+
+
+async def _unexpected(request: Request, exc: Exception) -> JSONResponse:
+    return error_response(SERVER_ERROR, "internal_error")
+
+
+def register_error_handlers(app: FastAPI) -> None:
+    app.add_exception_handler(ApiError, _api_error)
+    app.add_exception_handler(RequestValidationError, _invalid)
+    app.add_exception_handler(StarletteHTTPException, _http_error)
+    app.add_exception_handler(Exception, _unexpected)

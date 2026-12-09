@@ -9,6 +9,7 @@ from adapters.queue_event_sink import QueueEventSink
 from adapters.system_clock import SystemClock
 from agent.answer import AnswerPipeline
 from app.composition.ai import RetrievalParts, build_pipeline, build_sparse_index
+from app.composition.auth import build_identity_provider
 from app.composition.storage import Repositories, build_repositories, build_vector_store
 from app.config import Settings
 from app.providers import build_embedder, build_llm, build_ocr, build_reranker
@@ -17,6 +18,7 @@ from ports.clock import Clock
 from ports.embedder import Embedder
 from ports.event_sink import StreamingEventSink
 from ports.file_store import FileStore
+from ports.identity_provider import IdentityProvider
 from ports.llm_client import ToolLLMClient
 from ports.reranker import Reranker
 from ports.sparse_index import SparseIndex
@@ -42,6 +44,7 @@ class Container:
     pipeline: AnswerPipeline
     meter: UsageMeter
     repositories: Repositories
+    identity: IdentityProvider
 
 
 def api_caps(settings: Settings) -> Caps:
@@ -85,4 +88,5 @@ def build_container(settings: Settings, caps: Caps | None = None) -> Container:
         pipeline=build_pipeline(settings, llm, parts),
         meter=meter,
         repositories=build_repositories(settings),
+        identity=build_identity_provider(settings, clock),
     )
