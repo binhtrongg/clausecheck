@@ -404,14 +404,14 @@ Tầng này chỉ chặn mẫu rõ ràng. Phần tinh vi dựa vào `risk_flags`
 
 **d) Nhận diện PII.** Mọi quy tắc dưới đây có hành động **che**. Chưa quy tắc nào được đo.
 
-Regex chắc chắn (dạng chuỗi đặc thù):
+Regex chắc chắn. Email và số điện thoại che theo định dạng, không cần nhãn. CCCD và mã số thuế **bắt buộc có nhãn đi kèm** cho tới khi xác minh được cách kiểm; đánh đổi: sẽ sót số đứng không có nhãn.
 
 | Loại | Cách nhận | Placeholder |
 |---|---|---|
 | Email | regex địa chỉ email | `[EMAIL_n]` |
 | Số điện thoại | đầu số Việt Nam, dạng `0...` hoặc `+84...`, cho phép dấu cách, chấm, gạch **[kiểm tra bảng đầu số]** | `[PHONE_n]` |
-| CCCD | 12 chữ số, kiểm cấu trúc mã tỉnh, thế kỷ/giới tính, năm sinh **[kiểm tra]**; không dựa vào checksum | `[CCCD_n]` |
-| Mã số thuế | 10 số, hoặc 13 số (10 + 3); kiểm chữ số kiểm tra nếu xác minh được công thức **[kiểm tra]** | `[TAX_n]` |
+| CCCD | 12 chữ số **gần nhãn** "CCCD", "căn cước"; cách kiểm cấu trúc (mã tỉnh, thế kỷ/giới tính, năm sinh) chưa xác minh **[kiểm tra]**; không dựa vào checksum | `[CCCD_n]` |
+| Mã số thuế | 10 số, hoặc 13 số (10 + 3), **gần nhãn** "mã số thuế", "MST"; công thức chữ số kiểm tra chưa xác minh **[kiểm tra]** | `[TAX_n]` |
 
 Heuristic (dễ trùng với số khác, cần nhãn đi kèm, có thể sót hoặc che nhầm):
 
