@@ -1,0 +1,234 @@
+import { describe, expect, it } from "vitest";
+import type { BlockStart, Event } from "../api/types";
+import { fixtureEvents, type FixtureName } from "../testSupport/fixtures";
+import { runReducer, type RunAction } from "./reducer";
+import { initialRunState, type RunState } from "./runState";
+import { answerText, citations, outcome } from "./selectors";
+
+function replay(actions: readonly RunAction[]): RunState {
+  return actions.reduce(runReducer, initialRunState);
+}
+
+function replayFixture(name: FixtureName): RunState {
+  return replay(fixtureEvents(name));
+}
+
+const META = { v: 1, run_id: "r", ts: "t" } as const;
+
+function start(
+  seq: number,
+  id: string,
+  block: BlockStart["block"],
+  parent: string | null = null,
+) {
+  return { ...META, seq, type: "block_start", id, parent_id: parent, block } satisfies Event;
+}
+
+function stop(seq: number, id: string) {
+  return { ...META, seq, type: "block_stop", id } satisfies Event;
+}
+
+const RUN_START = { ...META, seq: 1, type: "run_start", conversation_id: null } satisfies Event;
+const TEXT = { type: "text" } as const;
+
+describe("every recorded fixture", () => {
+  const names: FixtureName[] = [
+    "answer",
+    "tools",
+    "long",
+    "upstream",
+    "budget",
+    "quota",
+    "blocked",
+  ];
+
+  it.each(names)("%s replays without contract violations and with no open block", (name) => {
+    const state = replayFixture(name);
+    expect(state.violations).toEqual([]);
+    expect(Object.values(state.blocks).filter((block) => block.open)).toEqual([]);
+    expect(["complete", "error"]).toContain(state.status);
+  });
+});
+
+describe("answer fixture", () => {
+  const state = replayFixture("answer");
+
+  it("builds the step, the text and the citation in order", () => {
+    expect(state.rootIds.map((id) => state.blocks[id].spec.type)).toEqual([
+      "step",
+      "text",
+      "citation",
+    ]);
+    expect(state.blocks.b1.status).toBe("tìm được 1 điều");
+  });
+
+  it("concatenates text deltas without losing any", () => {
+    expect(answerText(state)).toBe(
+      "Đây là câu trả lời giả để dựng giao diện. Thời gian thử việc xem [Điều 25].",
+    );
+  });
+
+  it("exposes the citation and the run facts", () => {
+    expect(citations(state)).toEqual([
+      { law_id: "lao-dong-2019", article_no: 25, clause_no: null },
+    ]);
+    expect(state).toMatchObject({
+      conversationId: "c_answer",
+      quotaRemaining: 19,
+      usage: { input_tokens: 100, output_tokens: 40 },
+      status: "complete",
+    });
+    expect(outcome(state)).toBe("complete");
+  });
+});
+
+describe("tools fixture", () => {
+  it("nests the tool call under the subagent and keeps the args", () => {
+    const state = replayFixture("tools");
+    expect(state.rootIds).toEqual(["b1", "b3", "b4"]);
+    expect(state.blocks.b1.childIds).toEqual(["b2"]);
+    expect(state.blocks.b2).toMatchObject({
+      parentId: "b1",
+      args: '{"article_no": 25}',
+      status: "đã đọc Điều 25",
+    });
+  });
+});
+
+describe("failed runs", () => {
+  it("upstream error after text is partial, and the refunded quota is kept", () => {
+    const state = replayFixture("upstream");
+    expect(state.error).toMatchObject({ code: "upstream_error", retryable: true });
+    expect(state.quotaRemaining).toBe(20);
+    expect(outcome(state)).toBe("partial");
+  });
+
+  it("budget error before any text is a plain error", () => {
+    expect(outcome(replayFixture("budget"))).toBe("error");
+  });
+
+  it("quota error leaves the conversation id null, so the turn is local only", () => {
+    const state = replayFixture("quota");
+    expect(state.conversationId).toBeNull();
+    expect(state.error?.code).toBe("quota_exceeded");
+  });
+
+  it("blocked turn keeps its closed guard step and the Vietnamese message", () => {
+    const state = replayFixture("blocked");
+    expect(state.blocks.b1.open).toBe(false);
+    expect(state.error?.message).toBe("Câu hỏi bị từ chối vì có nội dung không được phép.");
+  });
+});
+
+describe("stream integrity", () => {
+  it("ignores a duplicated event with the same seq", () => {
+    const events = fixtureEvents("answer");
+    const duplicated = [...events.slice(0, 8), events[7], ...events.slice(8)];
+    const state = replay(duplicated);
+    expect(answerText(state)).toBe(answerText(replayFixture("answer")));
+    expect(state.violations).toEqual([]);
+  });
+
+  it("applies interleaved blocks by id", () => {
+    const state = replay([
+      RUN_START,
+      start(2, "a", { type: "step", kind: "search_law", label: "A" }),
+      start(3, "b", { type: "step", kind: "get_article", label: "B" }),
+      { ...META, seq: 4, type: "block_delta", id: "a", delta: { type: "status", text: "a1" } },
+      stop(5, "b"),
+      stop(6, "a"),
+    ]);
+    expect(state.blocks.a).toMatchObject({ status: "a1", open: false });
+    expect(state.blocks.b).toMatchObject({ status: null, open: false });
+  });
+
+  it("records a violation for a delta on an unknown block and drops it", () => {
+    const state = replay([
+      RUN_START,
+      {
+        ...META,
+        seq: 2,
+        type: "block_delta",
+        id: "ghost",
+        delta: { type: "status", text: "x" },
+      },
+    ]);
+    expect(state.violations).toEqual(["delta_unknown_block:ghost"]);
+    expect(state.blocks).toEqual({});
+  });
+
+  it("records a violation for text delivered to a non-text block", () => {
+    const state = replay([
+      RUN_START,
+      start(2, "s", { type: "step", kind: "plan", label: "S" }),
+      {
+        ...META,
+        seq: 3,
+        type: "block_delta",
+        id: "s",
+        delta: { type: "text_delta", text: "x" },
+      },
+    ]);
+    expect(state.violations).toEqual(["text_in_step"]);
+    expect(state.blocks.s.text).toBe("");
+  });
+
+  it("flags a run_stop that leaves a block open, then closes it", () => {
+    const state = replay([RUN_START, start(2, "t", TEXT), { ...META, seq: 3, type: "run_stop" }]);
+    expect(state.violations).toEqual(["run_stop_with_open_blocks"]);
+    expect(state.blocks.t.open).toBe(false);
+  });
+
+  it("flags a gap in seq but still applies the event", () => {
+    const state = replay([RUN_START, start(5, "t", TEXT)]);
+    expect(state.violations).toEqual(["seq_gap:5"]);
+    expect(state.blocks.t).toBeDefined();
+  });
+
+  it("falls back to a root block when the parent is unknown", () => {
+    const state = replay([RUN_START, start(2, "c", TEXT, "nope")]);
+    expect(state.rootIds).toEqual(["c"]);
+    expect(state.violations).toEqual(["unknown_parent:nope"]);
+  });
+
+  it("ignores events of another run", () => {
+    const state = replay([RUN_START, { ...META, run_id: "other", seq: 2, type: "run_stop" }]);
+    expect(state.status).toBe("running");
+    expect(state.violations).toEqual(["foreign_run:other"]);
+  });
+
+  it("flags events that arrive after the run has ended", () => {
+    const state = replay([
+      RUN_START,
+      { ...META, seq: 2, type: "run_stop" },
+      { ...META, seq: 3, type: "quota_update", remaining: 1 },
+    ]);
+    expect(state.violations).toEqual(["event_after_end:quota_update"]);
+    expect(state.quotaRemaining).toBeNull();
+  });
+});
+
+describe("local endings", () => {
+  const midRun: RunAction[] = [RUN_START, start(2, "t", TEXT)];
+
+  it("marks a user cancel as cancelled and closes open blocks", () => {
+    const state = replay([...midRun, { type: "aborted" }]);
+    expect(state.status).toBe("cancelled");
+    expect(state.blocks.t.open).toBe(false);
+    expect(outcome(state)).toBe("cancelled");
+  });
+
+  it("marks a connection that ends silently as interrupted", () => {
+    expect(outcome(replay([...midRun, { type: "stream_ended" }]))).toBe("interrupted");
+  });
+
+  it("does not overwrite a finished run when the stream then ends", () => {
+    const state = replayFixture("answer");
+    expect(runReducer(state, { type: "stream_ended" })).toBe(state);
+    expect(runReducer(state, { type: "aborted" })).toBe(state);
+  });
+
+  it("resets to the initial state", () => {
+    expect(runReducer(replayFixture("answer"), { type: "reset" })).toBe(initialRunState);
+  });
+});
