@@ -1,7 +1,7 @@
 """Retrieve, then answer with citations, reporting each step as events."""
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 
 from agent.agentic import AgenticSearch, SearchOutcome
@@ -76,7 +76,11 @@ class AnswerPipeline:
         self.top_k = top_k
 
     async def run(
-        self, question: str, emitter: RunEmitter, history: Sequence[ChatMessage] = ()
+        self,
+        question: str,
+        emitter: RunEmitter,
+        history: Sequence[ChatMessage] = (),
+        restore: Callable[[str], str] | None = None,
     ) -> Answer:
         await emitter.run_start()
         if self.agent is None:
@@ -86,7 +90,7 @@ class AnswerPipeline:
             answer = await self._generate(question, articles, history)
         else:
             answer = await self._answer_with(self.agent, question, emitter, history)
-        await self._publish(answer, emitter)
+        await self._publish(answer, emitter, restore)
         await emitter.run_stop(answer.usage)
         return answer
 
@@ -169,10 +173,14 @@ class AnswerPipeline:
             return ()
         return self.amendments.notices_for(article.article_no for article in articles)
 
-    async def _publish(self, answer: Answer, emitter: RunEmitter) -> None:
+    async def _publish(
+        self, answer: Answer, emitter: RunEmitter, restore: Callable[[str], str] | None
+    ) -> None:
         # The text is checked for citations first, so it is sent as one delta, not token by token.
+        # Placeholders go back to the user's own values only on the way out to the user.
+        text = answer.text if restore is None else restore(answer.text)
         async with emitter.block(TextBlock()) as block_id:
-            await emitter.delta(block_id, TextDelta(text=answer.text))
+            await emitter.delta(block_id, TextDelta(text=text))
         for citation in answer.citations:
             block = CitationBlock(
                 law_id=self.retriever.law_id,

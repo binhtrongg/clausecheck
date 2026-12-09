@@ -11,6 +11,7 @@ RunStatus = Literal[
     "upstream_error",
     "internal_error",
     "quota_exceeded",
+    "input_blocked",
     "running",
 ]
 

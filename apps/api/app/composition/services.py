@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 
+from app.chat.screening import Screener
 from app.chat.service import ChatDependencies, ChatService
 from app.composition.container import Container
 from app.config import Settings
@@ -46,6 +47,7 @@ def chat_service(
             quota=quota,
             daily_cost=container.repositories.daily_cost,
             conversations=conversations,
+            screener=Screener(container.input_guard),
             run_max_seconds=run_max_seconds,
         )
     )

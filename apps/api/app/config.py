@@ -146,6 +146,13 @@ class Settings(BaseSettings):
     # plan-v0 carries no hints. v1 (three kinds of side question) and v2 (one general sentence)
     # are kept for ablation only: their themes came from dev misses.
     agent_prompt_version: Literal["plan-v0", "plan-v1", "plan-v2"] = "plan-v0"
+    # Rule-based guard on questions: length, prompt-injection patterns, hidden characters. Off
+    # by default until the guard test cases and the ablation are accepted.
+    input_guard: bool = False
+    # Masks emails, phone numbers and labelled ID numbers before text leaves for a provider.
+    pii_masking: bool = False
+    guard_max_question_chars: int = Field(default=4000, gt=0)
+    guard_base64_min_chars: int = Field(default=160, gt=0)  # a run this long is flagged
     # Offers calc_severance, calc_overtime and calc_leave to the planner. Needs `agentic`.
     calc_tools: bool = False
     agent_max_tool_calls: int = Field(default=3, gt=0)
