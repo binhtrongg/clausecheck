@@ -5,8 +5,10 @@ requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.1",
     "asyncpg>=0.32.0",
+    "authlib>=1.9.11",
     "fastapi>=0.165.2",
     "httpx>=0.29.0",
+    "httpx2>=2.18.1",
     "langgraph>=1.2.25",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
@@ -43,9 +45,9 @@ files = ["app", "ports", "adapters", "agent", "ingestion", "events", "retrieval"
 mypy_path = "../../scripts:../.."
 explicit_package_bases = true
 
-# pyvi ships no type information.
+# pyvi and Authlib ship no type information.
 [[tool.mypy.overrides]]
-module = ["pyvi"]
+module = ["pyvi", "authlib", "authlib.*"]
 ignore_missing_imports = true
 follow_untyped_imports = false
 

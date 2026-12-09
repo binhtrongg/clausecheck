@@ -68,6 +68,28 @@ class Settings(BaseSettings):
     file_store: Literal["memory"] = "memory"
 
     deepseek_api_key: SecretStr | None = None
+    # Sign-in. The fake provider needs no network; production uses google.
+    auth_provider: Literal["fake", "google"] = "fake"
+    google_client_id: str | None = None
+    google_client_secret: SecretStr | None = None
+    google_redirect_uri: str = "http://localhost:5173/api/auth/google/callback"
+    # Taken from Google's OpenID discovery document on 2026-12-09.
+    google_authorization_url: str = "https://accounts.google.com/o/oauth2/v2/auth"
+    google_token_url: str = "https://oauth2.googleapis.com/token"
+    google_jwks_url: str = "https://www.googleapis.com/oauth2/v3/certs"
+    google_issuers: tuple[str, ...] = ("https://accounts.google.com", "accounts.google.com")
+    # Without a secret, sessions use a random one and end when the server restarts.
+    jwt_secret: SecretStr | None = None
+    session_ttl_days: int = Field(default=1, gt=0)
+    guest_ttl_days: int = Field(default=30, gt=0)
+    cookie_secure: bool = True
+    after_login_path: str = "/"
+    # Browser writes from any other Origin are refused with 403; no Origin passes.
+    allowed_origins: tuple[str, ...] = ("http://localhost:5173",)
+    guest_daily_questions: int = Field(default=5, ge=0)
+    user_daily_questions: int = Field(default=30, ge=0)
+    user_daily_uploads: int = Field(default=5, ge=0)
+    log_json: bool = False
     cloudflare_account_id: SecretStr | None = None
     cloudflare_api_token: SecretStr | None = None
     cerebras_api_key: SecretStr | None = None
