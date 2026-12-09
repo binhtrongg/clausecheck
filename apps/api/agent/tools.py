@@ -1,0 +1,130 @@
+"""The agent's read-only tools. They search with our own retriever and law catalog."""
+
+import logging
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from typing import Literal, Protocol
+
+from pydantic import BaseModel, Field, ValidationError
+
+from ports.llm_client import ToolSpec
+from retrieval.catalog import ChunkCatalog
+from retrieval.search import RetrievedArticle, Retriever
+
+logger = logging.getLogger(__name__)
+
+ToolName = Literal["search_law", "get_article"]
+LABEL_CHARS = 80
+
+
+@dataclass(frozen=True)
+class ToolContext:
+    # Event block a nested tool (a future sub-agent) would hang its own steps under.
+    parent_id: str | None = None
+
+
+@dataclass(frozen=True)
+class ToolRequest:
+    """Validated arguments, ready to run."""
+
+    name: ToolName
+    label: str
+    # What was asked for: the query, or the article number.
+    argument: str
+    follow_refs: bool = False
+
+
+@dataclass(frozen=True)
+class ToolResult:
+    articles: tuple[RetrievedArticle, ...]
+
+
+class Tool(Protocol):
+    spec: ToolSpec
+
+    def parse(self, arguments: str) -> ToolRequest | None:
+        """None when the model wrote arguments that do not fit the schema."""
+        ...
+
+    async def run(self, request: ToolRequest, ctx: ToolContext) -> ToolResult: ...
+
+
+class _SearchArgs(BaseModel):
+    query: str = Field(min_length=1, description="Truy vấn bằng ngôn ngữ pháp luật lao động")
+
+
+class _ArticleArgs(BaseModel):
+    article_no: int = Field(gt=0, description="Số của điều cần đọc")
+    follow_refs: bool = Field(default=False, description="Kèm các điều mà điều này dẫn chiếu")
+
+
+class SearchLawTool:
+    spec = ToolSpec(
+        name="search_law",
+        description="Tìm trong Bộ luật Lao động các điều gần nghĩa nhất với truy vấn.",
+        parameters=_SearchArgs.model_json_schema(),
+    )
+
+    def __init__(self, retriever: Retriever, *, top_k: int) -> None:
+        self._retriever = retriever
+        self._top_k = top_k
+
+    def parse(self, arguments: str) -> ToolRequest | None:
+        try:
+            query = _SearchArgs.model_validate_json(arguments).query
+        except ValidationError:
+            return None
+        return ToolRequest("search_law", f"Đang tìm: {query[:LABEL_CHARS]}", query)
+
+    async def run(self, request: ToolRequest, ctx: ToolContext) -> ToolResult:
+        return ToolResult(tuple(await self._retriever.search(request.argument, self._top_k)))
+
+
+class GetArticleTool:
+    spec = ToolSpec(
+        name="get_article",
+        description="Đọc nguyên văn một điều của Bộ luật Lao động theo số điều.",
+        parameters=_ArticleArgs.model_json_schema(),
+    )
+
+    def __init__(
+        self,
+        catalog: ChunkCatalog,
+        refs: Mapping[int, Sequence[int]],
+        *,
+        law_id: str,
+        max_refs: int,
+    ) -> None:
+        self._catalog = catalog
+        self._refs = refs
+        self._law_id = law_id
+        self._max_refs = max_refs
+
+    def parse(self, arguments: str) -> ToolRequest | None:
+        try:
+            args = _ArticleArgs.model_validate_json(arguments)
+        except ValidationError:
+            return None
+        return ToolRequest(
+            "get_article",
+            f"Đang đọc Điều {args.article_no}",
+            str(args.article_no),
+            follow_refs=args.follow_refs,
+        )
+
+    async def run(self, request: ToolRequest, ctx: ToolContext) -> ToolResult:
+        number = int(request.argument)
+        numbers = [number]
+        if request.follow_refs:
+            cited = [no for no in self._refs.get(number, ()) if no != number]
+            if len(cited) > self._max_refs:
+                logger.info("get_article: %d references left out", len(cited) - self._max_refs)
+            numbers += cited[: self._max_refs]
+        found = (self._article(no) for no in numbers)
+        return ToolResult(tuple(article for article in found if article))
+
+    def _article(self, number: int) -> RetrievedArticle | None:
+        chunks = tuple(
+            c for c in self._catalog.chunks if c.law_id == self._law_id and c.article_no == number
+        )
+        return RetrievedArticle(article_no=number, score=1.0, chunks=chunks) if chunks else None

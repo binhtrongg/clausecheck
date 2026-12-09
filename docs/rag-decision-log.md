@@ -317,3 +317,180 @@ So với dense top 5, thêm điều lấy lại được Điều 34 (q031, q201,
 | khác (33, 61, 115, 122) | 4 | 4 |
 
 Gợi ý cho agentic search (giả thuyết, chưa đo): với câu hỏi tình huống, cần bước tự hỏi thêm về (1) có tồn tại quan hệ lao động hay hợp đồng không (13, 14) và (2) cách đòi quyền lợi khi bên kia không thực hiện (188, 190). Đừng đưa số điều này vào prompt: chúng rút từ nhãn dev.
+
+## 2026-12-09: agentic search (LangGraph, `plan-v1`)
+
+**Quyết định: cờ `agentic` vẫn TẮT mặc định, chờ chủ dự án chốt.** Số trên dev tốt rõ; đọc đoạn "Vì sao số trên dev lạc quan" trước khi tin.
+
+### Tool calling của DeepSeek (gọi thử)
+`deepseek-flash` nhận `tools` định dạng OpenAI, trả `tool_calls` (nhiều lời gọi một lượt), nhận lại kết quả bằng message `role: tool`, không bắt buộc gửi lại `reasoning_content`. Không cần mô phỏng. **Không gửi `tool_choice: "none"`:** khi đó model viết cú pháp gọi công cụ thẳng vào `content`. Mới thử một lần, chưa đo độ ổn định ngoài 44 lượt tìm dưới đây (không lỗi planner nào).
+
+### Cấu hình
+- `plan` -> `search_law` (dense, 5 điều mỗi lần) hoặc `get_article` (kèm tối đa 3 điều dẫn chiếu) -> `plan` lại nếu còn lượt -> trả lời bằng `answer-v1` như cũ.
+- Tối đa 3 lần gọi công cụ; planner tối đa 30.000 token; phần tìm tối đa 60 giây; planner đọc 1500 ký tự đầu mỗi điều.
+- Prompt nêu ba loại câu hỏi phụ (hình thức/hiệu lực hợp đồng; thủ tục/thời hiệu đòi quyền lợi; thời hạn/nghĩa vụ kèm theo). Không có số điều, tên điều, ví dụ hay nhãn. Viết một lần, **không chỉnh sau khi xem kết quả**.
+- Không chèn lượt dense bằng câu gốc; planner quyết cả 3 lượt.
+- Model: generator và planner `deepseek-flash`, embedder `@cf/baai/bge-m3`, không reranker, judge Cerebras `gpt-oss-120b` (`judge-v2`).
+
+Chạy `eval.runners.agentic_run` rồi `eval.runners.agentic_score`. Bảng đầy đủ, từng câu và điều còn hụt: `eval/reports/dev-agentic-comparison.md`. 22 câu dev có điều nhãn, 2 lượt mỗi điều kiện. Dense chạy lại và chấm lại cùng đợt (không dùng lại điểm cũ vì cách kiểm dẫn chứng đã nới).
+
+"Dense cùng số điều" = với từng câu, từng lượt, dense lấy đúng số điều mà agentic đã đưa vào ngữ cảnh.
+
+### Truy hồi (full / core)
+
+| Cấu hình | @5 | @10 | @20 | cả ngữ cảnh | số điều TB |
+|---|---|---|---|---|---|
+| dense top 5 | 0,595 / 0,644 | 0,640 / 0,689 | 0,746 / 0,773 | 0,595 / 0,644 | 5,0 |
+| dense + refs ≤ 3 | 0,595 / 0,644 | 0,708 / 0,758 | 0,795 / 0,833 | 0,670 / 0,720 | 7,0 |
+| dense + refs ≤ 5 | 0,595 / 0,644 | 0,701 / 0,750 | 0,795 / 0,833 | 0,670 / 0,720 | 7,5 |
+| dense cùng số điều | | | | 0,674 / 0,712 | 9,9 |
+| **agentic** | **0,794 / 0,792** | **0,854 / 0,837** | **0,883 / 0,879** | **0,883 / 0,879** | 9,9 |
+
+Thứ tự trong tập của agentic: điều hạng 1 của mỗi lần gọi, rồi hạng 2, và cứ thế. Tập này ít khi quá 15 điều nên @20 bằng cả ngữ cảnh.
+
+### Câu trả lời, trên 21 câu mà mọi lượt đều chấm được (bỏ q306)
+
+| Điều kiện | điểm mềm (lượt 1; 2) | behavior_ok | "Không đủ căn cứ" | vi phạm `must_not_say` |
+|---|---|---|---|---|
+| dense top 5 | 0,565; 0,639 | 17; 17 | 9; 6 | 1; 1 |
+| dense cùng số điều | 0,687; 0,673 | 15; 18 | 8; 8 | 1; 1 |
+| **agentic** | **0,804; 0,780** | 19; 19 | 5; 4 | 1; 1 |
+
+Trên 17 câu (bỏ đính kèm và nhóm D): dense 0,610; 0,672, cùng số điều 0,730; 0,713, agentic 0,875; 0,846. Oracle đo đợt trước là 0,90, nhưng chấm với cách kiểm dẫn chứng cũ nên không so trực tiếp.
+
+### Lợi do agentic hay do nhiều điều hơn
+
+| (trung bình 2 lượt) | recall cả ngữ cảnh | điểm mềm (21 câu) |
+|---|---|---|
+| dense top 5 | 0,595 | 0,60 |
+| thêm điều bằng dense | +0,08 | +0,08 |
+| thêm phần của agentic, cùng số điều | **+0,21** | **+0,11** |
+| agentic | 0,883 | 0,79 |
+
+So từng câu (22 câu, trung bình 2 lượt):
+
+| Agentic so với | Chỉ số | tốt lên | giữ nguyên | tệ đi |
+|---|---|---|---|---|
+| dense top 5 | recall ngữ cảnh | 14 | 8 | 0 |
+| dense top 5 | điểm mềm (21) | 12 | 8 | 1 (q210) |
+| dense cùng số điều | recall ngữ cảnh | 13 | 9 | 0 |
+| dense cùng số điều | điểm mềm (21) | 10 | 9 | 2 (q207, q210) |
+
+q207 và q210 đã đủ điều nhãn ở mọi điều kiện; điểm của chúng dao động giữa hai lượt ngay trong cùng một điều kiện, nên chưa kết luận được là agentic làm hại.
+
+### Điều nhãn còn hụt
+- Hụt cả hai lượt: q036 (188), q060 (115), q306 (94), q307 (39, 48, 94, 102).
+- Hụt một lượt: q028 (13), q034 (188, 190), q036 (61), q201 (34), q202 (34), q306 (102), q307 (35, 40).
+- q307 là câu đính kèm chưa đọc được file.
+
+### Công cụ, token, chi phí, độ trễ (mỗi câu)
+
+| Điều kiện | gọi công cụ | lượt LLM | token vào / ra | USD / 1000 câu | giây (trung vị / max) |
+|---|---|---|---|---|---|
+| dense top 5 | 0 | 1,00 | 2875 / 1448 | 1,30 | 5,1 / 14,7 |
+| dense cùng số điều | 0 | 1,00 | 5849 / 1378 | 1,70 | 4,8 / 15,8 |
+| agentic | 2,80 | 2,68 | 10669 / 2041 | 2,83 | 8,9 / 21,0 |
+
+35/44 lượt dừng vì hết 3 lần gọi, 9 vì planner thấy đủ; không lượt nào hết token, hết giờ hay phải dùng dense dự phòng. 107 lần `search_law`, 16 lần `get_article`. Giá ngoài giờ cao điểm (giờ cao điểm gấp đôi), không trừ giảm giá cache. Độ trễ của dense dùng embedding câu hỏi đã cache, truy vấn của agentic thì không, nên chênh lệch hơi thiệt cho agentic.
+
+### Vì sao số trên dev lạc quan
+**Thiết kế đã nhìn danh sách điều hụt của dev.** Ba loại câu hỏi phụ trong prompt rút ra từ mục "Điều vẫn hụt ở mọi cấu hình" ở trên (hợp đồng 13, 14; tranh chấp 188, 190; chấm dứt và lương). Dù prompt không chứa số điều, chọn chủ đề như vậy là chỉnh theo dev, nên mức tăng ở dev nhiều khả năng lớn hơn trên câu chưa thấy. Chưa tách được phần lợi của ba gợi ý này với phần lợi của việc tìm nhiều lần (chưa chạy ablation prompt không có gợi ý). Tập test chưa đụng tới.
+
+Giới hạn khác:
+- **9/16 lần `get_article` đọc một điều chưa xuất hiện hay được dẫn chiếu trong kết quả trước đó**: model tự nhớ số điều của Bộ luật. Phần lớn lợi vẫn đến từ `search_law` (35/41 lượt lấy lại được điều nhãn so với dense; 6 lượt chỉ nhờ `get_article`).
+- Nhãn dev chưa duyệt; judge mới đối chiếu với bản chấm chưa xác nhận người duyệt; 22 câu là mẫu nhỏ.
+- Sinh câu trả lời: 3 câu bị cắt ở trần 4000 token ra (agentic q034 lượt 1 và q306 lượt 2; dense cùng số điều q056 lượt 2) và được chạy lại cùng cấu hình (q034 phải hai lần), kéo theo hai câu "cùng số điều" còn thiếu được chạy bổ sung. Báo cáo lưu kết quả chạy lại; script chạy lại không nằm trong repo. Ngữ cảnh dài hơn có thể làm tăng khả năng bị cắt, chưa kiểm.
+- Judge không chấm được agentic q306 lượt 2 (hết token đầu ra, thử hai lần).
+
+Chi phí đợt này: DeepSeek khoảng 0,28 USD theo sổ (không gồm lượt gọi thử tool calling), judge 0,29 USD (trần 0,6).
+
+### Bước tiếp đề xuất
+1. Ablation prompt không có ba gợi ý, để biết gợi ý đóng góp bao nhiêu.
+2. Xem trần 3 lần gọi: 35/44 lượt chạm trần.
+3. Chỉ bật mặc định sau khi chốt, rồi mới chạy tập test một lần ở cuối.
+
+## 2026-12-09: ablation gợi ý câu hỏi phụ và trần số lần gọi
+
+**Cờ `agentic` vẫn TẮT.** Quyết định về prompt và trần ở mục cuối.
+
+### Cách làm
+Ba prompt chỉ khác đoạn gợi ý (vai trò và cách dùng công cụ giống nhau; cấu hình `agent_prompt_version`):
+- `plan-v0`: không gợi ý.
+- `plan-v1`: ba loại câu hỏi phụ (bản đã đo ở mục trên, giữ nguyên từng ký tự).
+- `plan-v2`: một câu "Xét cả việc quan hệ lao động có hợp lệ không và thủ tục đòi quyền lợi nếu liên quan." Câu này vẫn nêu hai chủ đề rút từ điều hụt của dev, nên `plan-v2` không "sạch" hơn `plan-v1` nhiều; chỉ `plan-v0` không mang gợi ý.
+
+22 câu dev, 2 lượt mỗi biến thể. `dense` và `plan-v1` dùng lại câu trả lời và điểm của đợt trước (cùng ngày, không xen kẽ với đợt này). Bảng đầy đủ: `eval/reports/dev-agentic-ablation.md`.
+
+### Kết quả
+
+| Điều kiện | recall cả ngữ cảnh full / core | điểm mềm TB (lượt 1; 2), n=18 | behavior_ok | "Không đủ căn cứ" | gọi công cụ | chạm trần | USD / 1000 câu | giây trung vị |
+|---|---|---|---|---|---|---|---|---|
+| dense top 5 | 0,595 / 0,644 | 0,642 (0,613; 0,671) | 14; 16 | 7; 4 | | | 1,30 | 5,1 |
+| dense cùng số điều với v0 | 0,659 / 0,712 | 0,686 (0,662; 0,711) | 14; 14 | 7; 7 | | | 1,53 | 5,6 |
+| dense cùng số điều với v1 | 0,674 / 0,712 | 0,709 (0,708; 0,711) | 13; 16 | 7; 5 | | | 1,70 | 4,8 |
+| `plan-v0` | 0,871 / 0,883 | 0,756 (0,755; 0,757) | 15; 14 | 5; 5 | 2,75 | 75% | 2,62 | 12,6 |
+| `plan-v1` | 0,883 / 0,879 | 0,789 (0,780; 0,799) | 16; 16 | 5; 3 | 2,80 | 80% | 2,82 | 8,9 |
+| `plan-v2` | 0,873 / 0,890 | 0,764 (0,741; 0,787) | 15; 16 | 6; 6 | 2,82 | 86% | 2,92 | 13,4 |
+| `plan-v0`, trần 4 | 0,877 / 0,905 | chưa chấm | | | 3,25 | 48% | 3,29 | 10,5 |
+
+Recall @5 / @10 / @20 (full): v0 0,773 / 0,867 / 0,871; v1 0,794 / 0,854 / 0,883; v2 0,777 / 0,843 / 0,873; v0 trần 4 0,801 / 0,860 / 0,877.
+
+n=18 vì chỉ giữ câu được chấm ở mọi lượt của mọi điều kiện trong bảng; do đó số của `dense` và `plan-v1` khác mục trên (n=21). Chi phí tính theo giá ngoài giờ cao điểm. Độ trễ đo ở các giờ khác nhau, không so được giữa đợt này và đợt trước.
+
+So với dense top 5 (trung bình 2 lượt):
+
+| Biến thể | recall: tốt lên / tệ đi | điểm mềm: tốt lên | điểm mềm: tệ đi |
+|---|---|---|---|
+| v0 | 13 / 0 | 12: q021, q027, q028, q031, q036, q060, q121, q201, q202, q207, q210, q305 | 3: q034, q042, q061 |
+| v1 | 14 / 0 | 12: q021, q027, q028, q031, q034, q036, q056, q060, q121, q201, q202, q305 | 1: q210 |
+| v2 | 13 / 0 | 12: q021, q027, q028, q031, q034, q056, q121, q202, q207, q210, q305, q307 | 3: q042, q061, q201 |
+
+Chọn biến thể để thử trần 4, tiêu chí đặt trước khi xem số: điểm mềm TB, chênh dưới 0,02 thì xét recall. Lúc chọn (n=19) v0 0,769 và v2 0,776 nên chọn `plan-v0` theo recall. Số recall lúc chọn (0,879 và 0,841) sau đó đổi vì tính lại đủ lượt (0,871 và 0,873): ở số cuối hai bản ngang nhau.
+
+### Model tự nhớ số điều
+Prompt yêu cầu chỉ dùng `get_article` khi một điều đã tìm được dẫn chiếu tới điều khác. Model không theo hẳn: số lần đọc một điều chưa hề xuất hiện hay được dẫn chiếu trong kết quả trước đó là
+
+| `plan-v0` | `plan-v1` | `plan-v2` | v0 trần 4 |
+|---|---|---|---|
+| 3/15 | **9/16** | 5/11 | 9/25 |
+
+Tức model dùng trí nhớ huấn luyện về số điều của Bộ luật. Hệ quả: (1) một phần recall không đến từ truy hồi của ta, và sẽ không có với bộ luật model không thuộc hoặc văn bản mới sửa đổi; (2) số điều nhớ sai vẫn được đọc và đưa vào ngữ cảnh. Câu trả lời vẫn chỉ trích điều có trong ngữ cảnh, văn bản lấy từ kho của ta. Chưa đo riêng recall khi cấm kiểu gọi này; muốn cấm thì kiểm bằng code, không dựa vào prompt.
+
+### Kết luận
+1. **Lợi về truy hồi không đến từ ba gợi ý.** `plan-v0` đạt recall 0,871 so với 0,883 của `plan-v1`, và hơn dense cùng số điều 0,21. Phần lợi này đến từ việc tìm nhiều lần bằng truy vấn do planner viết.
+2. **Điểm câu trả lời:** `plan-v1` cao hơn `plan-v0` 0,033 (v0 tốt lên 4, tệ đi 8 so với v1). Chênh này nhỏ hơn dao động giữa hai lượt dense (0,06) nên chưa kết luận gợi ý có ích. `plan-v0` hơn dense cùng số điều 0,07, `plan-v1` hơn 0,08.
+3. **Trần 3 không hạn chế rõ:** trần 4 đổi recall từ 0,871 sang 0,877 (4 câu tốt lên: q034, q036, q061, q201; 4 câu tệ đi: q028, q056, q060, q307), trong khi chi phí tăng 26% (2,62 lên 3,29 USD / 1000 câu), token vào tăng 39%. Core recall nhích 0,883 lên 0,905. Chưa chấm điểm câu trả lời.
+4. Đề xuất nếu bật: `plan-v0`, trần 3. Nó không mang chủ đề rút từ dev nên số của nó ít lạc quan hơn. Số vẫn lạc quan ở mức nào đó: đồ thị và việc chọn làm agentic search được quyết sau khi đã nhìn lỗi trên dev.
+
+### Giới hạn và sự cố
+- Cerebras giới hạn tốc độ ở cuối đợt: trần 4 và một phần "dense cùng số điều với v2" chưa chấm. Vài câu judge hết token đầu ra.
+- Câu trả lời bị cắt được tự chạy lại tối đa 3 lần (`attempts` trong báo cáo).
+- Phần lớn đợt sinh rơi vào giờ cao điểm. Trần phiên DeepSeek được chủ dự án cho nâng từ 1,5 lên 1,6 USD cho lượt trần 4 cuối; sổ dừng ở 1,556 USD.
+- `dev-agentic-ablation.md` được dựng từ verdict đã lưu bằng script tạm (không nằm trong repo), vì còn thiếu điểm của hai điều kiện.
+- Nhãn dev chưa duyệt, mẫu nhỏ, tập test chưa đụng tới.
+
+## 2026-12-09: quyết định, `plan-v0` trần 3
+
+Chủ dự án chốt: `agent_prompt_version=plan-v0`, `agent_max_tool_calls=3` là mặc định trong cấu hình. **Cờ `agentic` vẫn TẮT.** `plan-v1` và `plan-v2` chỉ giữ làm cấu hình ablation. Dừng đo tại đây.
+
+| Điều kiện | recall cả ngữ cảnh full / core | điểm mềm TB (n=18) | chạm trần | `get_article` đọc điều tự nhớ | USD / 1000 câu |
+|---|---|---|---|---|---|
+| dense top 5 | 0,595 / 0,644 | 0,642 | | | 1,30 |
+| `plan-v0`, trần 3 | 0,871 / 0,883 | 0,756 | 75% | 3/15 | 2,62 |
+| `plan-v1`, trần 3 | 0,883 / 0,879 | 0,789 | 80% | 9/16 | 2,82 |
+| `plan-v2`, trần 3 | 0,873 / 0,890 | 0,764 | 86% | 5/11 | 2,92 |
+| `plan-v0`, trần 4 | 0,877 / 0,905 | chưa chấm | 48% | 9/25 | 3,29 |
+
+Lý do chọn:
+- `plan-v0` không mang chủ đề rút từ điều hụt của dev, nên số của nó ít lạc quan hơn.
+- Recall của nó gần bằng `plan-v1` (0,871 so với 0,883). Điểm mềm thấp hơn 0,033, nhỏ hơn dao động giữa hai lượt dense (0,06), nên không coi là khác biệt đã chứng minh.
+- Nó có tỉ lệ tự nhớ số điều thấp nhất và rẻ nhất trong ba prompt.
+- Trần 4 gần như không đổi recall (+0,006) mà chi phí tăng 26%.
+
+Hạn chế:
+- Tập dev nhỏ (22 câu, điểm mềm 18 câu); nhãn chưa duyệt.
+- Dao động giữa hai lượt dense là 0,06 điểm mềm.
+- Judge là Cerebras `gpt-oss-120b`, nhưng bản chấm dùng để hiệu chỉnh nó là do Claude chấm theo ủy quyền, chưa có người duyệt.
+- Số trên dev lạc quan: việc làm agentic search và thiết kế đồ thị được quyết sau khi đã nhìn lỗi trên dev.
+- Trần 4 chưa có điểm judge; "dense cùng số điều" của `plan-v2` chưa chấm đủ. Cả hai không được chấm tiếp.
+- Tập test chưa đụng tới.

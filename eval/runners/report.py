@@ -26,6 +26,8 @@ class RunConfig(BaseModel):
     rewrite_prompt_version: str | None = None
     chunking: str
     prompt_version: str
+    # Planner prompt and limits, when agentic search is on.
+    agent: str | None = None
     git_commit: str
 
 
@@ -40,6 +42,21 @@ class Usage(BaseModel):
     neurons_today: float
 
 
+class ToolCallRecord(BaseModel):
+    name: str
+    argument: str
+    articles: list[int]
+
+
+class SearchRecord(BaseModel):
+    tool_calls: list[ToolCallRecord]
+    planner_calls: int
+    input_tokens: int
+    output_tokens: int
+    stop_reason: str
+    used_fallback: bool
+
+
 class AnswerRecord(BaseModel):
     id: str
     text: str
@@ -51,6 +68,14 @@ class AnswerRecord(BaseModel):
     output_tokens: int
     # The pipeline cannot read attachments yet, so such answers are not comparable.
     attachment_ignored: bool
+    # Measured by the agentic comparison only.
+    context: list[int] = []
+    context_chars: int | None = None
+    seconds: float | None = None
+    cost_usd: float | None = None
+    search: SearchRecord | None = None
+    # Generation attempts, when a truncated reply was retried.
+    attempts: int = 1
 
 
 class QuestionResult(BaseModel):

@@ -1,0 +1,190 @@
+"""Agentic search: run the graph, turn its progress into our events, and merge what it found."""
+
+import asyncio
+import logging
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from itertools import zip_longest
+from typing import Literal
+
+from agent.graph import SearchLimits, SearchState, build_search_graph
+from agent.planner_prompt import PlanPromptVersion, plan_prompt
+from agent.progress import PlanFinished, PlanStarted, Progress, ToolFinished, ToolStarted
+from agent.tools import Tool, ToolName
+from events.emitter import RunEmitter
+from events.schema import StatusDelta, StepBlock
+from ports.errors import BudgetExceededError, PortError
+from ports.llm_client import ChatMessage, ToolLLMClient
+from retrieval.search import RetrievedArticle, Retriever
+
+logger = logging.getLogger(__name__)
+
+StopReason = Literal["enough", "tool_limit", "token_budget", "time_budget", "planner_error"]
+PLAN_LABEL = "Đang xác định vấn đề cần tra cứu"
+
+
+@dataclass(frozen=True)
+class ToolRecord:
+    name: ToolName
+    argument: str
+    articles: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class SearchOutcome:
+    articles: tuple[RetrievedArticle, ...]
+    tool_calls: tuple[ToolRecord, ...]
+    planner_calls: int
+    input_tokens: int
+    output_tokens: int
+    stop_reason: StopReason
+    # Set when nothing was found because the search was cut short: dense search was used.
+    used_fallback: bool = False
+
+
+@dataclass
+class _Run:
+    """Collects one run, so that what was found survives a timeout or a planner failure."""
+
+    emitter: RunEmitter
+    found: list[ToolFinished] = field(default_factory=list)
+    planner_calls: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    open_block: str | None = None
+
+    async def handle(self, progress: Progress) -> None:
+        match progress:
+            case PlanStarted():
+                await self._open(StepBlock(kind="plan", label=PLAN_LABEL))
+            case PlanFinished():
+                self.planner_calls += 1
+                self.input_tokens += progress.input_tokens
+                self.output_tokens += progress.output_tokens
+                asked = progress.tool_calls
+                await self._close(f"cần tra {asked} lượt" if asked else "đã đủ căn cứ")
+            case ToolStarted(request=request):
+                await self._open(StepBlock(kind=request.name, label=request.label))
+            case ToolFinished():
+                self.found.append(progress)
+                await self._close(f"tìm được {len(progress.articles)} điều")
+
+    async def _open(self, block: StepBlock) -> None:
+        self.open_block = await self.emitter.open_block(block)
+
+    async def _close(self, status: str) -> None:
+        if self.open_block is None:
+            return
+        await self.emitter.delta(self.open_block, StatusDelta(text=status))
+        await self.emitter.close_block(self.open_block)
+        self.open_block = None
+
+    async def abandon(self) -> None:
+        """Close a step that was interrupted: every block_start needs a block_stop."""
+        if self.open_block is not None:
+            await self.emitter.close_block(self.open_block)
+            self.open_block = None
+
+
+def merge_articles(results: Sequence[Sequence[RetrievedArticle]]) -> list[RetrievedArticle]:
+    """The union of all calls: every call's first article, then every second one, and so on."""
+    merged: dict[int, RetrievedArticle] = {}
+    for rank in zip_longest(*results):
+        for article in rank:
+            if article is None:
+                continue
+            known = merged.get(article.article_no)
+            if known is None:
+                merged[article.article_no] = article
+                continue
+            chunks = {c.chunk_id: c for c in (*known.chunks, *article.chunks)}
+            merged[article.article_no] = RetrievedArticle(
+                article.article_no, max(known.score, article.score), tuple(chunks.values())
+            )
+    return list(merged.values())
+
+
+class AgenticSearch:
+    def __init__(
+        self,
+        llm: ToolLLMClient,
+        tools: Mapping[str, Tool],
+        fallback: Retriever,
+        *,
+        fallback_top_k: int,
+        limits: SearchLimits,
+        prompt_version: PlanPromptVersion = "plan-v0",
+    ) -> None:
+        self.limits = limits
+        self.prompt_version = prompt_version
+        self._graph = build_search_graph(llm, tools, limits)
+        self._fallback = fallback
+        self._fallback_top_k = fallback_top_k
+
+    async def search(self, question: str, emitter: RunEmitter) -> SearchOutcome:
+        run = _Run(emitter)
+        failure = await self._drive(question, run)
+        articles = merge_articles([result.articles for result in run.found])
+        use_fallback = not articles and failure is not None
+        if use_fallback:
+            articles = await self._search_directly(question, emitter)
+        return SearchOutcome(
+            articles=tuple(articles),
+            tool_calls=tuple(
+                ToolRecord(
+                    r.request.name,
+                    r.request.argument,
+                    tuple(a.article_no for a in r.articles),
+                )
+                for r in run.found
+            ),
+            planner_calls=run.planner_calls,
+            input_tokens=run.input_tokens,
+            output_tokens=run.output_tokens,
+            stop_reason=failure or self._finished_because(run),
+            used_fallback=use_fallback,
+        )
+
+    async def _drive(self, question: str, run: _Run) -> StopReason | None:
+        """Consume the graph's stream; return why it was cut short, if it was."""
+        prompt = plan_prompt(self.prompt_version, self.limits.max_tool_calls)
+        state = SearchState(
+            messages=[
+                ChatMessage(role="system", content=prompt),
+                ChatMessage(role="user", content=question),
+            ],
+            pending=(),
+            calls_used=0,
+            planner_tokens=0,
+        )
+        try:
+            async with asyncio.timeout(self.limits.max_seconds):
+                async for item in self._graph.astream(state, stream_mode="custom"):
+                    if not isinstance(item, Progress):
+                        raise TypeError(f"unknown progress: {type(item).__name__}")
+                    await run.handle(item)
+        except TimeoutError:
+            logger.warning("search stopped: time budget of %.0f s", self.limits.max_seconds)
+            return "time_budget"
+        except BudgetExceededError:
+            raise
+        except PortError as exc:
+            logger.error("search stopped: %s", exc)
+            return "planner_error"
+        finally:
+            await run.abandon()
+        return None
+
+    def _finished_because(self, run: _Run) -> StopReason:
+        if len(run.found) >= self.limits.max_tool_calls:
+            return "tool_limit"
+        if run.input_tokens + run.output_tokens >= self.limits.max_planner_tokens:
+            return "token_budget"
+        return "enough"
+
+    async def _search_directly(self, question: str, emitter: RunEmitter) -> list[RetrievedArticle]:
+        step = StepBlock(kind="search_law", label="Đang tìm điều luật liên quan")
+        async with emitter.block(step) as block_id:
+            articles = await self._fallback.search(question, self._fallback_top_k)
+            await emitter.delta(block_id, StatusDelta(text=f"tìm được {len(articles)} điều"))
+        return articles

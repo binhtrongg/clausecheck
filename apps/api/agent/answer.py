@@ -2,8 +2,9 @@
 
 import logging
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
+from agent.agentic import AgenticSearch, SearchOutcome
 from agent.citations import Citation, find_citations
 from agent.prompts import CITATION_REMINDER, REFUSAL_PREFIX, SYSTEM_PROMPT, user_prompt
 from agent.rewrite import QueryRewriter
@@ -28,6 +29,8 @@ class Answer:
     ungrounded: tuple[int, ...] = ()
     # Set when the model's text was replaced because it never cited a retrieved article.
     rejected_text: str | None = None
+    # What agentic search did; `usage` and `llm_calls` include its planner calls.
+    search: SearchOutcome | None = None
 
 
 @dataclass(frozen=True)
@@ -59,21 +62,39 @@ class AnswerPipeline:
         *,
         top_k: int,
         rewriter: QueryRewriter | None = None,
+        agent: AgenticSearch | None = None,
     ) -> None:
         self.retriever = retriever
         self.rewriter = rewriter
+        self.agent = agent
         self._llm = llm
         self.top_k = top_k
 
     async def run(self, question: str, emitter: RunEmitter) -> Answer:
         await emitter.run_start()
-        # Only retrieval sees the rewritten query; the answer is about the user's own words.
-        query = await self._rewrite(question, emitter)
-        articles = await self._retrieve(query, emitter)
-        answer = await self._generate(question, articles)
+        if self.agent is None:
+            # Only retrieval sees the rewritten query; the answer is about the user's own words.
+            query = await self._rewrite(question, emitter)
+            articles = await self._retrieve(query, emitter)
+            answer = await self._generate(question, articles)
+        else:
+            answer = await self._answer_with(self.agent, question, emitter)
         await self._publish(answer, emitter)
         await emitter.run_stop(answer.usage)
         return answer
+
+    async def _answer_with(
+        self, agent: AgenticSearch, question: str, emitter: RunEmitter
+    ) -> Answer:
+        found = await agent.search(question, emitter)
+        answer = await self._generate(question, list(found.articles))
+        usage = Usage(
+            input_tokens=answer.usage.input_tokens + found.input_tokens,
+            output_tokens=answer.usage.output_tokens + found.output_tokens,
+        )
+        return replace(
+            answer, usage=usage, llm_calls=answer.llm_calls + found.planner_calls, search=found
+        )
 
     async def _rewrite(self, question: str, emitter: RunEmitter) -> str:
         if self.rewriter is None:

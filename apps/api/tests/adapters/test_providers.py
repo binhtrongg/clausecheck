@@ -17,7 +17,7 @@ from adapters.providers.http import ProviderHttp
 from adapters.providers.pricing import TokenPrice
 from adapters.providers.usage import Caps, UsageMeter
 from ports.errors import BudgetExceededError, PortError
-from ports.llm_client import ChatMessage
+from ports.llm_client import ChatMessage, ToolCall, ToolSpec
 
 Handler = Callable[[httpx.Request], httpx.Response]
 PRICE = TokenPrice(input=1.0, output=2.0, peak_multiplier=2.0)
@@ -156,3 +156,25 @@ async def test_reranker_merges_batches_into_one_ranking() -> None:
     ranked = await reranker.rerank("q", [str(i) for i in range(120)], top_n=3)
     assert [r.index for r in ranked] == [119, 118, 117]
     assert meter.run.requests == 3
+
+
+async def test_tool_calls_use_the_openai_shape_both_ways() -> None:
+    called = {"id": "c2", "type": "function", "function": {"name": "f", "arguments": "{}"}}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        assert body["tools"][0]["function"]["name"] == "f"
+        assert "tool_choice" not in body
+        assert body["messages"][0]["tool_calls"][0]["id"] == "c1"
+        assert body["messages"][1] == {"role": "tool", "content": "r", "tool_call_id": "c1"}
+        choice = {"message": {"content": "", "tool_calls": [called]}}
+        usage = {"prompt_tokens": 1, "completion_tokens": 1}
+        return httpx.Response(200, json={"choices": [choice], "usage": usage})
+
+    history = [
+        ChatMessage(role="assistant", content="", tool_calls=(ToolCall("c1", "f", "{}"),)),
+        ChatMessage(role="tool", content="r", tool_call_id="c1"),
+    ]
+    llm = DeepSeekLLM(_chat(handler, _meter()))
+    response = await llm.choose_tools(history, [ToolSpec("f", "d", {"type": "object"})])
+    assert response.tool_calls == (ToolCall("c2", "f", "{}"),)

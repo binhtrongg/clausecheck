@@ -60,14 +60,22 @@ class RunEmitter:
     @asynccontextmanager
     async def block(self, block: Block) -> AsyncIterator[str]:
         """Emit block_start, then block_stop even if the body raises."""
+        block_id = await self.open_block(block)
+        try:
+            yield block_id
+        finally:
+            await self.close_block(block_id)
+
+    async def open_block(self, block: Block) -> str:
+        """For blocks whose start and end arrive separately; the caller must close them."""
         self._blocks += 1
         block_id = f"b{self._blocks}"
         seq, ts = self._next()
         await self._sink.emit(
             BlockStart(run_id=self.run_id, seq=seq, ts=ts, id=block_id, block=block)
         )
-        try:
-            yield block_id
-        finally:
-            seq, ts = self._next()
-            await self._sink.emit(BlockStop(run_id=self.run_id, seq=seq, ts=ts, id=block_id))
+        return block_id
+
+    async def close_block(self, block_id: str) -> None:
+        seq, ts = self._next()
+        await self._sink.emit(BlockStop(run_id=self.run_id, seq=seq, ts=ts, id=block_id))

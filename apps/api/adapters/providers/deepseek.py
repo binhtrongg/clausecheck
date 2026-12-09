@@ -11,7 +11,7 @@ from adapters.providers.pricing import TokenPrice
 from adapters.providers.usage import UsageMeter
 from ports.clock import Clock
 from ports.errors import PortError
-from ports.llm_client import ChatMessage, LLMResponse
+from ports.llm_client import ChatMessage, LLMResponse, ToolCall, ToolSpec
 from ports.vision_ocr import PageText
 
 OCR_PROMPT = "Chép lại nguyên văn toàn bộ chữ trong ảnh, không thêm gì."
@@ -32,9 +32,33 @@ class _ImagePart(BaseModel):
     image_url: _ImageUrl
 
 
+class _CalledFunction(BaseModel):
+    name: str
+    arguments: str
+
+
+class _ToolCall(BaseModel):
+    id: str
+    type: Literal["function"] = "function"
+    function: _CalledFunction
+
+
 class _Message(BaseModel):
     role: str
     content: str | list[_TextPart | _ImagePart]
+    tool_calls: list[_ToolCall] | None = None
+    tool_call_id: str | None = None
+
+
+class _Function(BaseModel):
+    name: str
+    description: str
+    parameters: dict[str, object]
+
+
+class _Tool(BaseModel):
+    type: Literal["function"] = "function"
+    function: _Function
 
 
 class _Request(BaseModel):
@@ -42,10 +66,13 @@ class _Request(BaseModel):
     messages: list[_Message]
     max_tokens: int
     temperature: float = 0.0
+    # tool_choice is never sent: with "none" the model writes its call markup into the text.
+    tools: list[_Tool] | None = None
 
 
 class _ReplyMessage(BaseModel):
     content: str | None = None
+    tool_calls: list[_ToolCall] | None = None
 
 
 class _Choice(BaseModel):
@@ -85,9 +112,11 @@ class DeepSeekChat:
         self._price = price
         self._max_tokens = max_output_tokens
 
-    async def send(self, messages: list[_Message]) -> LLMResponse:
+    async def send(self, messages: list[_Message], tools: list[_Tool] | None = None) -> LLMResponse:
         self._meter.check()
-        request = _Request(model=self.model_id, messages=messages, max_tokens=self._max_tokens)
+        request = _Request(
+            model=self.model_id, messages=messages, max_tokens=self._max_tokens, tools=tools
+        )
         response = await self._http.post(self._url, request, _Response)
         usage = response.usage
         multiplier = self._price.multiplier(self._clock.now())
@@ -98,15 +127,38 @@ class DeepSeekChat:
             cost_usd=cost,
         )
         choice = response.choices[0] if response.choices else None
-        if choice is None or not choice.message.content or choice.finish_reason == "length":
+        calls = _tool_calls(choice.message) if choice else ()
+        empty = choice is None or not (choice.message.content or calls)
+        if choice is None or empty or choice.finish_reason == "length":
             reason = choice.finish_reason if choice else "no choices"
             raise PortError(f"{self.model_id} gave no complete text (finish_reason={reason})")
         return LLMResponse(
-            text=choice.message.content,
+            text=choice.message.content or "",
+            tool_calls=calls,
             input_tokens=usage.prompt_tokens,
             output_tokens=usage.completion_tokens,
             cost_usd=cost,
         )
+
+
+def _tool_calls(reply: _ReplyMessage) -> tuple[ToolCall, ...]:
+    return tuple(
+        ToolCall(id=c.id, name=c.function.name, arguments=c.function.arguments)
+        for c in reply.tool_calls or []
+    )
+
+
+def _message(message: ChatMessage) -> _Message:
+    calls = [
+        _ToolCall(id=c.id, function=_CalledFunction(name=c.name, arguments=c.arguments))
+        for c in message.tool_calls
+    ]
+    return _Message(
+        role=message.role,
+        content=message.content,
+        tool_calls=calls or None,
+        tool_call_id=message.tool_call_id,
+    )
 
 
 class DeepSeekLLM:
@@ -115,7 +167,18 @@ class DeepSeekLLM:
         self.model_id = chat.model_id
 
     async def complete(self, messages: Sequence[ChatMessage]) -> LLMResponse:
-        return await self._chat.send([_Message(role=m.role, content=m.content) for m in messages])
+        return await self._chat.send([_message(m) for m in messages])
+
+    async def choose_tools(
+        self, messages: Sequence[ChatMessage], tools: Sequence[ToolSpec]
+    ) -> LLMResponse:
+        declared = [
+            _Tool(
+                function=_Function(name=t.name, description=t.description, parameters=t.parameters)
+            )
+            for t in tools
+        ]
+        return await self._chat.send([_message(m) for m in messages], declared)
 
 
 class DeepSeekOCR:

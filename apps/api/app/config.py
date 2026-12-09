@@ -90,3 +90,16 @@ class Settings(BaseSettings):
     rewrite_mode: Literal["off", "rewrite", "combined"] = "off"
     # Off by default: the cache stores questions in clear text. The eval runner turns it on.
     rewrite_cache_dir: Path | None = None
+
+    # Agentic search (LangGraph). Off by default until its measurement is accepted.
+    agentic: bool = False
+    # plan-v0 carries no hints. v1 (three kinds of side question) and v2 (one general sentence)
+    # are kept for ablation only: their themes came from dev misses.
+    agent_prompt_version: Literal["plan-v0", "plan-v1", "plan-v2"] = "plan-v0"
+    agent_max_tool_calls: int = Field(default=3, gt=0)
+    agent_search_top_k: int = Field(default=5, gt=0)  # articles per search_law call
+    agent_max_refs: int = Field(default=3, ge=0)  # referenced articles per get_article call
+    agent_max_planner_tokens: int = Field(default=30_000, gt=0)
+    agent_max_seconds: float = Field(default=60.0, gt=0)  # search only, not the answer call
+    agent_preview_chars: int = Field(default=1500, gt=0)  # per article, read by the planner
+    articles_file: Path = Path("../../data/laws/parsed/articles.jsonl")  # for `refs`

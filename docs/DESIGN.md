@@ -88,7 +88,7 @@ Quy tắc thực thi, kiểm bằng code chứ không tin vào planner:
 **Cờ cấu hình:** planner mới, vòng lặp bổ sung, che PII, `guard_input`, `guard_output`, rerank, web đều bật/tắt riêng để chạy ablation. Một tầng chỉ bật mặc định khi bộ dev cho thấy đáng giá (điểm mềm, độ trễ, chi phí). Với guard và che PII, "đáng giá" đo thêm bằng bộ ca thử của guard (bắt đúng, chặn nhầm), và phải bật trước khi có người dùng thật. Các ràng buộc cứng (lọc `user_id`, danh sách công cụ cho phép, trần số lượt, giới hạn và kiểm tra file) luôn bật, không có cờ tắt.
 
 **Trạng thái đến 09/12/2026:**
-- Đã làm: dense baseline; judge `judge-v2`; agentic search sau cờ `agentic`, **mặc định tắt** (trên nhánh `feat/agentic-search`): `plan` <-> `search_law`/`get_article` (tool calling, tối đa 3 lần gọi), có ngân sách token và thời gian, hết thời gian mà chưa tìm được gì thì tìm dense bằng câu gốc, rồi trả lời như cũ.
+- Đã làm: dense baseline; judge `judge-v2`; agentic search sau cờ `agentic`, **mặc định tắt**, cấu hình mặc định `plan-v0` trần 3: `plan` <-> `search_law`/`get_article` (tool calling, tối đa 3 lần gọi), có ngân sách token và thời gian, hết thời gian mà chưa tìm được gì thì tìm dense bằng câu gốc, rồi trả lời như cũ.
 - Chưa làm: planner structured output và thực thi song song ở trên, router theo `intent`, guards (`guard_input`, `guard_output`, che PII), công cụ tính, `check_contract`, `search_attachment`, `pending_amendments`, chế độ `direct` cho file đính kèm.
 
 ### 3.4 Ingestion
@@ -212,9 +212,19 @@ Quy trình chọn (khoảng một ngày):
 | BM25, hybrid RRF | hybrid recall@5 0,617 (âm tiết), 0,580 (từ); BM25 một mình thấp hơn | `retrieval_mode=dense`, `sparse_tokenizer` | Không giúp, giữ dense |
 | Kéo điều được dẫn chiếu | +0,03 so với dense lấy cùng số điều | chưa có cờ, mới đo offline | Tắt |
 | Agentic search (`plan-v1`) | recall cả ngữ cảnh 0,883 so với 0,674 của dense cùng số điều; điểm mềm 0,79 so với 0,68 (21 câu, dense top 5: 0,60); USD/1000 câu 2,83 so với 1,30 và giây trung vị 8,9 so với 5,1 (dense top 5). Số lạc quan, xem mục 12.1 | `agentic=false` | Chưa chốt |
-| Ablation prompt planner | TBD - chờ ablation | `agentic=false` | TBD |
+| Ablation prompt planner | bảng ablation bên dưới | `agent_prompt_version=plan-v0`, `agent_max_tool_calls=3`, `agentic=false` | Chốt `plan-v0` trần 3; cờ vẫn tắt |
 | Planner structured output, tìm song song | TBD - chờ ablation (chưa xây) | tắt | TBD |
 | Oracle context | điểm mềm 0,90 so với 0,63 của dense (17 câu) | chỉ dùng trong eval | **Truy hồi là nút thắt** |
+
+Ablation prompt planner và trần số lần gọi (22 câu dev, 2 lượt mỗi biến thể; điểm mềm n=18):
+
+| Điều kiện | recall cả ngữ cảnh full / core | điểm mềm TB | chạm trần | USD / 1000 câu |
+|---|---|---|---|---|
+| dense top 5 | 0,595 / 0,644 | 0,642 | | 1,30 |
+| `plan-v0`, trần 3 | 0,871 / 0,883 | 0,756 | 75% | 2,62 |
+| `plan-v1`, trần 3 | 0,883 / 0,879 | 0,789 | 80% | 2,82 |
+| `plan-v2`, trần 3 | 0,873 / 0,890 | 0,764 | 86% | 2,92 |
+| `plan-v0`, trần 4 | 0,877 / 0,905 | chưa chấm | 48% | 3,29 |
 
 Giới hạn: tập dev nhỏ, nhãn dev chưa duyệt; chênh lệch bé chưa có ý nghĩa thống kê.
 

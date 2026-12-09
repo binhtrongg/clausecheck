@@ -13,8 +13,11 @@ from adapters.providers.usage import Caps, UsageMeter
 from adapters.qdrant_store import QdrantVectorStore
 from adapters.queue_event_sink import QueueEventSink
 from adapters.system_clock import SystemClock
+from agent.agentic import AgenticSearch
 from agent.answer import AnswerPipeline
+from agent.graph import SearchLimits
 from agent.rewrite import QueryRewriter
+from agent.tools import GetArticleTool, SearchLawTool, Tool
 from app.config import Settings
 from app.providers import build_embedder, build_llm, build_ocr, build_reranker
 from ingestion.index.law_index import collection_name
@@ -22,12 +25,12 @@ from ports.clock import Clock
 from ports.embedder import Embedder
 from ports.event_sink import StreamingEventSink
 from ports.file_store import FileStore
-from ports.llm_client import LLMClient
+from ports.llm_client import ToolLLMClient
 from ports.reranker import Reranker
 from ports.sparse_index import SparseIndex
 from ports.vector_store import VectorStore
 from ports.vision_ocr import VisionOCR
-from retrieval.catalog import ChunkCatalog
+from retrieval.catalog import ChunkCatalog, load_refs
 from retrieval.hybrid import HybridRetriever, SparseRetriever
 from retrieval.rerank import RerankingRetriever
 from retrieval.search import DenseRetriever, Retriever
@@ -39,7 +42,7 @@ class Container:
     reranker: Reranker
     sparse_index: SparseIndex
     vector_store: VectorStore
-    llm: LLMClient
+    llm: ToolLLMClient
     vision_ocr: VisionOCR
     new_event_sink: Callable[[], StreamingEventSink]
     clock: Clock
@@ -88,6 +91,39 @@ def _retriever(
     )
 
 
+def build_agent(
+    settings: Settings, llm: ToolLLMClient, dense: Retriever, catalog: ChunkCatalog
+) -> AgenticSearch | None:
+    """Also used by the eval, to build prompt variants over one container's adapters."""
+    if not settings.agentic:
+        return None
+    plain = settings.retrieval_mode == "dense" and settings.reranker_provider == "none"
+    if not plain or settings.rewrite_mode != "off":
+        raise ValueError("agentic search only runs on plain dense retrieval, without rewriting")
+    search = SearchLawTool(dense, top_k=settings.agent_search_top_k)
+    article = GetArticleTool(
+        catalog,
+        load_refs(settings.articles_file),
+        law_id=settings.law_id,
+        max_refs=settings.agent_max_refs,
+    )
+    tools: dict[str, Tool] = {search.spec.name: search, article.spec.name: article}
+    limits = SearchLimits(
+        max_tool_calls=settings.agent_max_tool_calls,
+        max_planner_tokens=settings.agent_max_planner_tokens,
+        max_seconds=settings.agent_max_seconds,
+        preview_chars=settings.agent_preview_chars,
+    )
+    return AgenticSearch(
+        llm,
+        tools,
+        dense,
+        fallback_top_k=settings.top_k,
+        limits=limits,
+        prompt_version=settings.agent_prompt_version,
+    )
+
+
 def api_caps(settings: Settings) -> Caps:
     """A server never resets a session, so it is capped per run and per day."""
     return Caps(
@@ -129,6 +165,12 @@ def build_container(settings: Settings, caps: Caps | None = None) -> Container:
         file_store=InMemoryFileStore(),
         catalog=catalog,
         collection=collection,
-        pipeline=AnswerPipeline(retriever, llm, top_k=settings.top_k, rewriter=rewriter),
+        pipeline=AnswerPipeline(
+            retriever,
+            llm,
+            top_k=settings.top_k,
+            rewriter=rewriter,
+            agent=build_agent(settings, llm, dense, catalog),
+        ),
         meter=meter,
     )
