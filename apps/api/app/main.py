@@ -31,6 +31,8 @@ from app.http.logging import configure_logging
 from app.http.origin import OriginMiddleware
 from app.http.rate_limit import RateLimitMiddleware, RateRule
 from app.http.request_context import RequestContextMiddleware
+from app.law.router import law_router
+from app.law.service import LawService, load_articles
 from app.upload.cleanup import run_cleanup as run_document_cleanup
 from app.upload.router import upload_router
 
@@ -102,6 +104,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(feedback_router(feedback_service(container), auth.current_subject))
     health = HealthService(container.readiness, settings.ready_timeout_s)
     app.include_router(health_router(health))
+    law = LawService(settings.law_id, load_articles(settings.articles_file))
+    app.include_router(law_router(law))
     register_error_handlers(app)
     # The last one added is the outermost: ids and logs cover refused requests too.
     app.add_middleware(RateLimitMiddleware, rules=_rate_rules(settings))

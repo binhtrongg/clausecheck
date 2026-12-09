@@ -95,9 +95,14 @@ class UploadService:
         # Keeps the background reads alive until they end.
         self._tasks: set[asyncio.Task[None]] = set()
 
-    async def accept(self, subject: Subject, address: str, name: str, data: bytes) -> Document:
+    @staticmethod
+    def _require_user(subject: Subject) -> None:
+        """Attachments belong to signed-in users; the contract answers a guest with 401."""
         if subject.kind != "user":
             raise ApiError(HTTP_UNAUTHORIZED, "unauthorized")
+
+    async def accept(self, subject: Subject, address: str, name: str, data: bytes) -> Document:
+        self._require_user(subject)
         try:
             info = inspect_file(data, self._limits)
         except RejectedFileError as exc:
@@ -131,6 +136,7 @@ class UploadService:
         return _view(record)
 
     async def status(self, subject: Subject, doc_id: str) -> Document:
+        self._require_user(subject)
         record = await self._documents.get(doc_id, subject.id)
         if record is None:
             raise DocumentNotFoundError
@@ -138,6 +144,8 @@ class UploadService:
 
     async def load(self, subject: Subject, doc_ids: Sequence[str]) -> tuple[Attachment, ...]:
         """The text of the caller's ready documents, in the order asked."""
+        if doc_ids:
+            self._require_user(subject)
         loaded: list[Attachment] = []
         for doc_id in dict.fromkeys(doc_ids):
             record = await self._documents.get(doc_id, subject.id)

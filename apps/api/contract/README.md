@@ -51,9 +51,9 @@ Thân lỗi chỉ có `code` và `request_id`; chuỗi tiếng Việt do FE ch�
 |---|---|---|---|
 | 404 | `not_found` | `doc_id` không có hoặc không phải của mình | "Không tìm thấy tài liệu." |
 | 409 | `document_not_ready` | tài liệu còn `pending` hoặc đã `failed` | "Tài liệu chưa xử lý xong." |
-| 422 | `invalid_request` | tổng chữ của tài liệu vượt trần chế độ `direct` | "Tài liệu quá dài để hỏi trực tiếp. Hãy chọn tài liệu ngắn hơn." |
+| 422 | `attachments_too_large` | tổng chữ của tài liệu vượt trần chế độ `direct` | "Tài liệu quá dài để hỏi trực tiếp. Hãy chọn tài liệu ngắn hơn." |
 
-Hiện trường hợp 422 dùng chung `invalid_request` với các lỗi định dạng khác. Mã riêng `attachments_too_large` chưa có trong `ApiErrorCode`: thêm nó là đổi hợp đồng và phải sinh lại kiểu ở `apps/web`, nên để bước sau khi FE sẵn sàng. Từ đó FE chọn chuỗi theo mã mà không phải đoán từ ngữ cảnh. Thông báo cố định nằm ở `ATTACHMENTS_TOO_LARGE_MESSAGE` trong `app/upload/errors.py` và chỉ dùng cho log.
+Mã `attachments_too_large` có trong `ApiErrorCode`; thông báo cố định nằm ở `ATTACHMENTS_TOO_LARGE_MESSAGE` trong `app/upload/errors.py` và chỉ dùng cho log.
 
 ## Fixture SSE
 

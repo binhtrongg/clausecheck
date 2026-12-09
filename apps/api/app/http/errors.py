@@ -8,6 +8,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.conversation.errors import ConversationBusyError, ConversationNotFoundError
 from app.feedback.errors import RunNotFoundError
 from app.http.request_context import current_request_id
+from app.law.service import ArticleNotFoundError
 from app.upload.errors import AttachmentsTooLargeError, DocumentNotFoundError, DocumentNotReadyError
 from contract.models import RETRY_AFTER_HEADER, ApiErrorCode, ErrorBody
 from ports.conversation_repository import InvalidCursorError
@@ -39,6 +40,10 @@ async def _api_error(request: Request, exc: Exception) -> JSONResponse:
 
 async def _invalid(request: Request, exc: Exception) -> JSONResponse:
     return error_response(UNPROCESSABLE, "invalid_request")
+
+
+async def _attachments_too_large(request: Request, exc: Exception) -> JSONResponse:
+    return error_response(UNPROCESSABLE, "attachments_too_large")
 
 
 async def _not_found(request: Request, exc: Exception) -> JSONResponse:
@@ -73,6 +78,7 @@ def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(ConversationBusyError, _busy)
     app.add_exception_handler(DocumentNotFoundError, _not_found)
     app.add_exception_handler(DocumentNotReadyError, _document_not_ready)
-    app.add_exception_handler(AttachmentsTooLargeError, _invalid)
+    app.add_exception_handler(AttachmentsTooLargeError, _attachments_too_large)
+    app.add_exception_handler(ArticleNotFoundError, _not_found)
     app.add_exception_handler(StarletteHTTPException, _http_error)
     app.add_exception_handler(Exception, _unexpected)
