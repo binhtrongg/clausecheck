@@ -1,20 +1,22 @@
-import { useState, type FormEvent, type KeyboardEvent } from "react";
+import type { FormEvent, KeyboardEvent } from "react";
 
 interface Props {
+  draft: string;
+  onDraftChange: (draft: string) => void;
   busy: boolean;
+  /** True while an attachment is still being processed. */
+  blocked: boolean;
   onSend: (question: string) => void;
   onCancel: () => void;
 }
 
-export function Composer({ busy, onSend, onCancel }: Props) {
-  const [draft, setDraft] = useState("");
-  const canSend = !busy && draft.trim() !== "";
+export function Composer({ draft, onDraftChange, busy, blocked, onSend, onCancel }: Props) {
+  const canSend = !busy && !blocked && draft.trim() !== "";
 
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
     if (!canSend) return;
     onSend(draft.trim());
-    setDraft("");
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -35,7 +37,7 @@ export function Composer({ busy, onSend, onCancel }: Props) {
         value={draft}
         rows={2}
         placeholder="Nhập câu hỏi về luật lao động…"
-        onChange={(event) => setDraft(event.target.value)}
+        onChange={(event) => onDraftChange(event.target.value)}
         onKeyDown={onKeyDown}
       />
       {busy ? (
