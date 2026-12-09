@@ -163,11 +163,12 @@ class Settings(BaseSettings):
     # plan-v0 carries no hints. v1 (three kinds of side question) and v2 (one general sentence)
     # are kept for ablation only: their themes came from dev misses.
     agent_prompt_version: Literal["plan-v0", "plan-v1", "plan-v2"] = "plan-v0"
-    # Rule-based guard on questions: length, prompt-injection patterns, hidden characters. Off
-    # by default until the guard test cases and the ablation are accepted.
-    input_guard: bool = False
+    # Rule-based guard on questions: length, prompt-injection patterns, hidden characters. On by
+    # default: none of the 26 dev questions is blocked, masked or flagged. The ablation on answer
+    # quality is still to do.
+    input_guard: bool = True
     # Masks emails, phone numbers and labelled ID numbers before text leaves for a provider.
-    pii_masking: bool = False
+    pii_masking: bool = True
     guard_max_question_chars: int = Field(default=4000, gt=0)
     guard_base64_min_chars: int = Field(default=160, gt=0)  # a run this long is flagged
     # The planner: one model call that returns a search plan (DESIGN 3.3); queries run in

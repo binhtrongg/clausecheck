@@ -61,7 +61,11 @@ async def _container(provider: _Provider) -> Container:
         limits=SearchLimits(),
     )
     pipeline = AnswerPipeline(retriever, llm, top_k=2, agent=agent)
-    return dataclasses.replace(build_container(Settings()), pipeline=pipeline, meter=meter)
+    return dataclasses.replace(
+        build_container(Settings(input_guard=False, pii_masking=False)),
+        pipeline=pipeline,
+        meter=meter,
+    )
 
 
 async def _events(container: Container) -> list[Event]:

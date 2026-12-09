@@ -102,3 +102,38 @@ async def test_text_without_personal_data_is_allowed_unchanged() -> None:
 def test_masking_is_off_when_the_flag_is_off() -> None:
     off = RuleInputGuard(GuardSettings(True, False, 4000, 160))
     assert off.mask("a@b.vn", PlaceholderMap()) == "a@b.vn"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Số HĐ: 0912345678",
+        "số hợp đồng 0987654321 ký năm 2026",
+        "Mã số 0912345678",
+        "theo Điều 0912345678",
+        "Phụ cấp 0987654321 đồng",
+        "Thưởng 0912345678 VND",
+        "Tăng 0912345678%",
+        "Nghỉ 0912345678 ngày",
+        "Làm 0912345678 giờ",
+        "Kéo dài 0912345678 tháng",
+        "Từ 0912345678 năm trước",
+        "Lương 12.345.678 đồng",
+    ],
+)
+def test_a_phone_shaped_number_in_a_money_or_contract_context_is_kept(text: str) -> None:
+    assert mask(text) == text
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Gọi 0912345678 nhé", "Gọi [PHONE_1] nhé"),
+        ("SĐT 0912345678 ngày mai", "SĐT [PHONE_1] ngày mai"),
+        ("Liên hệ: 0912 345 678 đồng ý", "Liên hệ: [PHONE_1] đồng ý"),
+        ("hotline +84912345678", "hotline [PHONE_1]"),
+        ("Điều 5, gọi 0912345678", "Điều 5, gọi [PHONE_1]"),
+    ],
+)
+def test_a_real_phone_number_is_still_masked(text: str, expected: str) -> None:
+    assert mask(text) == expected

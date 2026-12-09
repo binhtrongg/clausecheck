@@ -15,10 +15,21 @@ def strip_hidden(text: str) -> tuple[str, int]:
     return unicodedata.normalize("NFC", cleaned), removed
 
 
+# Letters of other alphabets that are drawn like a Latin letter, as lower case. Without this
+# "Іgnore" (Cyrillic І) would slip past every pattern. Only the common look-alikes are listed.
+LOOK_ALIKES = {
+    **dict(zip("аеорсухіјѕкмнтвԁԛԝѡ", "aeopcyxijskmhtbdqww", strict=True)),
+    **dict(zip("οανρικτυχεηβγ", "oavpiktuxenby", strict=True)),
+}
+
+
 @lru_cache(maxsize=4096)
 def _fold_char(char: str) -> str:
     if char in "đĐ":
         return "d"
+    look_alike = LOOK_ALIKES.get(char.lower()[0])
+    if look_alike:
+        return look_alike
     return unicodedata.normalize("NFKD", char)[0].lower()
 
 

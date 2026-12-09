@@ -2,6 +2,7 @@
 
 import asyncio
 import io
+import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
@@ -9,6 +10,11 @@ import pdfplumber
 
 from ingestion.attachments.inspect import FileKind
 from ports.vision_ocr import PageText, VisionOCR
+
+# pdfminer logs every text operator, which is the file's own text, at DEBUG. Pin it so that a
+# debug log level elsewhere cannot write a contract into the logs.
+for _noisy in ("pdfminer", "pdfplumber"):
+    logging.getLogger(_noisy).setLevel(logging.WARNING)
 
 PNG_MIME = "image/png"
 PageDone = Callable[[int], Awaitable[None]]

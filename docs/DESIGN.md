@@ -91,7 +91,7 @@ Quy tắc thực thi, kiểm bằng code chứ không tin vào planner:
 - Đã làm: dense baseline; judge `judge-v2`; agentic search sau cờ `agentic`, **mặc định tắt**, cấu hình mặc định `plan-v0` trần 3: `plan` <-> `search_law`/`get_article` (tool calling, tối đa 3 lần gọi), có ngân sách token và thời gian, hết thời gian mà chưa tìm được gì thì tìm dense bằng câu gốc, rồi trả lời như cũ.
 - Đã làm (12/2026): `pending_amendments` (`agent/amendments.py`, cờ `pending_amendments`, mặc định tắt): đưa ghi chú "sửa đổi chờ hiệu lực" vào vùng riêng của prompt trả lời khi điều được tìm thấy nằm trong danh sách; chưa đo trên nhóm D.
 - Đã làm (12/2026): công cụ tính `calc_severance` (Điều 46, 47), `calc_overtime` (Điều 98), `calc_leave` (Điều 113, 114) trong `agent/calc/`, đăng ký vào registry sau cờ `calc_tools` (mặc định tắt, cần `agentic`). Kết quả tính vào prompt trả lời ở vùng riêng. **[kiểm tra]** ba chỗ luật giao Chính phủ nên chưa đối chiếu nghị định: làm tròn tháng lẻ (trợ cấp), cách tính 20% làm thêm ban đêm, làm tròn ngày phép lẻ; quy đổi lương tháng ra lương giờ để người dùng cung cấp.
-- Đã làm (12/2026): cổng `InputGuard` và adapter quy tắc (`adapters/rule_guard/`), nối vào `ChatService` sau hai cờ độc lập `input_guard` (giới hạn, mẫu injection, ký tự ẩn, base64) và `pii_masking` (email, số điện thoại, CCCD/MST/CMND/STK có nhãn), cả hai mặc định tắt; chưa đo ablation, chưa chạy trên file đính kèm (làm cùng `upload`).
+- Đã làm (12/2026): cổng `InputGuard` và adapter quy tắc (`adapters/rule_guard/`), nối vào `ChatService` sau hai cờ độc lập `input_guard` (giới hạn, mẫu injection, ký tự ẩn, base64) và `pii_masking` (email, số điện thoại, CCCD/MST/CMND/STK có nhãn), cả hai **mặc định bật** từ PR 3b (26 câu dev: không câu nào bị chặn, che hay gắn cờ; chưa đo ablation chất lượng câu trả lời). Số điện thoại bị bỏ qua khi đứng cạnh nhãn số hợp đồng/"mã số"/"Điều" hoặc đơn vị (đồng, VND, %, ngày, giờ, tháng, năm), trừ khi có nhãn điện thoại; bảng chữ đồng dạng Cyrillic và Hy Lạp nằm trong bước fold.
 - Đã làm (12/2026): tài liệu đính kèm chế độ `direct` (`app/upload/`, `ingestion/attachments/`): `POST /api/upload`, `GET /api/docs/{id}`, nạp nền pending/ready/failed, cache OCR theo (người dùng, hash), dọn file hết hạn, chữ của file vào vùng `<tai_lieu>` của prompt trả lời (planner không nhận). Trần `attachment_direct_max_tokens`: quá trần thì 422 `invalid_request` cho tới khi có chế độ `rag` (chưa làm).
 - Đã làm (12/2026): planner một lượt gọi (`agent/planner.py`, `agent/planned_search.py`, cờ `planner`, `planner_supplement`, mặc định tắt, chưa đo): structured output qua công cụ `submit_plan` (`intent`, `risk_flags`, `queries`, `calc`, `needs_attachment`), nhận vài lượt gần đây (đã che PII, cắt ngắn), cờ của guard và siêu dữ liệu file, không nhận chữ của file. Code ép: công cụ cho phép theo `intent`, `law_id` trong cấu hình, trần số query; kế hoạch không parse được thì tìm dense bằng câu gốc; query chạy song song; vòng `plan-v0` chỉ bổ sung khi kế hoạch không tìm được điều nào (tiêu chí "chưa đủ" vẫn TBD chờ ablation). `intent` ghi vào `RunLog`.
 - Chưa làm: router theo `intent` (mới chỉ chặn công cụ theo `intent`), `guard_output`, `check_contract`, `search_attachment` và chế độ `rag`.
@@ -286,9 +286,9 @@ Cấu hình bật/tắt, mỗi tầng một cờ:
 ```
 planner: on/off
 search_loop: on/off
-input_guard: on/off
+input_guard: on/off (mặc định on)
 output_guard: on/off
-pii_masking: on/off
+pii_masking: on/off (mặc định on)
 rewrite: on/off (đường cũ, giữ để so sánh)
 rerank: on/off
 chunking: article | parent_child | fixed
