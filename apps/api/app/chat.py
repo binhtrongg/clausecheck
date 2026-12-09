@@ -11,7 +11,7 @@ from sse_starlette import EventSourceResponse, ServerSentEvent
 
 from app.composition import Container
 from events.emitter import RunEmitter
-from ports.errors import PortError
+from ports.errors import BudgetExceededError, PortError
 from ports.event_sink import StreamingEventSink
 
 logger = logging.getLogger(__name__)
@@ -26,7 +26,11 @@ class ChatBody(BaseModel):
 async def _run(container: Container, question: str, sink: StreamingEventSink) -> None:
     emitter = RunEmitter(sink, container.clock, run_id=f"r_{uuid.uuid4().hex}")
     try:
-        await container.pipeline.run(question, emitter)
+        with container.meter.run_scope():
+            await container.pipeline.run(question, emitter)
+    except BudgetExceededError as exc:
+        logger.error("run %s: budget exceeded: %s", emitter.run_id, exc)
+        await emitter.error("budget_exceeded", retryable=False)
     except PortError as exc:
         logger.error("run %s: upstream failure: %s", emitter.run_id, exc)
         await emitter.error("upstream_error", retryable=True)

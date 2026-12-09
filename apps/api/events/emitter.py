@@ -3,7 +3,6 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
-from typing import Literal
 
 from events.schema import (
     Block,
@@ -11,6 +10,7 @@ from events.schema import (
     BlockStart,
     BlockStop,
     Delta,
+    ErrorCode,
     ErrorEvent,
     RunDelta,
     RunStart,
@@ -45,9 +45,7 @@ class RunEmitter:
         seq, ts = self._next()
         await self._sink.emit(RunStop(run_id=self.run_id, seq=seq, ts=ts))
 
-    async def error(
-        self, code: Literal["upstream_error", "internal_error"], retryable: bool
-    ) -> None:
+    async def error(self, code: ErrorCode, retryable: bool) -> None:
         seq, ts = self._next()
         await self._sink.emit(
             ErrorEvent(run_id=self.run_id, seq=seq, ts=ts, code=code, retryable=retryable)

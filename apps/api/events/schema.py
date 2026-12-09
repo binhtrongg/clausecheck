@@ -8,6 +8,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
+ErrorCode = Literal["upstream_error", "internal_error", "budget_exceeded"]
+
 
 class _Event(BaseModel):
     v: Literal[1] = 1  # protocol version
@@ -88,7 +90,7 @@ class RunStop(_Event):
 
 class ErrorEvent(_Event):
     type: Literal["error"] = "error"
-    code: Literal["upstream_error", "internal_error"]
+    code: ErrorCode
     retryable: bool
 
 
