@@ -36,3 +36,7 @@ private/
 # Local overrides
 *.local
 .claude/settings.local.json
+
+# Locally installed skills (npx skills add)
+.claude/skills/
+skills-lock.json
