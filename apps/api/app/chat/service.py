@@ -1,4 +1,4 @@
-"""The life of one run: take a use, run the pipeline, give the use back on our failures, record."""
+"""The life of one run: admit it, answer it, store it, give the use back on our failures."""
 
 import asyncio
 import logging
@@ -9,13 +9,17 @@ from datetime import datetime
 
 from agent.answer import Answer, AnswerPipeline
 from app.auth.subject import Subject
+from app.chat.transcript import TranscriptSink
+from app.conversation.service import ConversationService, Reply
 from app.quota.service import QuotaService, QuotaTicket
 from events.emitter import RunEmitter
 from events.schema import ErrorCode, Event
 from ports.clock import Clock
+from ports.conversation_repository import ConversationRecord, MessageStatus
 from ports.daily_cost import DailyCost, DailyCostRepository
 from ports.errors import BudgetExceededError, PortError
 from ports.event_sink import StreamingEventSink
+from ports.llm_client import ChatMessage
 from ports.run_log import RunLog, RunRecord, RunStatus
 from ports.usage_meter import RunMeter, RunUsage
 
@@ -42,17 +46,33 @@ class ChatDependencies:
     run_log: RunLog
     quota: QuotaService
     daily_cost: DailyCostRepository
+    conversations: ConversationService
+
+
+@dataclass(frozen=True)
+class OpenedChat:
+    """A question that passed the checks that come before the stream: the owner and the lock."""
+
+    question: str
+    caller: Caller
+    run_id: str
+    conversation: ConversationRecord | None
+    history: tuple[ChatMessage, ...]
 
 
 @dataclass
 class _Run:
-    run_id: str
-    caller: Caller
+    opened: OpenedChat
     started_at: datetime
     usage: RunUsage
+    transcript: TranscriptSink
     status: RunStatus = "completed"
     answer: Answer | None = None
     ticket: QuotaTicket | None = None
+    # The conversation this run holds the lock of; None until there is one.
+    conversation: ConversationRecord | None = None
+    # True once the question is stored; before that the lock is only released.
+    admitted: bool = False
 
 
 class ChatService:
@@ -61,10 +81,20 @@ class ChatService:
         # Keeps a cancelled run alive until it has been recorded.
         self._tasks: set[asyncio.Task[None]] = set()
 
-    async def stream(self, question: str, caller: Caller) -> AsyncGenerator[Event]:
+    async def open(self, question: str, caller: Caller, conversation_id: str | None) -> OpenedChat:
+        """Raise ConversationNotFoundError or ConversationBusyError before anything streams."""
+        run_id = f"r_{uuid.uuid4().hex}"
+        if conversation_id is None:
+            return OpenedChat(question, caller, run_id, None, ())
+        record, history = await self._deps.conversations.open_existing(
+            caller.subject, conversation_id, run_id
+        )
+        return OpenedChat(question, caller, run_id, record, history)
+
+    async def stream(self, opened: OpenedChat) -> AsyncGenerator[Event]:
         """Yield each event as it happens; stop the run if the client goes away."""
         sink = self._deps.new_event_sink()
-        task = asyncio.create_task(self._run(question, caller, sink))
+        task = asyncio.create_task(self._run(opened, sink))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
         try:
@@ -74,44 +104,68 @@ class ChatService:
         finally:
             task.cancel()
 
-    async def _run(self, question: str, caller: Caller, sink: StreamingEventSink) -> None:
-        emitter = RunEmitter(sink, self._deps.clock, run_id=f"r_{uuid.uuid4().hex}")
+    async def _run(self, opened: OpenedChat, sink: StreamingEventSink) -> None:
+        transcript = TranscriptSink(sink)
+        emitter = RunEmitter(transcript, self._deps.clock, run_id=opened.run_id)
         with self._deps.meter.run_scope() as usage:
-            run = _Run(emitter.run_id, caller, self._deps.clock.now(), usage)
+            run = _Run(opened, self._deps.clock.now(), usage, transcript)
+            run.conversation = opened.conversation
             try:
-                await self._admit_and_answer(question, emitter, run)
+                await self._admit_and_answer(emitter, run)
             except asyncio.CancelledError:
                 # A cancelled run keeps its use: the work was started.
                 run.status = "cancelled"
                 raise
             finally:
-                await self._record(run)
+                await self._settle(run)
                 await sink.close()
 
-    async def _admit_and_answer(self, question: str, emitter: RunEmitter, run: _Run) -> None:
-        run.ticket = await self._deps.quota.consume(
-            run.caller.subject, run.caller.address, "questions"
-        )
-        await emitter.run_start()
+    async def _admit_and_answer(self, emitter: RunEmitter, run: _Run) -> None:
+        caller = run.opened.caller
+        run.ticket = await self._deps.quota.consume(caller.subject, caller.address, "questions")
         if run.ticket is None:
-            run.status = "quota_exceeded"
-            await emitter.error("quota_exceeded", retryable=False)
+            # Nothing is stored for a run that was turned away.
+            await self._turn_away(emitter, run)
             return
+        await self._open_conversation(run)
+        await emitter.run_start(run.conversation.id if run.conversation else None)
         await emitter.quota_update(run.ticket.remaining)
-        await self._answer(question, emitter, run)
+        await self._answer(emitter, run)
 
-    async def _answer(self, question: str, emitter: RunEmitter, run: _Run) -> None:
+    async def _turn_away(self, emitter: RunEmitter, run: _Run) -> None:
+        run.status = "quota_exceeded"
+        existing = run.conversation
+        run.conversation = None
+        if existing is not None:
+            await self._deps.conversations.release(existing, run.opened.run_id)
+        await emitter.run_start(existing.id if existing else None)
+        await emitter.error("quota_exceeded", retryable=False)
+
+    async def _open_conversation(self, run: _Run) -> None:
+        opened = run.opened
+        subject = opened.caller.subject
+        conversations = self._deps.conversations
+        if run.conversation is None:
+            run.conversation = await conversations.start_new(
+                subject, opened.question, opened.run_id
+            )
+        await conversations.add_question(subject, run.conversation, opened.run_id, opened.question)
+        run.admitted = True
+
+    async def _answer(self, emitter: RunEmitter, run: _Run) -> None:
         try:
-            run.answer = await self._deps.pipeline.run(question, emitter)
+            run.answer = await self._deps.pipeline.run(
+                run.opened.question, emitter, run.opened.history
+            )
         except BudgetExceededError as exc:
-            logger.error("run %s: budget exceeded: %s", run.run_id, exc)
+            logger.error("run %s: budget exceeded: %s", run.opened.run_id, exc)
             await self._fail(emitter, run, "budget_exceeded", retryable=False)
         except PortError as exc:
-            logger.error("run %s: upstream failure: %s", run.run_id, exc)
+            logger.error("run %s: upstream failure: %s", run.opened.run_id, exc)
             await self._fail(emitter, run, "upstream_error", retryable=True)
         except Exception as exc:
             # Only the type is logged: messages of unexpected errors may quote user content.
-            logger.error("run %s failed: %s", run.run_id, type(exc).__name__)
+            logger.error("run %s failed: %s", run.opened.run_id, type(exc).__name__)
             await self._fail(emitter, run, "internal_error", retryable=False)
 
     async def _fail(
@@ -122,12 +176,44 @@ class ChatService:
             await emitter.quota_update(await self._deps.quota.refund(run.ticket))
         await emitter.error(_error_code(status), retryable=retryable)
 
+    async def _settle(self, run: _Run) -> None:
+        """Whatever way the run ended: store the reply, free the conversation, log, count cost.
+
+        Each step is guarded alone, so that a failure in one does not skip the others.
+        """
+        for step in (self._store_reply, self._free_conversation, self._record):
+            try:
+                await step(run)
+            except Exception as exc:
+                # The user already has the answer; a lost row must not turn it into a failure.
+                name = step.__name__
+                logger.error("run %s: %s failed: %s", run.opened.run_id, name, type(exc).__name__)
+
+    async def _store_reply(self, run: _Run) -> None:
+        if run.conversation is None or not run.admitted:
+            return
+        text = run.transcript.text
+        status = _message_status(run.status, bool(text))
+        reply = Reply(text, status, tuple(run.transcript.citations))
+        await self._deps.conversations.add_reply(
+            run.opened.caller.subject, run.conversation, run.opened.run_id, reply
+        )
+
+    async def _free_conversation(self, run: _Run) -> None:
+        """Always let the next run in, even if storing the reply failed."""
+        if run.conversation is None:
+            return
+        try:
+            await self._deps.conversations.release(run.conversation, run.opened.run_id)
+        except Exception as exc:
+            logger.error("run %s: not released: %s", run.opened.run_id, type(exc).__name__)
+
     async def _record(self, run: _Run) -> None:
         elapsed = self._deps.clock.now() - run.started_at
         search = run.answer.search if run.answer else None
         record = RunRecord(
-            run_id=run.run_id,
-            subject_id=run.caller.subject.id,
+            run_id=run.opened.run_id,
+            subject_id=run.opened.caller.subject.id,
             status=run.status,
             latency_ms=int(elapsed.total_seconds() * 1000),
             tokens_in=run.usage.input_tokens,
@@ -135,14 +221,18 @@ class ChatService:
             created_at=run.started_at,
             tool_calls=len(search.tool_calls) if search else 0,
         )
-        try:
-            await self._deps.run_log.record(record)
-            # Money was spent even when the run failed or was cancelled.
-            cost = DailyCost(run.usage.cost_usd, run.usage.neurons)
-            await self._deps.daily_cost.add(run.started_at.date(), cost)
-        except Exception as exc:
-            # The user already has the answer; a lost log row must not turn it into a failure.
-            logger.error("run %s not recorded: %s", run.run_id, type(exc).__name__)
+        await self._deps.run_log.record(record)
+        # Money was spent even when the run failed or was cancelled.
+        cost = DailyCost(run.usage.cost_usd, run.usage.neurons)
+        await self._deps.daily_cost.add(run.started_at.date(), cost)
+
+
+def _message_status(status: RunStatus, has_text: bool) -> MessageStatus:
+    if status == "completed":
+        return "complete"
+    if status == "cancelled":
+        return "cancelled"
+    return "partial" if has_text else "error"
 
 
 def _error_code(status: RunStatus) -> ErrorCode:

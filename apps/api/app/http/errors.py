@@ -5,10 +5,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.conversation.errors import ConversationBusyError, ConversationNotFoundError
 from app.http.request_context import current_request_id
 from contract.models import RETRY_AFTER_HEADER, ApiErrorCode, ErrorBody
+from ports.conversation_repository import InvalidCursorError
 
 NOT_FOUND = 404
+CONFLICT = 409
 UNPROCESSABLE = 422
 SERVER_ERROR = 500
 
@@ -35,6 +38,14 @@ async def _invalid(request: Request, exc: Exception) -> JSONResponse:
     return error_response(UNPROCESSABLE, "invalid_request")
 
 
+async def _not_found(request: Request, exc: Exception) -> JSONResponse:
+    return error_response(NOT_FOUND, "not_found")
+
+
+async def _busy(request: Request, exc: Exception) -> JSONResponse:
+    return error_response(CONFLICT, "conversation_busy")
+
+
 async def _http_error(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, StarletteHTTPException)  # registered for it only
     if exc.status_code == NOT_FOUND:
@@ -49,5 +60,8 @@ async def _unexpected(request: Request, exc: Exception) -> JSONResponse:
 def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(ApiError, _api_error)
     app.add_exception_handler(RequestValidationError, _invalid)
+    app.add_exception_handler(InvalidCursorError, _invalid)
+    app.add_exception_handler(ConversationNotFoundError, _not_found)
+    app.add_exception_handler(ConversationBusyError, _busy)
     app.add_exception_handler(StarletteHTTPException, _http_error)
     app.add_exception_handler(Exception, _unexpected)

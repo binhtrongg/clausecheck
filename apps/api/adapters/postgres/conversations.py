@@ -30,6 +30,7 @@ def _conversation(row: ConversationRow) -> ConversationRecord:
         created_at=row.created_at,
         updated_at=row.updated_at,
         expires_at=row.expires_at,
+        preview=row.preview,
         active_run_id=row.active_run_id,
     )
 
@@ -59,6 +60,7 @@ class PostgresConversationRepository:
             created_at=conversation.created_at,
             updated_at=conversation.updated_at,
             expires_at=conversation.expires_at,
+            preview=conversation.preview,
         )
         async with self._sessions.begin() as session:
             session.add(row)
@@ -143,7 +145,11 @@ class PostgresConversationRepository:
     async def delete(self, conversation_id: str, subject_id: str) -> bool:
         statement = (
             delete(ConversationRow)
-            .where(ConversationRow.id == conversation_id, ConversationRow.subject_id == subject_id)
+            .where(
+                ConversationRow.id == conversation_id,
+                ConversationRow.subject_id == subject_id,
+                ConversationRow.active_run_id.is_(None),
+            )
             .returning(ConversationRow.id)
         )
         async with self._sessions.begin() as session:

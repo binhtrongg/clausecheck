@@ -8,16 +8,14 @@ from sse_starlette import EventSourceResponse, ServerSentEvent
 
 from app.auth.subject import Subject
 from app.chat.schemas import ChatBody
-from app.chat.service import Caller, ChatService
+from app.chat.service import Caller, ChatService, OpenedChat
 from app.http.client import request_address
 
 SubjectDependency = Callable[[Request, Response], Awaitable[Subject]]
 
 
-async def _sse(
-    service: ChatService, question: str, caller: Caller
-) -> AsyncIterator[ServerSentEvent]:
-    async for event in service.stream(question, caller):
+async def _sse(service: ChatService, opened: OpenedChat) -> AsyncIterator[ServerSentEvent]:
+    async for event in service.stream(opened):
         yield ServerSentEvent(data=event.model_dump_json(), event=event.type, id=str(event.seq))
 
 
@@ -31,9 +29,10 @@ def chat_router(service: ChatService, current_subject: SubjectDependency) -> API
         pending: Response,
         subject: Annotated[Subject, Depends(current_subject)],
     ) -> EventSourceResponse:
-        stream = EventSourceResponse(
-            _sse(service, body.question, Caller(subject, request_address(request)))
-        )
+        caller = Caller(subject, request_address(request))
+        # Raises before any byte is sent, so a bad or busy conversation is a plain HTTP error.
+        opened = await service.open(body.question, caller, body.conversation_id)
+        stream = EventSourceResponse(_sse(service, opened))
         # A returned response does not pick up headers set on `pending`, such as a new guest cookie.
         stream.headers.raw.extend(pending.headers.raw)
         return stream

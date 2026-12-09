@@ -1,5 +1,6 @@
 """FastAPI entry point. Run with: uv run uvicorn app.main:app"""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -14,9 +15,12 @@ from app.composition import (
     build_container,
     build_quota,
     chat_service,
+    conversation_service,
 )
 from app.composition.container import Container
 from app.config import Settings
+from app.conversation.cleanup import run_cleanup
+from app.conversation.router import conversation_router
 from app.http.errors import register_error_handlers
 from app.http.logging import configure_logging
 from app.http.origin import OriginMiddleware
@@ -50,10 +54,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         configure_logging()
     container = build_container(settings, api_caps(settings), persist_ledger=False)
 
+    conversations = conversation_service(container, settings)
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         await _restore_daily_cost(container)
+        # A run that was in progress when the last process stopped can never finish.
+        await conversations.release_all()
+        cleanup = asyncio.create_task(
+            run_cleanup(conversations, settings.conversation_cleanup_interval_s)
+        )
         yield
+        cleanup.cancel()
+        await asyncio.gather(cleanup, return_exceptions=True)
         await container.repositories.close()
 
     app = FastAPI(title="Labour law assistant API", version="0.1.0", lifespan=lifespan)
@@ -63,7 +76,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     parts = (container.repositories.users, quota, secret)
     auth = build_auth(settings, container.clock, container.identity, parts)
     app.include_router(auth.router)
-    app.include_router(chat_router(chat_service(container, quota), auth.current_subject))
+    chat = chat_service(container, quota, conversations)
+    app.include_router(chat_router(chat, auth.current_subject))
+    app.include_router(conversation_router(conversations, auth.current_subject))
     register_error_handlers(app)
     # The last one added is the outermost: ids and logs cover refused requests too.
     app.add_middleware(RateLimitMiddleware, rules=_rate_rules(settings))

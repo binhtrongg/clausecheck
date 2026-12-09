@@ -70,24 +70,30 @@ class AnswerPipeline:
         self._llm = llm
         self.top_k = top_k
 
-    async def run(self, question: str, emitter: RunEmitter) -> Answer:
+    async def run(
+        self, question: str, emitter: RunEmitter, history: Sequence[ChatMessage] = ()
+    ) -> Answer:
         await emitter.run_start()
         if self.agent is None:
             # Only retrieval sees the rewritten query; the answer is about the user's own words.
             query = await self._rewrite(question, emitter)
             articles = await self._retrieve(query, emitter)
-            answer = await self._generate(question, articles)
+            answer = await self._generate(question, articles, history)
         else:
-            answer = await self._answer_with(self.agent, question, emitter)
+            answer = await self._answer_with(self.agent, question, emitter, history)
         await self._publish(answer, emitter)
         await emitter.run_stop(answer.usage)
         return answer
 
     async def _answer_with(
-        self, agent: AgenticSearch, question: str, emitter: RunEmitter
+        self,
+        agent: AgenticSearch,
+        question: str,
+        emitter: RunEmitter,
+        history: Sequence[ChatMessage],
     ) -> Answer:
         found = await agent.search(question, emitter)
-        answer = await self._generate(question, list(found.articles))
+        answer = await self._generate(question, list(found.articles), history)
         usage = Usage(
             input_tokens=answer.usage.input_tokens + found.input_tokens,
             output_tokens=answer.usage.output_tokens + found.output_tokens,
@@ -111,9 +117,13 @@ class AnswerPipeline:
             await emitter.delta(block_id, StatusDelta(text=f"tìm được {len(articles)} điều"))
         return articles
 
-    async def _generate(self, question: str, articles: list[RetrievedArticle]) -> Answer:
+    async def _generate(
+        self, question: str, articles: list[RetrievedArticle], history: Sequence[ChatMessage]
+    ) -> Answer:
+        # Earlier turns only give context to the wording; the laws come from this turn's search.
         messages = [
             ChatMessage(role="system", content=SYSTEM_PROMPT),
+            *history,
             ChatMessage(role="user", content=user_prompt(question, articles)),
         ]
         response = await self._llm.complete(messages)

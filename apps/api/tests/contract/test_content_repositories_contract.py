@@ -28,7 +28,7 @@ def _document(doc_id: str, user_id: str = "u1") -> DocumentRecord:
 
 def _conversation(key: str, subject_id: str = "u1", minutes: int = 0) -> ConversationRecord:
     at = NOW + timedelta(minutes=minutes)
-    return ConversationRecord(key, subject_id, at, at, LATER)
+    return ConversationRecord(key, subject_id, at, at, LATER, preview=f"hỏi {key}")
 
 
 def _message(key: str, conversation_id: str) -> MessageRecord:
@@ -113,3 +113,14 @@ async def test_expired_conversations_take_their_messages(repositories: Repositor
     assert await conversations.delete_expired(NOW) == 0
     assert await conversations.delete_expired(LATER) == 1
     assert list(await conversations.messages("c1")) == []
+
+
+async def test_a_conversation_with_a_run_in_progress_cannot_be_deleted(
+    repositories: Repositories,
+) -> None:
+    conversations = repositories.conversations
+    await conversations.create(_conversation("c1"))
+    assert await conversations.claim("c1", "r1")
+    assert await conversations.delete("c1", "u1") is False
+    await conversations.release("c1", "r1")
+    assert await conversations.delete("c1", "u1") is True
