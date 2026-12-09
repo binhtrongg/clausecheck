@@ -251,7 +251,7 @@ Các loại sự kiện:
 - `run_delta` {usage, stop_reason}
 - `run_stop`
 - `ping` (giữ kết nối)
-- `error` {code, retryable}
+- `error` {code, message, retryable}: `message` là câu tiếng Việt hiển thị cho người dùng
 
 Ví dụ rút gọn:
 ```json
