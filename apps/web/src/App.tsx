@@ -1,4 +1,6 @@
 import "./styles.css";
+import { ChatProvider } from "./chat/ChatProvider";
+import { ChatView } from "./components/ChatView";
 
 export const DISCLAIMER = "Đây không phải tư vấn pháp lý.";
 
@@ -9,7 +11,9 @@ export function App() {
         <h1>Trợ lý hỏi đáp luật lao động</h1>
       </header>
       <main className="app-main" id="main">
-        <p>Giao diện chat sẽ có ở giai đoạn sau.</p>
+        <ChatProvider>
+          <ChatView />
+        </ChatProvider>
       </main>
       <footer className="app-footer">
         <p role="note">{DISCLAIMER}</p>

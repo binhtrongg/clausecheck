@@ -1,0 +1,81 @@
+import type { ApiError } from "../api/errors";
+import { runReducer, type RunAction } from "./reducer";
+import { initialRunState, type RunState } from "./runState";
+
+export interface Turn {
+  id: string;
+  question: string;
+  run: RunState;
+  /** Set when the request was rejected over HTTP before any event (401, 409, 429, ...). */
+  failure: ApiError | Error | null;
+}
+
+export interface ChatState {
+  turns: readonly Turn[];
+  /** Id of the conversation the next question continues; null for a new one. */
+  conversationId: string | null;
+  /** True from submit until the turn ends. */
+  busy: boolean;
+}
+
+export type ChatAction =
+  | { type: "submit"; turnId: string; question: string }
+  | { type: "run"; action: RunAction }
+  | { type: "request_failed"; error: ApiError | Error }
+  | { type: "drop_last_turn" }
+  | { type: "open_conversation"; conversationId: string | null; turns: readonly Turn[] }
+  | { type: "new_conversation" };
+
+export const initialChatState: ChatState = { turns: [], conversationId: null, busy: false };
+
+/** Error codes after which the server stores nothing (DESIGN: quota and guard). */
+const UNSAVED_CODES: ReadonlySet<string> = new Set(["quota_exceeded", "input_blocked"]);
+
+/** Whether the server stored this turn; unsaved turns are local and absent after reload. */
+export function isSaved(turn: Turn): boolean {
+  if (turn.failure !== null) return false;
+  const code = turn.run.error?.code;
+  return code === undefined || !UNSAVED_CODES.has(code);
+}
+
+function mapLastTurn(state: ChatState, update: (turn: Turn) => Turn): ChatState {
+  if (state.turns.length === 0) return state;
+  const turns = state.turns.slice(0, -1).concat(update(state.turns[state.turns.length - 1]));
+  return { ...state, turns };
+}
+
+function applyRun(state: ChatState, action: RunAction): ChatState {
+  const next = mapLastTurn(state, (turn) => ({ ...turn, run: runReducer(turn.run, action) }));
+  const run = next.turns[next.turns.length - 1]?.run;
+  if (run === undefined) return next;
+  const ended = run.status !== "running" && run.status !== "idle";
+  return {
+    ...next,
+    conversationId: run.conversationId ?? next.conversationId,
+    busy: !ended,
+  };
+}
+
+export function chatReducer(state: ChatState, action: ChatAction): ChatState {
+  switch (action.type) {
+    case "submit": {
+      const turn: Turn = {
+        id: action.turnId,
+        question: action.question,
+        run: initialRunState,
+        failure: null,
+      };
+      return { ...state, turns: [...state.turns, turn], busy: true };
+    }
+    case "run":
+      return applyRun(state, action.action);
+    case "request_failed":
+      return { ...mapLastTurn(state, (turn) => ({ ...turn, failure: action.error })), busy: false };
+    case "drop_last_turn":
+      return { ...state, turns: state.turns.slice(0, -1), busy: false };
+    case "open_conversation":
+      return { turns: action.turns, conversationId: action.conversationId, busy: false };
+    case "new_conversation":
+      return initialChatState;
+  }
+}
