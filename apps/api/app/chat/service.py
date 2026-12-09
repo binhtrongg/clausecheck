@@ -9,6 +9,7 @@ from datetime import datetime
 
 from agent.answer import Answer, AnswerPipeline
 from app.auth.subject import Subject
+from app.chat.screening import Screened, Screener
 from app.chat.transcript import TranscriptSink
 from app.conversation.service import ConversationService, Reply
 from app.quota.service import QuotaService, QuotaTicket
@@ -47,6 +48,7 @@ class ChatDependencies:
     quota: QuotaService
     daily_cost: DailyCostRepository
     conversations: ConversationService
+    screener: Screener
     # A run that takes longer is stopped; it must be shorter than the conversation lock.
     run_max_seconds: float
 
@@ -130,19 +132,40 @@ class ChatService:
             # Nothing is stored for a run that was turned away.
             await self._turn_away(emitter, run)
             return
+        screened = await self._deps.screener.screen(run.opened.question, run.opened.history)
+        if screened.blocked:
+            await self._block(emitter, run, screened, run.ticket.remaining)
+            return
         await self._open_conversation(run)
         await emitter.run_start(run.conversation.id if run.conversation else None)
         await emitter.quota_update(run.ticket.remaining)
-        await self._answer(emitter, run)
+        await self._deps.screener.report(emitter, screened)
+        await self._answer(emitter, run, screened)
 
     async def _turn_away(self, emitter: RunEmitter, run: _Run) -> None:
         run.status = "quota_exceeded"
+        existing = await self._drop_conversation(run)
+        await emitter.run_start(existing.id if existing else None)
+        await emitter.error("quota_exceeded", retryable=False)
+
+    async def _block(
+        self, emitter: RunEmitter, run: _Run, screened: Screened, remaining: int
+    ) -> None:
+        """The guard refused the question: nothing is stored and the use is not given back."""
+        run.status = "input_blocked"
+        existing = await self._drop_conversation(run)
+        await emitter.run_start(existing.id if existing else None)
+        await emitter.quota_update(remaining)
+        await self._deps.screener.report(emitter, screened)
+        await emitter.error("input_blocked", retryable=False)
+
+    async def _drop_conversation(self, run: _Run) -> ConversationRecord | None:
+        """Let go of the conversation lock without storing anything."""
         existing = run.conversation
         run.conversation = None
         if existing is not None:
             await self._deps.conversations.release(existing, run.opened.run_id)
-        await emitter.run_start(existing.id if existing else None)
-        await emitter.error("quota_exceeded", retryable=False)
+        return existing
 
     async def _open_conversation(self, run: _Run) -> None:
         opened = run.opened
@@ -155,11 +178,11 @@ class ChatService:
         await conversations.add_question(subject, run.conversation, opened.run_id, opened.question)
         run.admitted = True
 
-    async def _answer(self, emitter: RunEmitter, run: _Run) -> None:
+    async def _answer(self, emitter: RunEmitter, run: _Run, screened: Screened) -> None:
         try:
             async with asyncio.timeout(self._deps.run_max_seconds):
                 run.answer = await self._deps.pipeline.run(
-                    run.opened.question, emitter, run.opened.history
+                    screened.question, emitter, screened.history, screened.restore
                 )
         except TimeoutError:
             logger.error(
@@ -266,5 +289,6 @@ def _error_code(status: RunStatus) -> ErrorCode:
         "upstream_error": "upstream_error",
         "internal_error": "internal_error",
         "quota_exceeded": "quota_exceeded",
+        "input_blocked": "input_blocked",
     }
     return codes[status]

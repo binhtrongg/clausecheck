@@ -10,6 +10,7 @@ from adapters.system_clock import SystemClock
 from agent.answer import AnswerPipeline
 from app.composition.ai import RetrievalParts, build_pipeline, build_sparse_index
 from app.composition.auth import build_identity_provider
+from app.composition.guard import build_input_guard
 from app.composition.storage import Repositories, build_repositories, build_vector_store
 from app.config import Settings
 from app.providers import build_embedder, build_llm, build_ocr, build_reranker
@@ -19,6 +20,7 @@ from ports.embedder import Embedder
 from ports.event_sink import StreamingEventSink
 from ports.file_store import FileStore
 from ports.identity_provider import IdentityProvider
+from ports.input_guard import InputGuard
 from ports.llm_client import ToolLLMClient
 from ports.readiness import ReadinessProbe
 from ports.reranker import Reranker
@@ -46,6 +48,8 @@ class Container:
     meter: UsageMeter
     repositories: Repositories
     identity: IdentityProvider
+    # None when neither `input_guard` nor `pii_masking` is on.
+    input_guard: InputGuard | None
     readiness: tuple[ReadinessProbe, ...]
 
 
@@ -96,4 +100,5 @@ def build_container(
         repositories=repositories,
         readiness=(*repositories.probes, *vector_probes),
         identity=build_identity_provider(settings, clock),
+        input_guard=build_input_guard(settings),
     )
