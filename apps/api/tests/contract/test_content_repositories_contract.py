@@ -1,0 +1,115 @@
+"""DocumentRepository and ConversationRepository: ownership, locks, paging and expiry."""
+
+import asyncio
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from app.composition.storage import Repositories
+from ports.conversation_repository import (
+    CitationRef,
+    ConversationRecord,
+    InvalidCursorError,
+    MessageRecord,
+)
+from ports.document_repository import DocumentRecord
+from tests.contract.repositories import repositories
+
+__all__ = ["repositories"]  # the shared fixture
+
+NOW = datetime(2026, 12, 9, 8, tzinfo=UTC)
+LATER = NOW + timedelta(days=1)
+
+
+def _document(doc_id: str, user_id: str = "u1") -> DocumentRecord:
+    return DocumentRecord(doc_id, user_id, "pending", "hash", NOW, LATER)
+
+
+def _conversation(key: str, subject_id: str = "u1", minutes: int = 0) -> ConversationRecord:
+    at = NOW + timedelta(minutes=minutes)
+    return ConversationRecord(key, subject_id, at, at, LATER)
+
+
+def _message(key: str, conversation_id: str) -> MessageRecord:
+    return MessageRecord(
+        key,
+        conversation_id,
+        "r1",
+        "assistant",
+        "nội dung",
+        "complete",
+        NOW,
+        (CitationRef("lao-dong-2019", 25), CitationRef("lao-dong-2019", 26, "1")),
+    )
+
+
+async def test_a_document_is_visible_to_its_owner_only(repositories: Repositories) -> None:
+    documents = repositories.documents
+    await documents.add(_document("d1"))
+    assert await documents.get("d1", "u1") == _document("d1")
+    assert await documents.get("d1", "u2") is None
+
+
+async def test_documents_update_fail_and_expire(repositories: Repositories) -> None:
+    documents = repositories.documents
+    await documents.add(_document("d1"))
+    await documents.add(_document("d2"))
+    ready = replace(_document("d1"), status="ready", pages=2, tokens=50)
+    await documents.update(ready)
+    assert await documents.fail_pending("internal_error") == 1
+    assert await documents.get("d1", "u1") == ready
+    assert sorted(await documents.delete_expired(LATER)) == ["d1", "d2"]
+
+
+async def test_someone_elses_conversation_looks_missing(repositories: Repositories) -> None:
+    conversations = repositories.conversations
+    await conversations.create(_conversation("c1"))
+    assert await conversations.get("c1", "u2") is None
+    assert await conversations.delete("c1", "u2") is False
+    assert await conversations.delete("c1", "u1") is True
+    assert await conversations.get("c1", "u1") is None
+
+
+async def test_messages_keep_order_and_citation_references(repositories: Repositories) -> None:
+    conversations = repositories.conversations
+    await conversations.create(_conversation("c1"))
+    for key in ("m2", "m1"):
+        await conversations.add_message(_message(key, "c1"), LATER + timedelta(days=1))
+    assert list(await conversations.messages("c1")) == [_message("m2", "c1"), _message("m1", "c1")]
+    touched = await conversations.get("c1", "u1")
+    assert touched is not None
+    assert touched.expires_at == LATER + timedelta(days=1)
+
+
+async def test_only_one_run_can_hold_a_conversation(repositories: Repositories) -> None:
+    conversations = repositories.conversations
+    await conversations.create(_conversation("c1"))
+    claims = await asyncio.gather(*(conversations.claim("c1", f"r{n}") for n in range(5)))
+    assert sum(claims) == 1
+    await conversations.release("c1", "someone-else")
+    assert await conversations.claim("c1", "r9") is False
+    await conversations.release_all()
+    assert await conversations.claim("c1", "r9") is True
+
+
+async def test_conversations_are_paged_newest_first(repositories: Repositories) -> None:
+    conversations = repositories.conversations
+    for number in range(3):
+        await conversations.create(_conversation(f"c{number}", minutes=number))
+    await conversations.create(_conversation("other", "u2"))
+    first = await conversations.list_for("u1", 2)
+    rest = await conversations.list_for("u1", 2, first.next_cursor)
+    assert [c.id for c in (*first.items, *rest.items)] == ["c2", "c1", "c0"]
+    assert rest.next_cursor is None
+    with pytest.raises(InvalidCursorError):
+        await conversations.list_for("u1", 2, "other")
+
+
+async def test_expired_conversations_take_their_messages(repositories: Repositories) -> None:
+    conversations = repositories.conversations
+    await conversations.create(_conversation("c1"))
+    await conversations.add_message(_message("m1", "c1"), LATER)
+    assert await conversations.delete_expired(NOW) == 0
+    assert await conversations.delete_expired(LATER) == 1
+    assert list(await conversations.messages("c1")) == []

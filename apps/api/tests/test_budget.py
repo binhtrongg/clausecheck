@@ -6,15 +6,13 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
-from pydantic import TypeAdapter
 
 from adapters.fakes.clock import FixedClock
 from adapters.fallback_ocr import FallbackOCR
 from adapters.providers.usage import Caps, UsageMeter
-from app.chat import stream_run
-from app.composition import api_caps, build_container
+from app.composition import api_caps, build_container, chat_service
 from app.config import Settings
-from events.schema import ErrorEvent, Event
+from events.schema import ErrorEvent
 from ports.errors import BudgetExceededError
 from ports.vision_ocr import PageText
 from tests.slice.support import build_pipeline
@@ -86,8 +84,7 @@ async def test_chat_reports_a_spent_budget_as_not_retryable(
 
     monkeypatch.setattr(pipeline, "run", spent)
     container = dataclasses.replace(build_container(Settings()), pipeline=pipeline)
-    adapter: TypeAdapter[Event] = TypeAdapter(Event)
-    events = [adapter.validate_json(str(sse.data)) async for sse in stream_run(container, "hỏi")]
+    events = [event async for event in chat_service(container).stream("hỏi")]
     last = events[-1]
     assert isinstance(last, ErrorEvent)
     assert (last.code, last.retryable) == ("budget_exceeded", False)

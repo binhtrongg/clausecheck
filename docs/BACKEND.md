@@ -39,7 +39,8 @@ apps/api/
     feedback/          router.py, service.py, schemas.py
     health/            router.py, checks.py
   ports/               thêm repository và IdentityProvider
-  adapters/postgres/   models, repositories, migrations
+  adapters/postgres/   models, repositories
+  migrations/          Alembic
 ```
 
 Lý do chia theo tính năng: sửa một tính năng thì chỉ mở một thư mục. Chia theo tầng (`routers/`, `services/`, `schemas/`) làm mỗi thay đổi rải ra ba nơi.
@@ -82,7 +83,7 @@ Mỗi cổng có contract test chung. Danh sách này đã có trong `DESIGN.md`
 
 **Lỗi.** Một chỗ ánh xạ lỗi miền sang HTTP hoặc sang sự kiện. Với `POST /api/chat`, lỗi **trước khi mở stream** chỉ gồm HTTP 401, 404, 409 (`conversation_busy`, `document_not_ready`), 422 và 429. Mọi lỗi còn lại phát trong stream bằng sự kiện `error` (`code`, `message` tiếng Việt, `retryable`), gồm `quota_exceeded`, `input_blocked`, `budget_exceeded` (`retryable=false`), `upstream_error`, `internal_error`. Endpoint khác dùng HTTP status (upload thêm 413, 415).
 
-**Auth.** JWT HS256 trong cookie `HttpOnly`, `Secure`, `SameSite=Lax`; endpoint ghi kiểm thêm `Origin`. OAuth kiểm `state` (lưu trong cookie ngắn hạn) và dùng PKCE nếu thư viện hỗ trợ **[kiểm tra khi chọn thư viện]**.
+**Auth.** JWT HS256 trong cookie `HttpOnly`, `Secure`, `SameSite=Lax`; endpoint ghi kiểm thêm `Origin`: chỉ từ chối (403 `forbidden`, dành riêng cho việc này) khi header `Origin` có mặt và không nằm trong `allowed_origins` (cấu hình, gồm origin của Vite khi dev); không có `Origin` thì cho qua. OAuth kiểm `state` (lưu trong cookie ngắn hạn) và dùng PKCE nếu thư viện hỗ trợ **[kiểm tra khi chọn thư viện]**.
 
 | Endpoint | Ai gọi được |
 |---|---|

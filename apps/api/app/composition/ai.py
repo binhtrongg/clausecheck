@@ -1,0 +1,105 @@
+"""Retrieval, the search agent and the answer pipeline."""
+
+from dataclasses import dataclass
+
+from adapters.bm25 import BM25Index, syllables
+from adapters.fakes.sparse_index import InMemorySparseIndex
+from agent.agentic import AgenticSearch
+from agent.answer import AnswerPipeline
+from agent.graph import SearchLimits
+from agent.rewrite import QueryRewriter
+from agent.tools import GetArticleTool, SearchLawTool, Tool
+from app.config import Settings
+from ports.llm_client import ToolLLMClient
+from ports.reranker import Reranker
+from ports.sparse_index import SparseIndex
+from retrieval.catalog import ChunkCatalog, load_refs
+from retrieval.hybrid import HybridRetriever, SparseRetriever
+from retrieval.rerank import RerankingRetriever
+from retrieval.search import DenseRetriever, Retriever
+
+
+def build_sparse_index(settings: Settings) -> SparseIndex:
+    if settings.retrieval_mode == "dense":
+        return InMemorySparseIndex()
+    if settings.sparse_tokenizer == "syllable":
+        return BM25Index(syllables)
+    # Imported here on purpose: pyvi is not installed in the production image.
+    from adapters.pyvi_words import words
+
+    return BM25Index(words)
+
+
+def _retriever(
+    settings: Settings,
+    dense: DenseRetriever,
+    index: SparseIndex,
+    catalog: ChunkCatalog,
+    reranker: Reranker,
+) -> Retriever:
+    if settings.reranker_provider != "none":
+        if settings.retrieval_mode != "dense":
+            raise ValueError("the reranker is only wired to dense retrieval")
+        return RerankingRetriever(dense, reranker, candidates=settings.rerank_candidates)
+    if settings.retrieval_mode == "dense":
+        return dense
+    sparse = SparseRetriever(index, catalog, law_id=settings.law_id)
+    if settings.retrieval_mode == "sparse":
+        return sparse
+    return HybridRetriever(
+        dense, sparse, candidates=settings.hybrid_candidates, rrf_k=settings.rrf_k
+    )
+
+
+def build_agent(
+    settings: Settings, llm: ToolLLMClient, dense: Retriever, catalog: ChunkCatalog
+) -> AgenticSearch | None:
+    """Also used by the eval, to build prompt variants over one container's adapters."""
+    if not settings.agentic:
+        return None
+    plain = settings.retrieval_mode == "dense" and settings.reranker_provider == "none"
+    if not plain or settings.rewrite_mode != "off":
+        raise ValueError("agentic search only runs on plain dense retrieval, without rewriting")
+    search = SearchLawTool(dense, top_k=settings.agent_search_top_k)
+    article = GetArticleTool(
+        catalog,
+        load_refs(settings.articles_file),
+        law_id=settings.law_id,
+        max_refs=settings.agent_max_refs,
+    )
+    tools: dict[str, Tool] = {search.spec.name: search, article.spec.name: article}
+    limits = SearchLimits(
+        max_tool_calls=settings.agent_max_tool_calls,
+        max_planner_tokens=settings.agent_max_planner_tokens,
+        max_seconds=settings.agent_max_seconds,
+        preview_chars=settings.agent_preview_chars,
+    )
+    return AgenticSearch(
+        llm,
+        tools,
+        dense,
+        fallback_top_k=settings.top_k,
+        limits=limits,
+        prompt_version=settings.agent_prompt_version,
+    )
+
+
+@dataclass(frozen=True)
+class RetrievalParts:
+    dense: DenseRetriever
+    sparse_index: SparseIndex
+    catalog: ChunkCatalog
+    reranker: Reranker
+
+
+def build_pipeline(settings: Settings, llm: ToolLLMClient, parts: RetrievalParts) -> AnswerPipeline:
+    rewriter = None
+    if settings.rewrite_mode != "off":
+        rewriter = QueryRewriter(llm, settings.rewrite_mode, settings.rewrite_cache_dir)
+    return AnswerPipeline(
+        _retriever(settings, parts.dense, parts.sparse_index, parts.catalog, parts.reranker),
+        llm,
+        top_k=settings.top_k,
+        rewriter=rewriter,
+        agent=build_agent(settings, llm, parts.dense, parts.catalog),
+    )

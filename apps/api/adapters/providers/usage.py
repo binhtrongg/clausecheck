@@ -16,6 +16,7 @@ from pydantic import BaseModel
 
 from ports.clock import Clock
 from ports.errors import BudgetExceededError
+from ports.usage_meter import RunUsage
 
 
 @dataclass(frozen=True)
@@ -31,15 +32,6 @@ class _Ledger(BaseModel):
     neuron_day: date | None = None  # the day of both daily counts
     neurons: float = 0.0
     day_usd: float = 0.0
-
-
-@dataclass
-class RunUsage:
-    requests: int = 0
-    input_tokens: int = 0
-    output_tokens: int = 0
-    cost_usd: float = 0.0
-    neurons: float = 0.0
 
 
 class UsageMeter:

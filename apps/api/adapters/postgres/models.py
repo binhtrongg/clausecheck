@@ -1,0 +1,87 @@
+"""Tables of DESIGN section 6.3. Migrations are generated from and checked against these."""
+
+from datetime import date, datetime
+
+from sqlalchemy import BigInteger, Date, DateTime, ForeignKey, Identity, Index, String, Text
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class Base(DeclarativeBase):
+    type_annotation_map = {datetime: DateTime(timezone=True), str: String}
+
+
+class UserRow(Base):
+    __tablename__ = "users"
+    id: Mapped[str] = mapped_column(primary_key=True)
+    google_sub: Mapped[str] = mapped_column(unique=True)
+    created_at: Mapped[datetime]
+
+
+class QuotaRow(Base):
+    __tablename__ = "quota_usage"
+    subject_id: Mapped[str] = mapped_column(primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    questions: Mapped[int] = mapped_column(default=0)
+    uploads: Mapped[int] = mapped_column(default=0)
+
+
+class RunRow(Base):
+    __tablename__ = "runs"
+    run_id: Mapped[str] = mapped_column(primary_key=True)
+    subject_id: Mapped[str] = mapped_column(index=True)
+    status: Mapped[str]
+    latency_ms: Mapped[int]
+    tokens_in: Mapped[int]
+    tokens_out: Mapped[int]
+    intent: Mapped[str | None]
+    tool_calls: Mapped[int]
+    created_at: Mapped[datetime]
+
+
+class FeedbackRow(Base):
+    __tablename__ = "feedback"
+    run_id: Mapped[str] = mapped_column(primary_key=True)
+    subject_id: Mapped[str]
+    value: Mapped[str]
+    created_at: Mapped[datetime]
+
+
+class DocumentRow(Base):
+    __tablename__ = "documents"
+    doc_id: Mapped[str] = mapped_column(primary_key=True)
+    user_id: Mapped[str] = mapped_column(index=True)
+    status: Mapped[str]
+    error_code: Mapped[str | None]
+    pages: Mapped[int | None]
+    tokens: Mapped[int | None]
+    sha256: Mapped[str]
+    created_at: Mapped[datetime]
+    expires_at: Mapped[datetime] = mapped_column(index=True)
+
+
+class ConversationRow(Base):
+    __tablename__ = "conversations"
+    __table_args__ = (Index("ix_conversations_subject_updated", "subject_id", "updated_at"),)
+    id: Mapped[str] = mapped_column(primary_key=True)
+    subject_id: Mapped[str]
+    active_run_id: Mapped[str | None]
+    created_at: Mapped[datetime]
+    updated_at: Mapped[datetime]
+    expires_at: Mapped[datetime] = mapped_column(index=True)
+
+
+class MessageRow(Base):
+    __tablename__ = "messages"
+    id: Mapped[str] = mapped_column(primary_key=True)
+    # Keeps insertion order when two messages share a timestamp.
+    position: Mapped[int] = mapped_column(BigInteger, Identity())
+    conversation_id: Mapped[str] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), index=True
+    )
+    run_id: Mapped[str]
+    role: Mapped[str]
+    content: Mapped[str] = mapped_column(Text)
+    status: Mapped[str]
+    citations: Mapped[list[dict[str, str | int | None]]] = mapped_column(JSONB)
+    created_at: Mapped[datetime]

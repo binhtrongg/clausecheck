@@ -5,7 +5,6 @@ import dataclasses
 from datetime import UTC, datetime
 
 import httpx
-from pydantic import TypeAdapter
 
 from adapters.fakes.clock import FixedClock
 from adapters.providers.deepseek import DeepSeekChat, DeepSeekLLM
@@ -16,8 +15,7 @@ from agent.agentic import AgenticSearch
 from agent.answer import AnswerPipeline
 from agent.graph import SearchLimits
 from agent.tools import SearchLawTool
-from app.chat import stream_run
-from app.composition import Container, build_container
+from app.composition import Container, build_container, chat_service
 from app.config import Settings
 from events.schema import BlockStart, BlockStop, ErrorEvent, Event, StepBlock
 from tests.slice.support import build_pipeline
@@ -67,8 +65,7 @@ async def _container(provider: _Provider) -> Container:
 
 
 async def _events(container: Container) -> list[Event]:
-    adapter: TypeAdapter[Event] = TypeAdapter(Event)
-    return [adapter.validate_json(str(sse.data)) async for sse in stream_run(container, "hỏi")]
+    return [event async for event in chat_service(container).stream("hỏi")]
 
 
 def _assert_stopped_for_budget(events: list[Event]) -> None:

@@ -1,0 +1,76 @@
+"""Run log and feedback in Postgres."""
+
+from typing import get_args
+
+from sqlalchemy.dialects.postgresql import insert
+
+from adapters.postgres.engine import Sessions
+from adapters.postgres.models import FeedbackRow, RunRow
+from adapters.postgres.values import literal
+from ports.feedback_repository import Feedback, Rating
+from ports.run_log import RunRecord, RunStatus
+
+
+class PostgresRunLog:
+    def __init__(self, sessions: Sessions) -> None:
+        self._sessions = sessions
+
+    async def record(self, run: RunRecord) -> None:
+        row = RunRow(
+            run_id=run.run_id,
+            subject_id=run.subject_id,
+            status=run.status,
+            latency_ms=run.latency_ms,
+            tokens_in=run.tokens_in,
+            tokens_out=run.tokens_out,
+            intent=run.intent,
+            tool_calls=run.tool_calls,
+            created_at=run.created_at,
+        )
+        async with self._sessions.begin() as session:
+            await session.merge(row)
+
+    async def get(self, run_id: str) -> RunRecord | None:
+        async with self._sessions() as session:
+            row = await session.get(RunRow, run_id)
+        if row is None:
+            return None
+        return RunRecord(
+            run_id=row.run_id,
+            subject_id=row.subject_id,
+            status=literal(row.status, get_args(RunStatus)),
+            latency_ms=row.latency_ms,
+            tokens_in=row.tokens_in,
+            tokens_out=row.tokens_out,
+            created_at=row.created_at,
+            intent=row.intent,
+            tool_calls=row.tool_calls,
+        )
+
+
+class PostgresFeedbackRepository:
+    def __init__(self, sessions: Sessions) -> None:
+        self._sessions = sessions
+
+    async def save(self, feedback: Feedback) -> None:
+        statement = insert(FeedbackRow).values(
+            run_id=feedback.run_id,
+            subject_id=feedback.subject_id,
+            value=feedback.value,
+            created_at=feedback.created_at,
+        )
+        async with self._sessions.begin() as session:
+            await session.execute(
+                statement.on_conflict_do_update(
+                    index_elements=["run_id"],
+                    set_={"value": feedback.value, "created_at": feedback.created_at},
+                )
+            )
+
+    async def get(self, run_id: str) -> Feedback | None:
+        async with self._sessions() as session:
+            row = await session.get(FeedbackRow, run_id)
+        if row is None:
+            return None
+        value: Rating = literal(row.value, get_args(Rating))
+        return Feedback(row.run_id, row.subject_id, value, row.created_at)
