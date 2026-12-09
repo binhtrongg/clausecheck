@@ -12,7 +12,7 @@ data: {"v":1,"run_id":"r_answer","seq":3,"ts":"2026-01-01T00:00:00Z","type":"blo
 
 id: 4
 event: block_delta
-data: {"v":1,"run_id":"r_answer","seq":4,"ts":"2026-01-01T00:00:00Z","type":"block_delta","id":"b1","delta":{"type":"status","text":"tìm được 1 điều","label":null,"step_status":null}}
+data: {"v":1,"run_id":"r_answer","seq":4,"ts":"2026-01-01T00:00:00Z","type":"block_delta","id":"b1","delta":{"type":"status","text":"tìm được 1 điều","label":null,"step_status":null,"article_ids":null}}
 
 id: 5
 event: block_stop

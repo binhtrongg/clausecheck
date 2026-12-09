@@ -77,13 +77,16 @@ class TextDelta(BaseModel):
 class StatusDelta(BaseModel):
     """The detail line of a block. A step also sends its closing label and status here.
 
-    `label` and `step_status` are optional so that the older form, `text` alone, stays valid.
+    `label`, `step_status` and `article_ids` are optional so that the older form, `text` alone,
+    stays valid. `article_ids` are the article numbers a finished search step found, taken from
+    the retrieval result; they are per step, so a client merges duplicates across steps itself.
     """
 
     type: Literal["status"] = "status"
     text: str
     label: str | None = None
     step_status: StepStatus | None = None
+    article_ids: list[int] | None = None
 
 
 class ArgsDelta(BaseModel):

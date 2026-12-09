@@ -152,6 +152,46 @@ async def test_found_articles_are_counted_from_the_retrieval_result(
         assert label_has in (delta.delta.label or "")
 
 
+async def article_ids_of(numbers: list[int] | None, step: StepName = "search") -> list[int] | None:
+    out, sink = emitter()
+    block_id = await out.begin_step(step, "q")
+    await out.end_step(block_id, articles=numbers)
+    delta = sink.events[1]
+    assert isinstance(delta, BlockDelta) and isinstance(delta.delta, StatusDelta)
+    return delta.delta.article_ids
+
+
+@pytest.mark.parametrize("numbers", [[], [36], [36, 35], [1, 2, 3, 4, 5]])
+@pytest.mark.parametrize("step", ["search", "article", "search_direct"])
+async def test_a_done_step_sends_every_found_article_in_retrieval_order(
+    numbers: list[int], step: StepName
+) -> None:
+    assert await article_ids_of(numbers, step) == numbers
+
+
+async def test_two_turns_each_send_their_own_articles_without_merging() -> None:
+    out, sink = emitter()
+    for numbers in ([35, 36], [36, 37]):
+        block_id = await out.begin_step("search", "q")
+        await out.end_step(block_id, articles=numbers)
+    sent = [
+        e.delta.article_ids
+        for e in sink.events
+        if isinstance(e, BlockDelta) and isinstance(e.delta, StatusDelta)
+    ]
+    assert sent == [[35, 36], [36, 37]]
+
+
+async def test_steps_without_a_search_result_send_no_article_ids() -> None:
+    assert await article_ids_of(None) is None
+    out, sink = emitter()
+    block_id = await out.begin_step("search", "q")
+    await out.end_step(block_id, articles=[3], status="error")
+    delta = sink.events[1]
+    assert isinstance(delta, BlockDelta) and isinstance(delta.delta, StatusDelta)
+    assert delta.delta.article_ids is None
+
+
 def test_details_for_plan_and_evaluate() -> None:
     assert plan_detail(2) == "cần tra 2 lượt"
     assert plan_detail(0) == "không cần tra cứu"
@@ -240,3 +280,20 @@ def test_old_payloads_without_the_new_fields_are_still_valid() -> None:
     assert start.block.status == "running"
     assert isinstance(status, BlockDelta) and isinstance(status.delta, StatusDelta)
     assert status.delta.label is None and status.delta.step_status is None
+
+
+def test_a_status_delta_with_article_ids_round_trips_and_stays_in_the_wire_form() -> None:
+    event = TypeAdapter(Event).validate_python(
+        {
+            "v": 1,
+            "run_id": "r",
+            "seq": 2,
+            "ts": "2026-01-01T00:00:00Z",
+            "type": "block_delta",
+            "id": "b1",
+            "delta": {"type": "status", "text": "Điều 35", "article_ids": [35, 36]},
+        }
+    )
+    assert isinstance(event, BlockDelta) and isinstance(event.delta, StatusDelta)
+    assert event.delta.article_ids == [35, 36]
+    assert '"article_ids":[35,36]' in event.model_dump_json()
