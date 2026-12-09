@@ -67,6 +67,20 @@ class InMemoryConversationRepository:
         )
         return True
 
+    async def set_generated_title(self, conversation_id: str, title: str) -> bool:
+        conversation = self._conversations.get(conversation_id)
+        if conversation is None or conversation.title_locked:
+            return False
+        self._conversations[conversation_id] = replace(conversation, title=title)
+        return True
+
+    async def rename(self, conversation_id: str, subject_id: str, title: str) -> bool:
+        conversation = await self.get(conversation_id, subject_id)
+        if conversation is None:
+            return False
+        self._conversations[conversation_id] = replace(conversation, title=title, title_locked=True)
+        return True
+
     async def release(self, conversation_id: str, run_id: str) -> None:
         conversation = self._conversations.get(conversation_id)
         if conversation and conversation.active_run_id == run_id:

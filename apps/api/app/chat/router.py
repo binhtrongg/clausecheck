@@ -8,7 +8,8 @@ from sse_starlette import EventSourceResponse, ServerSentEvent
 
 from app.auth.subject import Subject
 from app.chat.schemas import ChatBody
-from app.chat.service import Caller, ChatService, OpenedChat
+from app.chat.service import ChatService
+from app.chat.state import Caller, OpenedChat
 from app.http.client import request_address
 
 SubjectDependency = Callable[[Request, Response], Awaitable[Subject]]

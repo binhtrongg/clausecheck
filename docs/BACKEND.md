@@ -91,7 +91,7 @@ Mỗi cổng có contract test chung. Danh sách này đã có trong `DESIGN.md`
 | `GET /api/me`, `POST /api/auth/logout` | mọi người |
 | `POST /api/chat` | khách và người dùng, theo quota |
 | `POST /api/upload`, `GET /api/docs/{doc_id}` | người dùng, đúng chủ sở hữu |
-| `GET /api/conversations`, `GET /api/conversations/{id}`, `DELETE /api/conversations/{id}` | chủ sở hữu (khách hoặc người dùng); người khác nhận 404 |
+| `GET /api/conversations`, `GET /api/conversations/{id}`, `PATCH /api/conversations/{id}` (đổi `title`, 1 đến 80 ký tự), `DELETE /api/conversations/{id}` | chủ sở hữu (khách hoặc người dùng); người khác nhận 404 |
 | `GET /api/laws/{law_id}/articles/{n}` | mọi người; `law_id` hoặc điều không có thì 404 |
 | `POST /api/feedback` | chủ của `run_id` |
 | `GET /health` | mọi người; hiện Caddy chỉ chuyển `/api/*` nên cần thêm route nếu giám sát từ ngoài |
@@ -109,6 +109,8 @@ Mỗi cổng có contract test chung. Danh sách này đã có trong `DESIGN.md`
 **Guard.** `ChatService` gọi `InputGuard` trước khi chạy agent; `upload` service gọi khi nhận file (giới hạn, kiểm tra file) và sau bước chép chữ. Quy tắc, hành động và chính sách PII theo `DESIGN.md` mục 10.1, không định nghĩa lại ở đây. `messages` lưu văn bản gốc; che chỉ áp dụng trên đường gửi tới nhà cung cấp, bảng ánh xạ nằm trong bộ nhớ và tạo lại được từ lịch sử.
 
 **Request và log (`http/middleware.py`).** Mỗi request có `request_id` (server tạo, trả ở header `X-Request-ID`). Log JSON: `request_id`, `run_id`, method, mẫu route, status, thời gian, băm của subject. Không ghi body, query string, header, cookie hay thông điệp lỗi có thể trích nội dung.
+
+**Tên hội thoại.** Hội thoại mới có `title` tạm ngay lúc tạo: 40 ký tự đầu của câu hỏi đã che PII, cắt theo từ, thêm `…` nếu cắt. Khi cờ `auto_title` bật (profile `shipping`; runner đo của `eval` đặt tắt), một tác vụ nền gọi một lần model sinh (`reasoning_effort` "none", tối đa 24 token, timeout 4 giây) chỉ với câu hỏi đầu đã che PII, rồi thay `title` và phát sự kiện `title` (`conversation_id`, `title`) nếu luồng còn mở; luồng đã đóng thì client đọc từ danh sách. Lỗi, quá giờ hoặc trả rỗng thì giữ tên tạm. Sau `PATCH` của chủ, `title_locked` đặt true và tên máy không ghi đè nữa. Lần gọi ghi vào `runs` với `label="title"` và vào chi phí ngày, không trừ lượt hỏi, và chịu trần chi phí như mọi lần gọi khác. Không log câu hỏi hay tên.
 
 **Mất kết nối.** Không dùng `Last-Event-ID`; client gọi `GET /api/conversations/{id}` để lấy tin đã lưu.
 

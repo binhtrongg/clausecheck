@@ -31,6 +31,8 @@ def _conversation(row: ConversationRow) -> ConversationRecord:
         updated_at=row.updated_at,
         expires_at=row.expires_at,
         preview=row.preview,
+        title=row.title,
+        title_locked=row.title_locked,
         active_run_id=row.active_run_id,
         locked_until=row.locked_until,
     )
@@ -68,6 +70,8 @@ class PostgresConversationRepository:
             updated_at=conversation.updated_at,
             expires_at=conversation.expires_at,
             preview=conversation.preview,
+            title=conversation.title,
+            title_locked=conversation.title_locked,
         )
         async with self._sessions.begin() as session:
             session.add(row)
@@ -133,6 +137,27 @@ class PostgresConversationRepository:
             update(ConversationRow)
             .where(ConversationRow.id == conversation_id, _free(now))
             .values(active_run_id=run_id, locked_until=until)
+            .returning(ConversationRow.id)
+        )
+        async with self._sessions.begin() as session:
+            return (await session.execute(statement)).first() is not None
+
+    async def set_generated_title(self, conversation_id: str, title: str) -> bool:
+        # The lock is checked in the statement itself, so a rename in between cannot be lost.
+        statement = (
+            update(ConversationRow)
+            .where(ConversationRow.id == conversation_id, ConversationRow.title_locked.is_(False))
+            .values(title=title)
+            .returning(ConversationRow.id)
+        )
+        async with self._sessions.begin() as session:
+            return (await session.execute(statement)).first() is not None
+
+    async def rename(self, conversation_id: str, subject_id: str, title: str) -> bool:
+        statement = (
+            update(ConversationRow)
+            .where(ConversationRow.id == conversation_id, ConversationRow.subject_id == subject_id)
+            .values(title=title, title_locked=True)
             .returning(ConversationRow.id)
         )
         async with self._sessions.begin() as session:

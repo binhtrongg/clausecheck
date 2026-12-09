@@ -67,6 +67,8 @@ def shipping_settings(
     # Memory store: the index is rebuilt from the cached embeddings, the server's is not touched.
     settings = Settings(
         profile="shipping",
+        # The server's call that names conversations must not be made, or billed, by a measurement.
+        auto_title=False,
         vector_store="memory",
         max_session_usd=SESSION_CAP_USD,
         planner=planner,

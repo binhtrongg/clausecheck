@@ -17,6 +17,7 @@ from app.composition import (
     chat_service,
     conversation_service,
     feedback_service,
+    title_service,
     upload_service,
 )
 from app.composition.container import Container
@@ -97,7 +98,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     parts = (container.repositories.users, quota, secret)
     auth = build_auth(settings, container.clock, container.identity, parts)
     app.include_router(auth.router)
-    chat = chat_service(container, quota, conversations, settings.run_max_seconds, uploads)
+    titler = title_service(container, conversations, settings)
+    chat = chat_service(
+        container,
+        quota,
+        conversations,
+        settings.run_max_seconds,
+        uploads,
+        titler,
+        settings.title_temp_chars,
+    )
     app.include_router(chat_router(chat, auth.current_subject))
     app.include_router(upload_router(uploads, auth.current_subject, settings.upload_max_bytes))
     app.include_router(conversation_router(conversations, auth.current_subject))

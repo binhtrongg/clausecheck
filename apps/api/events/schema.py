@@ -122,6 +122,14 @@ class RunDelta(_Event):
     stop_reason: Literal["end_turn"]
 
 
+class TitleEvent(_Event):
+    """The generated name of a new conversation; sent only while the run is still open."""
+
+    type: Literal["title"] = "title"
+    conversation_id: str
+    title: str
+
+
 class RunStop(_Event):
     type: Literal["run_stop"] = "run_stop"
 
@@ -134,6 +142,14 @@ class ErrorEvent(_Event):
 
 
 Event = Annotated[
-    RunStart | BlockStart | BlockDelta | BlockStop | QuotaUpdate | RunDelta | RunStop | ErrorEvent,
+    RunStart
+    | BlockStart
+    | BlockDelta
+    | BlockStop
+    | QuotaUpdate
+    | TitleEvent
+    | RunDelta
+    | RunStop
+    | ErrorEvent,
     Field(discriminator="type"),
 ]

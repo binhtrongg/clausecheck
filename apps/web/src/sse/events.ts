@@ -6,6 +6,7 @@ const EVENT_TYPES: ReadonlySet<string> = new Set<Event["type"]>([
   "block_delta",
   "block_stop",
   "quota_update",
+  "title",
   "run_delta",
   "run_stop",
   "error",

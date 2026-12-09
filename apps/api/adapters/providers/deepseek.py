@@ -23,6 +23,7 @@ from ports.clock import Clock
 from ports.errors import PortError
 from ports.llm_client import (
     ChatMessage,
+    CompletionLimits,
     LLMResponse,
     StreamEnd,
     StreamPiece,
@@ -156,14 +157,23 @@ class DeepSeekChat:
         self._price = price
         self._max_tokens = max_output_tokens
 
-    async def send(self, messages: list[_Message], tools: list[_Tool] | None = None) -> LLMResponse:
+    async def send(
+        self,
+        messages: list[_Message],
+        tools: list[_Tool] | None = None,
+        limits: CompletionLimits | None = None,
+    ) -> LLMResponse:
         self._meter.check()
         # Only the steps that choose tools get the lower effort; the answer is written as before.
         effort = self._tool_step_reasoning if tools else None
+        max_tokens = self._max_tokens
+        if limits is not None:
+            effort = limits.reasoning_effort
+            max_tokens = limits.max_output_tokens
         request = _Request(
             model=self.model_id,
             messages=messages,
-            max_tokens=self._max_tokens,
+            max_tokens=max_tokens,
             tools=tools,
             reasoning_effort=effort,
         )
@@ -288,6 +298,11 @@ class DeepSeekLLM:
 
     async def complete(self, messages: Sequence[ChatMessage]) -> LLMResponse:
         return await self._chat.send([_message(m) for m in messages])
+
+    async def complete_limited(
+        self, messages: Sequence[ChatMessage], limits: CompletionLimits
+    ) -> LLMResponse:
+        return await self._chat.send([_message(m) for m in messages], limits=limits)
 
     def stream(self, messages: Sequence[ChatMessage]) -> AsyncIterator[StreamPiece]:
         return self._chat.stream([_message(m) for m in messages])

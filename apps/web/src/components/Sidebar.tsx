@@ -81,7 +81,7 @@ function HistoryGroup({ list, actions }: { list: ConversationList; actions: Acti
         )}
         <SidebarMenu>
           {list.items.map((item) => {
-            const preview = item.preview || PREVIEW_FALLBACK;
+            const preview = item.title || item.preview || PREVIEW_FALLBACK;
             const active = item.id === actions.conversationId;
             return (
               <SidebarMenuItem key={item.id}>

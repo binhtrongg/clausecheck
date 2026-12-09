@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from ports.errors import PortError
 from ports.llm_client import (
     ChatMessage,
+    CompletionLimits,
     LLMResponse,
     StreamEnd,
     StreamPiece,
@@ -40,6 +41,7 @@ class ScriptedLLM:
     def __init__(self, replies: Sequence[Reply]) -> None:
         self._replies = list(replies)
         self.requests: list[list[ChatMessage]] = []
+        self.limits: list[CompletionLimits] = []
 
     def queue(self, *replies: Reply) -> None:
         """Add replies after the ones already waiting, for a test that gets the fake built."""
@@ -50,6 +52,13 @@ class ScriptedLLM:
         if response.tool_calls:
             raise PortError("ScriptedLLM: a tool call was scripted where text was expected")
         return response
+
+    async def complete_limited(
+        self, messages: Sequence[ChatMessage], limits: CompletionLimits
+    ) -> LLMResponse:
+        """Same replies as `complete`; the limits are kept so that a test can check them."""
+        self.limits.append(limits)
+        return await self.complete(messages)
 
     async def choose_tools(
         self, messages: Sequence[ChatMessage], tools: Sequence[ToolSpec]

@@ -43,6 +43,10 @@ class ConversationRecord:
     expires_at: datetime
     # The start of the first question, shown in lists.
     preview: str = ""
+    # Shown in lists: a short form of the first question, replaced by a generated one.
+    title: str = ""
+    # Set once the owner renames it by hand; a generated title never overwrites it.
+    title_locked: bool = False
     active_run_id: str | None = None
     # The lock lapses by itself at this time, so a run that vanished cannot block for ever.
     locked_until: datetime | None = None
@@ -79,6 +83,14 @@ class ConversationRepository(Protocol):
         self, conversation_id: str, run_id: str, now: datetime, until: datetime
     ) -> bool:
         """Take the run lock until `until`; False if another run holds it and it has not lapsed."""
+        ...
+
+    async def set_generated_title(self, conversation_id: str, title: str) -> bool:
+        """Replace the title unless the owner has set one; False if that or it is missing."""
+        ...
+
+    async def rename(self, conversation_id: str, subject_id: str, title: str) -> bool:
+        """The owner's title, which locks it; False if missing or someone else's."""
         ...
 
     async def release(self, conversation_id: str, run_id: str) -> None: ...

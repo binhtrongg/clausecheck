@@ -85,8 +85,11 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           replace: true,
         });
       }
+      if (action.type === "title") {
+        void queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY });
+      }
     },
-    [navigate],
+    [navigate, queryClient],
   );
 
   const send = useCallback(

@@ -17,6 +17,7 @@ from events.schema import (
     RunDelta,
     RunStart,
     RunStop,
+    TitleEvent,
     Usage,
 )
 from ports.clock import Clock
@@ -48,6 +49,14 @@ class RunEmitter:
     async def quota_update(self, remaining: int) -> None:
         seq, ts = self._next()
         await self._sink.emit(QuotaUpdate(run_id=self.run_id, seq=seq, ts=ts, remaining=remaining))
+
+    async def title(self, conversation_id: str, title: str) -> None:
+        seq, ts = self._next()
+        await self._sink.emit(
+            TitleEvent(
+                run_id=self.run_id, seq=seq, ts=ts, conversation_id=conversation_id, title=title
+            )
+        )
 
     async def run_stop(self, usage: Usage) -> None:
         seq, ts = self._next()

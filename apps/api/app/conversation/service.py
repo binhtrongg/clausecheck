@@ -50,6 +50,7 @@ class _Draft:
 def _summary(record: ConversationRecord) -> ConversationSummary:
     return ConversationSummary(
         id=record.id,
+        title=record.title,
         preview=record.preview,
         created_at=record.created_at,
         updated_at=record.updated_at,
@@ -120,6 +121,7 @@ class ConversationService:
         ratings = await self._ratings(subject, messages)
         return Conversation(
             id=record.id,
+            title=record.title,
             preview=record.preview,
             created_at=record.created_at,
             updated_at=record.updated_at,
@@ -152,7 +154,20 @@ class ConversationService:
         history = select_history(await self._repository.messages(record.id), self._history)
         return record, history
 
-    async def start_new(self, subject: Subject, question: str, run_id: str) -> ConversationRecord:
+    async def rename(
+        self, subject: Subject, conversation_id: str, title: str
+    ) -> ConversationSummary:
+        """The owner's title; from then on a generated one never replaces it."""
+        if not await self._repository.rename(conversation_id, subject.id, title):
+            raise ConversationNotFoundError(conversation_id)
+        return _summary(await self._owned(subject, conversation_id))
+
+    async def set_generated_title(self, conversation_id: str, title: str) -> bool:
+        return await self._repository.set_generated_title(conversation_id, title)
+
+    async def start_new(
+        self, subject: Subject, question: str, run_id: str, title: str = ""
+    ) -> ConversationRecord:
         now = self._clock.now()
         record = ConversationRecord(
             id=f"c_{uuid.uuid4().hex}",
@@ -161,6 +176,7 @@ class ConversationService:
             updated_at=now,
             expires_at=self._expiry(subject, now),
             preview=question[: self._history.preview_chars],
+            title=title,
             active_run_id=run_id,
             locked_until=now + self._lock_lease,
         )

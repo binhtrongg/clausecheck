@@ -3,17 +3,20 @@
 from datetime import timedelta
 
 from app.chat.screening import Screener
-from app.chat.service import ChatDependencies, ChatService
+from app.chat.service import ChatService
+from app.chat.state import ChatDependencies
 from app.composition.container import Container
 from app.config import Settings
 from app.conversation.policy import ConversationPolicy, HistoryPolicy, Retention
 from app.conversation.service import ConversationService
+from app.conversation.title import ConversationTitler, TitleGenerator, TitleSettings
 from app.feedback.service import FeedbackService
 from app.quota.service import QuotaService
 from app.upload.ingest import CostBooking, Ingestor, IngestSettings
 from app.upload.service import UploadService
 from ingestion.attachments.inspect import UploadLimits
 from ingestion.attachments.reader import AttachmentReader, ReaderSettings
+from ports.llm_client import LimitedLLMClient
 
 
 def conversation_service(container: Container, settings: Settings) -> ConversationService:
@@ -35,12 +38,39 @@ def conversation_service(container: Container, settings: Settings) -> Conversati
     )
 
 
+def title_service(
+    container: Container, conversations: ConversationService, settings: Settings
+) -> ConversationTitler | None:
+    """None unless `auto_title` is on and the generator can take per-call limits."""
+    if not settings.auto_title:
+        return None
+    if not isinstance(container.llm, LimitedLLMClient):
+        raise ValueError("auto_title needs a generator that supports per-call limits")
+    generator = TitleGenerator(
+        container.llm,
+        TitleSettings(
+            settings.title_max_chars, settings.title_max_output_tokens, settings.title_timeout_s
+        ),
+    )
+    repositories = container.repositories
+    return ConversationTitler(
+        generator,
+        conversations,
+        container.meter,
+        repositories.run_log,
+        repositories.daily_cost,
+        container.clock,
+    )
+
+
 def chat_service(
     container: Container,
     quota: QuotaService,
     conversations: ConversationService,
     run_max_seconds: float,
     uploads: UploadService | None = None,
+    titler: ConversationTitler | None = None,
+    title_temp_chars: int = 40,
 ) -> ChatService:
     return ChatService(
         ChatDependencies(
@@ -55,6 +85,8 @@ def chat_service(
             screener=Screener(container.input_guard),
             uploads=uploads,
             run_max_seconds=run_max_seconds,
+            titler=titler,
+            title_temp_chars=title_temp_chars,
         )
     )
 

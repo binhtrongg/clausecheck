@@ -8,7 +8,7 @@ from adapters.postgres.engine import Sessions
 from adapters.postgres.models import FeedbackRow, RunRow
 from adapters.postgres.values import literal
 from ports.feedback_repository import Feedback, Rating
-from ports.run_log import RunRecord, RunStatus
+from ports.run_log import RunLabel, RunRecord, RunStatus
 
 
 class PostgresRunLog:
@@ -26,6 +26,7 @@ class PostgresRunLog:
             intent=run.intent,
             tool_calls=run.tool_calls,
             created_at=run.created_at,
+            label=run.label,
         )
         async with self._sessions.begin() as session:
             await session.merge(row)
@@ -45,6 +46,7 @@ class PostgresRunLog:
             created_at=row.created_at,
             intent=row.intent,
             tool_calls=row.tool_calls,
+            label=literal(row.label, get_args(RunLabel)),
         )
 
 

@@ -13,7 +13,8 @@ from agent.answer import AnswerPipeline
 from agent.attachments import ATTACHMENT_TAG
 from agent.graph import SearchLimits
 from agent.tools import SearchLawTool, Tool
-from app.chat.service import Caller, ChatService
+from app.chat.service import ChatService
+from app.chat.state import Caller
 from app.composition import Container, chat_service
 from app.config import Settings
 from app.upload.errors import (

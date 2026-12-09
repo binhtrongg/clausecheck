@@ -19,6 +19,7 @@ function conversation(messages: Message[]): Conversation {
   return {
     id: "c",
     messages,
+    title: "",
     preview: "",
     running: false,
     created_at: "t",

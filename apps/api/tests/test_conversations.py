@@ -12,7 +12,7 @@ from adapters.fakes.clock import FixedClock
 from adapters.fakes.conversations import InMemoryConversationRepository
 from adapters.fakes.llm import ScriptedLLM
 from app.auth.subject import Subject
-from app.chat.service import Caller
+from app.chat.state import Caller
 from app.composition import Container, build_container
 from app.config import Settings
 from app.conversation.cleanup import run_cleanup
