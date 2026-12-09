@@ -14,7 +14,7 @@ function TimelineItem({ run, block }: { run: RunState; block: BlockNode }) {
   return (
     <li className="timeline-item" data-open={block.open}>
       <span className="timeline-state" aria-label={block.open ? "Đang chạy" : "Đã xong"}>
-        {block.open ? "⏳" : "✓"}
+        {block.open ? "● Đang chạy" : "✓ Đã xong"}
       </span>
       <span className="timeline-label">{label(block)}</span>
       {block.status !== null && <span className="timeline-status">{block.status}</span>}

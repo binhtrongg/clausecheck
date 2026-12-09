@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Citation } from "../api/types";
 import { useChat } from "../chat/chatContext";
 import { isSaved } from "../chat/turns";
@@ -18,26 +18,52 @@ export function ChatView() {
   const attachments = useAttachments();
   const [draft, setDraft] = useState("");
   const [openCitation, setOpenCitation] = useState<Citation | null>(null);
-  const endRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const restoredTurnRef = useRef<string | null>(null);
   const followRef = useRef(true);
+  const scrollPositions = useRef(new Map<string, number>());
+  const [awayFromBottom, setAwayFromBottom] = useState(false);
   const { turns, busy, conversationId } = state;
   const lastTurn = turns[turns.length - 1];
   const quota = lastTurn?.run.quotaRemaining ?? null;
   const { clear: clearAttachments } = attachments;
 
-  useEffect(() => {
-    const onScroll = () => {
-      const root = document.scrollingElement;
-      if (root) followRef.current = root.scrollHeight - root.scrollTop - root.clientHeight < 96;
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  const conversationKey = conversationId ?? "new";
+  useLayoutEffect(() => {
+    const element = scrollRef.current;
+    if (!element) return;
+    const positions = scrollPositions.current;
+    const previous = positions.get(conversationKey);
+    element.scrollTop = previous ?? 0;
+    const nearBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 96;
+    followRef.current = previous === undefined || nearBottom;
+    return () => { positions.set(conversationKey, element.scrollTop); };
+  }, [conversationKey]);
+
+  useLayoutEffect(() => {
+    const element = scrollRef.current;
+    if (followRef.current && element) element.scrollTop = element.scrollHeight;
+  }, [turns]);
 
   useEffect(() => {
-    if (followRef.current) endRef.current?.scrollIntoView?.({ block: "end" });
-  }, [turns]);
+    const content = contentRef.current;
+    if (!content || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      const element = scrollRef.current;
+      if (followRef.current && element) element.scrollTop = element.scrollHeight;
+    });
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, []);
+
+  const onScroll = () => {
+    const element = scrollRef.current;
+    if (!element) return;
+    const nearBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 96;
+    followRef.current = nearBottom;
+    setAwayFromBottom(!nearBottom);
+  };
 
   useEffect(() => {
     if (quota !== null) setQuestionsRemaining(quota);
@@ -65,8 +91,11 @@ export function ChatView() {
   return (
     <div className="chat-layout" data-panel={openCitation !== null}>
       <section className="chat" aria-label="Hội thoại">
+        <div className="chat-thread" ref={scrollRef} onScroll={onScroll} tabIndex={0} aria-label="Nội dung hội thoại">
+        <div className="chat-thread-content" ref={contentRef}>
         {turns.length === 0 && (
           <div className="chat-empty">
+            <div className="mascot-placeholder" aria-hidden="true">Đ</div>
             <p className="empty-eyebrow">TRỢ LÝ TRA CỨU LUẬT LAO ĐỘNG</p>
             <h2>{brand.greeting}</h2>
             <p>Hãy kể tôi nghe điều bạn muốn tìm hiểu về công việc.</p>
@@ -84,7 +113,8 @@ export function ChatView() {
             onOpenCitation={setOpenCitation}
           />
         ))}
-        <div ref={endRef} />
+        </div></div>
+        {awayFromBottom && <button className="scroll-to-bottom" type="button" onClick={() => { const element = scrollRef.current; followRef.current = true; if (element) element.scrollTop = element.scrollHeight; setAwayFromBottom(false); }}>↓ Xuống cuối</button>}
         <AttachmentBar attachments={attachments} />
         <Composer
           draft={draft}

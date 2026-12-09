@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MessageMarkdown } from "./MessageMarkdown";
@@ -28,5 +28,13 @@ describe("MessageMarkdown", () => {
     rerender(<MessageMarkdown {...props} text="Căn cứ **Điều 36** và [Điều 36, khoản 2]" />);
     expect(container.textContent).toContain("[Điều 36, khoản 2]");
     expect(container.querySelector("a")).toBeNull();
+  });
+  it("shows fenced code and Mermaid as plain text", async () => {
+    let container: HTMLElement;
+    await act(async () => {
+      ({ container } = render(<MessageMarkdown text={"```js\nconst x = 1;\n```\n\n```mermaid\ngraph TD; A-->B\n```"} citations={[]} onOpenCitation={() => {}} />));
+    });
+    expect(container!.textContent).toContain("const x = 1;");
+    expect(container!.textContent).toContain("graph TD; A-->B");
   });
 });

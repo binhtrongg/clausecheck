@@ -36,14 +36,15 @@ export function TurnProblem({ turn, isLast, canRetry, onRetry }: Props) {
   const note = result === null ? undefined : OUTCOME_NOTE[result];
   const needsLogin = failure instanceof ApiError && failure.status === 401;
   const retryable = run.error?.retryable === true && isLast;
+  const quotaExceeded = run.error?.code === "quota_exceeded" || (failure instanceof ApiError && failure.code === "quota_exceeded");
   return (
     <>
       {message !== undefined && (
-        <p role="alert" className="turn-error">
-          {message}
+        <p role="alert" className={quotaExceeded ? "turn-warning" : "turn-error"}>
+          {quotaExceeded && <span aria-hidden="true">⚠ </span>}{message}
         </p>
       )}
-      {run.error?.code === "quota_exceeded" && <p className="turn-note">{describeQuotaReset()}</p>}
+      {quotaExceeded && <p className="turn-note">{describeQuotaReset()}</p>}
       {needsLogin && <LoginLink />}
       {retryable && (
         <button type="button" onClick={onRetry} disabled={!canRetry}>

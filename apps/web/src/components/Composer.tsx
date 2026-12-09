@@ -1,4 +1,4 @@
-import type { FormEvent, KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, type FormEvent, type KeyboardEvent } from "react";
 import { preloadMarkdown } from "./AnswerText";
 
 interface Props {
@@ -13,6 +13,13 @@ interface Props {
 
 export function Composer({ draft, onDraftChange, busy, blocked, onSend, onCancel }: Props) {
   const canSend = !busy && !blocked && draft.trim() !== "";
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    input.style.height = "auto";
+    input.style.height = `${Math.min(input.scrollHeight, 180)}px`;
+  }, [draft]);
 
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
@@ -34,6 +41,7 @@ export function Composer({ draft, onDraftChange, busy, blocked, onSend, onCancel
         Câu hỏi về luật lao động
       </label>
       <textarea
+        ref={inputRef}
         id="question"
         value={draft}
         rows={2}
