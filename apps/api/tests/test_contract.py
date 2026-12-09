@@ -9,7 +9,8 @@ from pydantic import TypeAdapter
 
 from contract.export import OUTPUT_DIR, openapi_document, render, type_schema
 from contract.mock.app import create_mock_app
-from events.schema import Event
+from contract.models import Me
+from events.schema import ErrorEvent, Event
 
 PDF = {"file": ("hop-dong.pdf", b"%PDF-", "application/pdf")}
 
@@ -53,6 +54,41 @@ async def test_budget_failure_ends_the_stream_without_retry(client: httpx.AsyncC
     last = (await _chat(client, "mock:budget"))[-1]
     assert last.type == "error"
     assert (last.code, last.retryable) == ("budget_exceeded", False)
+
+
+async def _questions_remaining(client: httpx.AsyncClient) -> int:
+    return Me.model_validate((await client.get("/api/me")).json()).quota.questions_remaining
+
+
+async def test_spent_quota_is_a_final_event_and_charges_nothing(
+    client: httpx.AsyncClient,
+) -> None:
+    before = await _questions_remaining(client)
+    events = await _chat(client, "mock:quota")
+    assert [event.type for event in events] == ["run_start", "error"]
+    last = events[-1]
+    assert isinstance(last, ErrorEvent)
+    assert (last.code, last.retryable) == ("quota_exceeded", False)
+    assert await _questions_remaining(client) == before
+
+
+async def test_blocked_question_reports_the_guard_step_and_is_charged(
+    client: httpx.AsyncClient,
+) -> None:
+    before = await _questions_remaining(client)
+    events = await _chat(client, "mock:blocked")
+    assert [event.type for event in events] == [
+        "run_start",
+        "quota_update",
+        "block_start",
+        "block_delta",
+        "block_stop",
+        "error",
+    ]
+    last = events[-1]
+    assert isinstance(last, ErrorEvent)
+    assert (last.code, last.retryable) == ("input_blocked", False)
+    assert await _questions_remaining(client) == before - 1
 
 
 async def test_another_subject_gets_not_found(client: httpx.AsyncClient) -> None:

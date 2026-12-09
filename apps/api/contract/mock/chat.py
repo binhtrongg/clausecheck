@@ -108,6 +108,18 @@ async def _answer(emitter: RunEmitter) -> None:
     await emitter.run_stop(Usage(input_tokens=100, output_tokens=40))
 
 
+async def _charge(emitter: RunEmitter, state: MockState) -> None:
+    state.questions_remaining = max(state.questions_remaining - 1, 0)
+    await emitter.quota_update(state.questions_remaining)
+
+
+async def _block_by_guard(emitter: RunEmitter, state: MockState) -> None:
+    """A blocked question is still charged, and the guard reports its decision as a step."""
+    await _charge(emitter, state)
+    async with emitter.block(StepBlock(kind="guard", label="Đang kiểm tra câu hỏi")) as step:
+        await emitter.delta(step, StatusDelta(text="câu hỏi bị chặn"))
+
+
 async def _events(
     body: ChatRequest, run_id: str, conversation: Conversation, state: MockState
 ) -> list[Event]:
@@ -116,10 +128,11 @@ async def _events(
     await emitter.run_start(conversation.id)
     failure = FAILURES.get(body.question)
     if failure is not None:
+        if failure[0] == "input_blocked":
+            await _block_by_guard(emitter, state)
         await emitter.error(failure[0], retryable=failure[1])
         return sink.events
-    state.questions_remaining = max(state.questions_remaining - 1, 0)
-    await emitter.quota_update(state.questions_remaining)
+    await _charge(emitter, state)
     await _answer(emitter)
     _store(conversation, run_id, body.question, "".join(ANSWER))
     return sink.events

@@ -132,7 +132,7 @@ Chưa làm: microservice, event bus, framework DI, CQRS, repository tổng quát
 
 1. Sửa lỗi ở mục 1: trần chi phí, mã lỗi, hai volume trong compose.
 2. Hợp đồng OpenAPI, kiểu TypeScript sinh ra, server giả cho auth, `/api/me`, upload, docs, feedback, conversations, laws (gồm `conversation_id` của chat và các mã lỗi).
-3. Postgres, Alembic, `RunLog`; tách `composition/` và `chat/`; `http/` (lỗi, `request_id`, log).
+3. Postgres, Alembic, `RunLog`; tách `composition/` và `chat/`; `http/` (lỗi, `request_id`, log), gồm ánh xạ `ErrorCode` sang HTTP status cho lỗi trước khi mở stream (`quota_exceeded`, `input_blocked`, `unauthorized`, `forbidden`, `budget_exceeded`...).
 4. `auth`.
 5. Quota và rate limit.
 6. `conversation`.
