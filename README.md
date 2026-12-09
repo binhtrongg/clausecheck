@@ -1,0 +1,71 @@
+# ClauseCheck: trợ lý hỏi đáp luật lao động
+
+Hỏi đáp về Bộ luật Lao động, câu trả lời có trích dẫn điều luật. **Đây không phải tư vấn pháp lý.**
+
+Thiết kế nằm ở [`docs/DESIGN.md`](docs/DESIGN.md) và [`docs/BACKEND.md`](docs/BACKEND.md);
+quy tắc làm việc ở [`.claude/CLAUDE.md`](.claude/CLAUDE.md).
+
+## Chạy bằng một lệnh
+
+Cần Docker (Compose v2). Từ thư mục gốc:
+
+```bash
+cp .env.example .env        # đổi POSTGRES_PASSWORD; mặc định mọi adapter là bản giả, chạy offline
+docker compose --env-file .env -f deploy/docker-compose.yml up -d --build
+```
+
+Mở <https://localhost> (Caddy tự cấp chứng chỉ nội bộ; trình duyệt sẽ cảnh báo, đó là bình thường khi chạy local).
+Chạy thật trên máy chủ thì đặt `SITE_ADDRESS` trong `.env` là tên miền của bạn.
+
+Stack gồm năm dịch vụ: `caddy`, `web` (build bản tĩnh rồi thoát), `api`, `qdrant`, `postgres`.
+**Chỉ Caddy mở cổng (80 và 443).** API, Qdrant và Postgres chỉ nằm trong mạng Docker.
+API chạy `alembic upgrade head` rồi mới phục vụ.
+
+Điều luật chưa có trong Qdrant ở lần chạy đầu. Nạp một lần, bằng embedder đặt trong `.env`:
+
+```bash
+docker compose --env-file .env -f deploy/docker-compose.yml --profile index run --rm index
+```
+
+Với embedder `fake` việc này miễn phí nhưng câu trả lời chỉ để thử luồng. Với `cloudflare` bước này
+gọi dịch vụ trả phí: đặt khóa trong `.env` và tự quyết định khi nào chạy.
+
+Dừng: `docker compose --env-file .env -f deploy/docker-compose.yml down` (thêm `-v` để xóa cả dữ liệu).
+
+## Kiểm tra lối vào (Caddy -> API)
+
+```bash
+scripts/check_edge.sh
+```
+
+Dựng stack thật bằng adapter giả (không gọi dịch vụ trả phí; script từ chối chạy nếu đã có `.env` để
+không dùng nhầm khóa thật) rồi kiểm:
+
+1. `/health` trả lời qua Caddy, và `/` trả về trang web.
+2. **Địa chỉ IP**: gửi `X-Forwarded-For` giả qua Caddy không đổi địa chỉ API thấy (cùng một client vẫn bị giới hạn),
+   và hai client khác nhau được phân biệt (API thấy địa chỉ thật, không phải địa chỉ của Caddy).
+   Cách làm tay: gọi `GET /api/auth/google/login` hai lần từ cùng một máy với `X-Forwarded-For` khác nhau
+   khi `CLAUSECHECK_RATE_LIMIT_AUTH_PER_IP=1`; lần hai phải là 429.
+3. **SSE**: một lượt chậm đi qua Caddy tới từng sự kiện một, không bị nén (`Content-Encoding` trống)
+   và không bị giữ lại tới cuối.
+
+API chỉ tin `X-Forwarded-For` từ mạng `edge` (`EDGE_SUBNET`, mặc định `172.30.0.0/24`), nơi chỉ có Caddy và API.
+
+## Phát triển
+
+```bash
+cd apps/api && uv sync --group experiments
+uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
+uv run uvicorn app.main:app --reload          # API; mặc định lưu trong bộ nhớ, adapter giả
+uv run uvicorn contract.mock.app:app          # server giả theo hợp đồng cho giao diện
+
+cd apps/web && pnpm install && pnpm typecheck && pnpm lint && pnpm test
+```
+
+Test với Postgres thật chạy khi có `DATABASE_URL` (xóa hết bảng trong database đó, chỉ dùng database dùng một lần):
+
+```bash
+DATABASE_URL=postgresql+asyncpg://user:pass@localhost:5432/test uv run pytest -m integration tests/contract
+```
+
+Một số test `integration` khác gọi dịch vụ trả phí; đừng chạy cả bộ `-m integration`.

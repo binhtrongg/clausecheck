@@ -1,0 +1,10 @@
+# Used by scripts/check_edge.sh only: the API is the contract mock server, which can stream
+# slowly (question "mock:long"), so that streaming through Caddy can be measured.
+services:
+  api:
+    command:
+      - uvicorn
+      - contract.mock.app:app
+      - --host=0.0.0.0
+      - --port=8000
+      - --proxy-headers

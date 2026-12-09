@@ -12,6 +12,7 @@ dependencies = [
     "langgraph>=1.2.25",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
+    "python-multipart>=0.0.34",
     "qdrant-client>=1.20.0",
     "sqlalchemy[asyncio]>=2.1.10",
     "sse-starlette>=3.7.1",
@@ -24,7 +25,6 @@ dev = [
     "pdfplumber>=0.11.11",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
-    "python-multipart>=0.0.34",
     "ruff>=0.17.6",
 ]
 experiments = [

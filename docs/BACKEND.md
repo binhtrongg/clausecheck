@@ -173,3 +173,10 @@ Endpoint `law/` làm thật ở bước 3; `InputGuard` cho chat ở bước 6, 
 - `POST /api/feedback` (204): `run_id`, `value` (`up`|`down`), `note` (tùy chọn, tối đa 500 ký tự; đã thêm vào hợp đồng). Chỉ người sở hữu `run_id` (khách theo cookie hoặc người dùng) đánh giá được; lượt của người khác hoặc không tồn tại đều là 404. Quyền sở hữu đọc từ `RunLog` (`subject_id` của lượt), không từ yêu cầu.
 - Mỗi lượt một đánh giá; gửi lại thì thay thế (kể cả ghi chú). Lưu `subject_id`, nhãn, ghi chú, thời điểm (migration 0004). Ghi chú không vào log.
 - `RunLog` được ghi khi lượt kết thúc, sau sự kiện cuối; một đánh giá gửi trong vài mili giây đầu có thể bị 404. Với người dùng thật điều này khó xảy ra, nên chưa xử lý.
+
+## Ghi chú cài đặt compose và lối vào
+
+- Một lệnh chạy cả stack được viết ở `README.md`. Compose đọc `SITE_ADDRESS` và `EDGE_SUBNET` từ shell hoặc `--env-file .env`; Caddy không nhận các biến còn lại của `.env` (mật khẩu Postgres, khóa nhà cung cấp).
+- Caddy: `/api/*` đi qua `reverse_proxy` với `flush_interval -1` và không dùng `encode`, nên luồng SSE không bị đệm hay nén; `encode` chỉ áp cho file tĩnh. `/health` đi thẳng tới API. Caddy mặc định thay `X-Forwarded-For` do client gửi bằng địa chỉ nó thấy.
+- `scripts/check_edge.sh` kiểm ba điều trên stack thật (xem README): health và trang web qua Caddy, `X-Forwarded-For` giả không đổi địa chỉ API thấy, SSE ra từng sự kiện và không nén. Phần SSE dùng server giả của hợp đồng thay cho API (có thể làm chậm bằng câu hỏi `mock:long`), nên `python-multipart` là phụ thuộc chạy thật (upload cũng cần nó), và server giả đọc điều luật từ `articles_file` trong cấu hình.
+- Dịch vụ `index` (profile `index`) nạp điều luật vào Qdrant theo yêu cầu; không tự chạy vì với embedder thật nó tốn tiền.

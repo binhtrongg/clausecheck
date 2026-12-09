@@ -9,6 +9,9 @@ services:
       - "80:80"
       - "443:443"
     networks: [edge]
+    environment:
+      # Read from the shell or from `--env-file .env`; the secrets in .env stay out of Caddy.
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - web_dist:/srv:ro
@@ -57,6 +60,19 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      qdrant:
+        condition: service_started
+
+  # Run on demand to put the law into Qdrant with the embedder from .env:
+  #   docker compose --env-file .env -f deploy/docker-compose.yml --profile index run --rm index
+  index:
+    extends:
+      service: api
+    profiles: [index]
+    restart: "no"
+    command: ["python", "-m", "ingestion.index"]
+    networks: [default]
+    depends_on:
       qdrant:
         condition: service_started
 

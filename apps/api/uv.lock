@@ -432,6 +432,7 @@ dependencies = [
     { name = "langgraph" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
+    { name = "python-multipart" },
     { name = "qdrant-client" },
     { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "sse-starlette" },
@@ -444,7 +445,6 @@ dev = [
     { name = "pdfplumber" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
-    { name = "python-multipart" },
     { name = "ruff" },
 ]
 experiments = [
@@ -462,6 +462,7 @@ requires-dist = [
     { name = "langgraph", specifier = ">=1.2.25" },
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "pydantic-settings", specifier = ">=2.16.4" },
+    { name = "python-multipart", specifier = ">=0.0.34" },
     { name = "qdrant-client", specifier = ">=1.20.0" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1.10" },
     { name = "sse-starlette", specifier = ">=3.7.1" },
@@ -474,7 +475,6 @@ dev = [
     { name = "pdfplumber", specifier = ">=0.11.11" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-asyncio", specifier = ">=1.5.0" },
-    { name = "python-multipart", specifier = ">=0.0.34" },
     { name = "ruff", specifier = ">=0.17.6" },
 ]
 experiments = [{ name = "pyvi", specifier = ">=0.1.1" }]
