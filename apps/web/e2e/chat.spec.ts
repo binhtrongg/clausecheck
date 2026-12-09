@@ -86,6 +86,20 @@ test("restores a saved feedback after reloading a conversation", async ({ page }
   await expect(page.getByText(/Đã gửi đánh giá/)).toBeVisible();
 });
 
+test("a conversation has its own link that survives a reload and the back button", async ({ page }) => {
+  await ask(page, "mock:answer");
+  await expect(page).toHaveURL(/\/c\/[^/]+$/);
+  const link = page.url();
+  await page.reload();
+  await expect(page.getByText("mock:answer", { exact: true }).first()).toBeVisible();
+  await expect(page).toHaveURL(link);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("heading", { name: /Xin chào/ })).toBeVisible();
+  await page.goForward();
+  await expect(page.getByText("mock:answer", { exact: true }).first()).toBeVisible();
+});
+
 test("does not pull a reader down while a reply streams", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await ask(page, "mock:answer");

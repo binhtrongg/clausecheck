@@ -2,6 +2,7 @@ import { useState } from "react";
 import { MenuIcon, PlusIcon } from "lucide-react";
 import { ChatProvider } from "./chat/ChatProvider";
 import { useChat } from "./chat/chatContext";
+import { useConversationRoute } from "./chat/useConversationRoute";
 import { AppSidebar } from "./components/Sidebar";
 import { ChatView } from "./components/ChatView";
 import { LoginErrorBanner } from "./components/LoginErrorBanner";
@@ -35,12 +36,19 @@ function MobileHeader() {
   );
 }
 
+/** Mounted inside ChatProvider so the route follows that provider's conversation. */
+function ConversationRoute() {
+  useConversationRoute();
+  return null;
+}
+
 function Shell({ loginError }: { loginError: LoginError | null }) {
   const { sessionId } = useSession();
   // Held above the keyed subtree so a logout does not bring a dismissed banner back.
   const [shownError, setShownError] = useState(loginError);
   return (
     <ChatProvider key={sessionId}>
+      <ConversationRoute />
       <SidebarProvider>
         <a
           className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-background focus:p-2"
