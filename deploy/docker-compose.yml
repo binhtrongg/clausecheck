@@ -49,6 +49,7 @@ services:
       CLAUSECHECK_QDRANT_URL: http://qdrant:6333
       CLAUSECHECK_CHUNKS_FILE: /data/laws/chunks.jsonl
       CLAUSECHECK_ARTICLES_FILE: /data/laws/articles.jsonl
+      CLAUSECHECK_PENDING_AMENDMENTS_FILE: /data/notes/pending_amendments.json
       CLAUSECHECK_EMBEDDING_CACHE_DIR: /data/cache/embeddings
       # Believe X-Forwarded-For only from the edge network, where only caddy lives.
       FORWARDED_ALLOW_IPS: ${EDGE_SUBNET:-172.30.0.0/24}
@@ -56,6 +57,7 @@ services:
     networks: [edge, default]
     volumes:
       - ../data/laws/parsed:/data/laws:ro
+      - ../data/laws/notes:/data/notes:ro
       - embedding_cache:/data/cache/embeddings
     depends_on:
       postgres:

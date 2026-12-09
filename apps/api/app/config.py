@@ -147,3 +147,7 @@ class Settings(BaseSettings):
     agent_max_seconds: float = Field(default=60.0, gt=0)  # search only, not the answer call
     agent_preview_chars: int = Field(default=1500, gt=0)  # per article, read by the planner
     articles_file: Path = Path("../../data/laws/parsed/articles.jsonl")  # for `refs`
+    # Adopted-but-not-yet-effective amendments shown next to the articles they touch. Off by
+    # default until the dated (group D) questions show it helps.
+    pending_amendments: bool = False
+    pending_amendments_file: Path = Path("../../data/laws/notes/pending_amendments.json")
