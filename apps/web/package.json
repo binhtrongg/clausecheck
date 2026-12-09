@@ -8,6 +8,7 @@
     "node": ">=22.13"
   },
   "dependencies": {
+    "@fontsource-variable/noto-sans": "5.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
