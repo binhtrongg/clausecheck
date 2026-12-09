@@ -10,6 +10,7 @@ from fastapi.responses import RedirectResponse
 
 from app.auth.service import AuthService, LoginRejectedError
 from app.auth.subject import Subject
+from app.http.client import request_address
 from contract.models import Me
 
 SESSION_COOKIE = "session"
@@ -85,7 +86,7 @@ def build_auth_module(service: AuthService, config: CookieConfig) -> AuthModule:
         response.delete_cookie(SESSION_COOKIE, path="/")
 
     @router.get("/api/me")
-    async def me(subject: Annotated[Subject, Depends(current_subject)]) -> Me:
-        return await service.me(subject)
+    async def me(request: Request, subject: Annotated[Subject, Depends(current_subject)]) -> Me:
+        return await service.me(subject, request_address(request))
 
     return AuthModule(router, current_subject)

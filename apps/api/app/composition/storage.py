@@ -9,16 +9,19 @@ from sqlalchemy import URL
 from adapters.fakes.accounts import InMemoryQuotaRepository, InMemoryUserRepository
 from adapters.fakes.activity import InMemoryFeedbackRepository, InMemoryRunLog
 from adapters.fakes.conversations import InMemoryConversationRepository
+from adapters.fakes.daily_cost import InMemoryDailyCostRepository
 from adapters.fakes.documents import InMemoryDocumentRepository
 from adapters.fakes.vector_store import InMemoryVectorStore
 from adapters.postgres.accounts import PostgresQuotaRepository, PostgresUserRepository
 from adapters.postgres.activity import PostgresFeedbackRepository, PostgresRunLog
 from adapters.postgres.conversations import PostgresConversationRepository
+from adapters.postgres.daily_cost import PostgresDailyCostRepository
 from adapters.postgres.documents import PostgresDocumentRepository
 from adapters.postgres.engine import create_engine, create_sessions, database_url
 from adapters.qdrant_store import QdrantVectorStore
 from app.config import Settings
 from ports.conversation_repository import ConversationRepository
+from ports.daily_cost import DailyCostRepository
 from ports.document_repository import DocumentRepository
 from ports.feedback_repository import FeedbackRepository
 from ports.quota_repository import QuotaRepository
@@ -35,6 +38,7 @@ class Repositories:
     feedback: FeedbackRepository
     documents: DocumentRepository
     conversations: ConversationRepository
+    daily_cost: DailyCostRepository
     close: Callable[[], Awaitable[None]]
 
 
@@ -70,6 +74,7 @@ def build_repositories(settings: Settings) -> Repositories:
             feedback=InMemoryFeedbackRepository(),
             documents=InMemoryDocumentRepository(),
             conversations=InMemoryConversationRepository(),
+            daily_cost=InMemoryDailyCostRepository(),
             close=_nothing_to_close,
         )
     engine = create_engine(postgres_url(settings))
@@ -81,5 +86,6 @@ def build_repositories(settings: Settings) -> Repositories:
         feedback=PostgresFeedbackRepository(sessions),
         documents=PostgresDocumentRepository(sessions),
         conversations=PostgresConversationRepository(sessions),
+        daily_cost=PostgresDailyCostRepository(sessions),
         close=engine.dispose,
     )

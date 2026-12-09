@@ -4,7 +4,14 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, Protocol
 
-RunStatus = Literal["completed", "cancelled", "budget_exceeded", "upstream_error", "internal_error"]
+RunStatus = Literal[
+    "completed",
+    "cancelled",
+    "budget_exceeded",
+    "upstream_error",
+    "internal_error",
+    "quota_exceeded",
+]
 
 
 @dataclass(frozen=True)

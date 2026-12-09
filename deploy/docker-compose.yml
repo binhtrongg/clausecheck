@@ -8,6 +8,7 @@ services:
     ports:
       - "80:80"
       - "443:443"
+    networks: [edge]
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - web_dist:/srv:ro
@@ -46,11 +47,13 @@ services:
       CLAUSECHECK_CHUNKS_FILE: /data/laws/chunks.jsonl
       CLAUSECHECK_ARTICLES_FILE: /data/laws/articles.jsonl
       CLAUSECHECK_EMBEDDING_CACHE_DIR: /data/cache/embeddings
-      CLAUSECHECK_USAGE_LEDGER_FILE: /data/usage/usage.json
+      # Believe X-Forwarded-For only from the edge network, where only caddy lives.
+      FORWARDED_ALLOW_IPS: ${EDGE_SUBNET:-172.30.0.0/24}
+    # The API publishes no port. It is on the edge network (to talk to caddy) and the default one.
+    networks: [edge, default]
     volumes:
       - ../data/laws/parsed:/data/laws:ro
       - embedding_cache:/data/cache/embeddings
-      - usage_ledger:/data/usage
     depends_on:
       postgres:
         condition: service_healthy
@@ -77,6 +80,13 @@ services:
       timeout: 3s
       retries: 10
 
+networks:
+  # Fixed subnet so that the API can trust exactly this one and no other for X-Forwarded-For.
+  edge:
+    ipam:
+      config:
+        - subnet: ${EDGE_SUBNET:-172.30.0.0/24}
+
 volumes:
   web_dist:
   caddy_data:
@@ -84,4 +94,3 @@ volumes:
   qdrant_data:
   postgres_data:
   embedding_cache:
-  usage_ledger:

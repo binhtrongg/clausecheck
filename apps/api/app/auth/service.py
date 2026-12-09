@@ -9,10 +9,10 @@ from typing import Literal
 
 from app.auth.subject import Subject
 from app.auth.tokens import Tokens
-from contract.models import Me, Quota
+from app.quota.service import QuotaService
+from contract.models import Me
 from ports.clock import Clock
 from ports.identity_provider import IdentityProvider, LoginFailedError, LoginFlow
-from ports.quota_repository import QuotaRepository
 from ports.user_repository import UserRepository
 
 logger = logging.getLogger(__name__)
@@ -20,13 +20,6 @@ logger = logging.getLogger(__name__)
 GUEST_ID_PREFIX = "g_"
 GUEST_ID_BYTES = 16
 FLOW_TTL = timedelta(minutes=10)
-
-
-@dataclass(frozen=True)
-class QuotaLimits:
-    guest_questions: int
-    user_questions: int
-    user_uploads: int
 
 
 @dataclass(frozen=True)
@@ -57,17 +50,14 @@ class LoginRejectedError(Exception):
 class AuthDependencies:
     identity: IdentityProvider
     users: UserRepository
-    quota: QuotaRepository
+    quota: QuotaService
     tokens: Tokens
     clock: Clock
 
 
 class AuthService:
-    def __init__(
-        self, dependencies: AuthDependencies, limits: QuotaLimits, times: AuthTimes
-    ) -> None:
+    def __init__(self, dependencies: AuthDependencies, times: AuthTimes) -> None:
         self._deps = dependencies
-        self._limits = limits
         self._times = times
 
     def begin_login(self) -> LoginRedirect:
@@ -115,17 +105,10 @@ class AuthService:
         token = tokens.issue("guest", guest_id, self._times.guest_ttl)
         return Resolved(Subject(guest_id, "guest"), token)
 
-    async def me(self, subject: Subject) -> Me:
-        used = await self._deps.quota.usage(subject.id, self._deps.clock.now().date())
-        signed_in = subject.kind == "user"
-        question_limit = self._limits.user_questions if signed_in else self._limits.guest_questions
-        upload_limit = self._limits.user_uploads if signed_in else 0
+    async def me(self, subject: Subject, client_address: str) -> Me:
         return Me(
             kind=subject.kind,
             email=subject.email,
             name=subject.name,
-            quota=Quota(
-                questions_remaining=max(question_limit - used.questions, 0),
-                uploads_remaining=max(upload_limit - used.uploads, 0),
-            ),
+            quota=await self._deps.quota.remaining(subject, client_address),
         )

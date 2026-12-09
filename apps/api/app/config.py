@@ -86,10 +86,16 @@ class Settings(BaseSettings):
     after_login_path: str = "/"
     # Browser writes from any other Origin are refused with 403; no Origin passes.
     allowed_origins: tuple[str, ...] = ("http://localhost:5173",)
-    guest_daily_questions: int = Field(default=5, ge=0)
+    # A guest is counted by cookie and by address; the address allows more, since it may be shared.
+    guest_cookie_daily_limit: int = Field(default=5, ge=0)
+    guest_ip_daily_limit: int = Field(default=30, ge=0)
     user_daily_questions: int = Field(default=30, ge=0)
     user_daily_uploads: int = Field(default=5, ge=0)
     log_json: bool = False
+    # Requests per minute. Auth routes are limited per IP; chat per IP and per cookie.
+    rate_limit_auth_per_ip: int = Field(default=20, gt=0)
+    rate_limit_chat_per_ip: int = Field(default=30, gt=0)
+    rate_limit_chat_per_cookie: int = Field(default=10, gt=0)
     cloudflare_account_id: SecretStr | None = None
     cloudflare_api_token: SecretStr | None = None
     cerebras_api_key: SecretStr | None = None

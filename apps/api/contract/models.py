@@ -8,6 +8,10 @@ from pydantic import BaseModel, Field
 MAX_QUESTION_CHARS = 4000
 MAX_DOCUMENTS = 5
 
+RETRY_AFTER_HEADER = "Retry-After"
+# Every 429 carries this header: whole seconds after which the same request may succeed.
+RETRY_AFTER_DESCRIPTION = "Seconds to wait before trying again"
+
 ApiErrorCode = Literal[
     "invalid_request",
     "unauthorized",

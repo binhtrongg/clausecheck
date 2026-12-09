@@ -9,6 +9,7 @@ from sse_starlette import EventSourceResponse, ServerSentEvent
 from adapters.system_clock import SystemClock
 from contract.mock import scenarios
 from contract.mock.state import (
+    MOCK_RETRY_AFTER_S,
     RETENTION,
     USER,
     ApiError,
@@ -43,6 +44,8 @@ class ListSink:
 def _check(body: ChatRequest, subject: str, state: MockState) -> None:
     if body.question == "mock:busy":
         raise ApiError(409, "conversation_busy")
+    if body.question == "mock:ratelimit":
+        raise ApiError(429, "rate_limited", MOCK_RETRY_AFTER_S)
     if body.document_ids and subject != USER:
         raise ApiError(401, "unauthorized")
     for doc_id in body.document_ids:

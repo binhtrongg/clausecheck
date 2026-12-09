@@ -4,6 +4,7 @@ import asyncio
 from datetime import UTC, date, datetime
 
 from app.composition.storage import Repositories
+from ports.daily_cost import DailyCost
 from ports.feedback_repository import Feedback
 from ports.quota_repository import QuotaUsage
 from ports.run_log import RunRecord
@@ -51,3 +52,13 @@ async def test_a_new_rating_replaces_the_old_one(repositories: Repositories) -> 
     await repositories.feedback.save(Feedback("r1", "s", "down", NOW))
     assert await repositories.feedback.get("r1") == Feedback("r1", "s", "down", NOW)
     assert await repositories.feedback.get("missing") is None
+
+
+async def test_daily_cost_adds_up_per_day_without_losing_concurrent_additions(
+    repositories: Repositories,
+) -> None:
+    costs = repositories.daily_cost
+    await asyncio.gather(*(costs.add(DAY, DailyCost(0.5, 2.0)) for _ in range(8)))
+    assert await costs.get(DAY) == DailyCost(4.0, 16.0)
+    assert await costs.get(date(2026, 12, 10)) == DailyCost()
+    assert await costs.add(DAY, DailyCost(1.0, 0.0)) == DailyCost(5.0, 16.0)

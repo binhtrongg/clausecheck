@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator
 
 import httpx
 import pytest
-from pydantic import TypeAdapter
+from pydantic import BaseModel, Field, TypeAdapter
 
 from contract.export import OUTPUT_DIR, openapi_document, render, type_schema
 from contract.mock.app import create_mock_app
@@ -140,3 +140,48 @@ async def test_header_switches_subject_and_a_bad_file_fails(client: httpx.AsyncC
 async def test_busy_conversation_is_refused_before_the_stream(client: httpx.AsyncClient) -> None:
     response = await client.post("/api/chat", json={"question": "mock:busy"})
     assert (response.status_code, response.json()["code"]) == (409, "conversation_busy")
+
+
+class _HeaderDoc(BaseModel):
+    header_schema: dict[str, str | int] = Field(alias="schema")
+
+
+class _ResponseDoc(BaseModel):
+    headers: dict[str, _HeaderDoc] = {}
+
+
+class _OperationDoc(BaseModel):
+    responses: dict[str, _ResponseDoc] = {}
+
+
+class _OpenApiDoc(BaseModel):
+    paths: dict[str, dict[str, _OperationDoc]]
+
+
+def test_every_429_in_the_contract_declares_retry_after() -> None:
+    document = _OpenApiDoc.model_validate(openapi_document())
+    declared = [
+        (path, method, operation.responses["429"])
+        for path, methods in document.paths.items()
+        for method, operation in methods.items()
+        if "429" in operation.responses
+    ]
+    assert declared, "no 429 found: the check would pass for nothing"
+    for path, method, response in declared:
+        header = response.headers["Retry-After"]
+        assert header.header_schema == {"type": "integer", "minimum": 1}, (path, method)
+
+
+async def test_the_mock_sends_retry_after_with_a_429(client: httpx.AsyncClient) -> None:
+    limited = await client.post("/api/chat", json={"question": "mock:ratelimit"})
+    assert (limited.status_code, limited.json()["code"]) == (429, "rate_limited")
+    assert limited.headers["retry-after"] == "30"
+    await client.get("/api/me", headers={"X-Mock-User": "user"})
+    exhausted = None
+    for _ in range(10):
+        exhausted = await client.post("/api/upload", files=PDF, headers={"X-Mock-User": "user"})
+        if exhausted.status_code == 429:
+            break
+    assert exhausted is not None and exhausted.status_code == 429
+    assert exhausted.json()["code"] == "quota_exceeded"
+    assert int(exhausted.headers["retry-after"]) >= 1

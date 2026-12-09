@@ -5,34 +5,68 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.auth.router import GUEST_COOKIE, SESSION_COOKIE
 from app.chat.router import chat_router
-from app.composition import api_caps, build_auth, build_container, chat_service
+from app.composition import (
+    api_caps,
+    app_secret,
+    build_auth,
+    build_container,
+    build_quota,
+    chat_service,
+)
+from app.composition.container import Container
 from app.config import Settings
 from app.http.errors import register_error_handlers
 from app.http.logging import configure_logging
 from app.http.origin import OriginMiddleware
+from app.http.rate_limit import RateLimitMiddleware, RateRule
 from app.http.request_context import RequestContextMiddleware
+
+
+def _rate_rules(settings: Settings) -> tuple[RateRule, ...]:
+    return (
+        RateRule("/api/auth/", per_ip=settings.rate_limit_auth_per_ip),
+        RateRule(
+            "/api/chat",
+            per_ip=settings.rate_limit_chat_per_ip,
+            per_cookie=settings.rate_limit_chat_per_cookie,
+            cookies=(SESSION_COOKIE, GUEST_COOKIE),
+            methods=("POST",),
+        ),
+    )
+
+
+async def _restore_daily_cost(container: Container) -> None:
+    """Resume today's spending after a restart, so the daily cap cannot be dodged by one."""
+    today = container.clock.now().date()
+    total = await container.repositories.daily_cost.get(today)
+    container.meter.restore_day(today, total.usd, total.neurons)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     if settings.log_json:
         configure_logging()
-    container = build_container(settings, api_caps(settings))
+    container = build_container(settings, api_caps(settings), persist_ledger=False)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        await _restore_daily_cost(container)
         yield
         await container.repositories.close()
 
     app = FastAPI(title="Labour law assistant API", version="0.1.0", lifespan=lifespan)
     app.state.container = container
-    stores = (container.repositories.users, container.repositories.quota)
-    auth = build_auth(settings, container.clock, container.identity, stores)
+    secret = app_secret(settings)
+    quota = build_quota(settings, container.clock, container.repositories.quota, secret)
+    parts = (container.repositories.users, quota, secret)
+    auth = build_auth(settings, container.clock, container.identity, parts)
     app.include_router(auth.router)
-    app.include_router(chat_router(chat_service(container)))
+    app.include_router(chat_router(chat_service(container, quota), auth.current_subject))
     register_error_handlers(app)
     # The last one added is the outermost: ids and logs cover refused requests too.
+    app.add_middleware(RateLimitMiddleware, rules=_rate_rules(settings))
     app.add_middleware(OriginMiddleware, allowed_origins=settings.allowed_origins)
     app.add_middleware(RequestContextMiddleware)
 

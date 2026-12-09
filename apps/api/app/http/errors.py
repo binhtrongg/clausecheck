@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.http.request_context import current_request_id
-from contract.models import ApiErrorCode, ErrorBody
+from contract.models import RETRY_AFTER_HEADER, ApiErrorCode, ErrorBody
 
 NOT_FOUND = 404
 UNPROCESSABLE = 422
@@ -20,9 +20,10 @@ class ApiError(Exception):
         self.code = code
 
 
-def error_response(status: int, code: ApiErrorCode) -> JSONResponse:
+def error_response(status: int, code: ApiErrorCode, retry_after: int | None = None) -> JSONResponse:
     body = ErrorBody(code=code, request_id=current_request_id())
-    return JSONResponse(body.model_dump(), status_code=status)
+    headers = {RETRY_AFTER_HEADER: str(retry_after)} if retry_after is not None else None
+    return JSONResponse(body.model_dump(), status_code=status, headers=headers)
 
 
 async def _api_error(request: Request, exc: Exception) -> JSONResponse:

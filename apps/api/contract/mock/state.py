@@ -7,8 +7,17 @@ from typing import Annotated
 
 from fastapi import Cookie, Depends, Header, Request
 
-from contract.models import ApiErrorCode, Conversation, Document, ErrorBody
+from contract.models import (
+    RETRY_AFTER_DESCRIPTION,
+    RETRY_AFTER_HEADER,
+    ApiErrorCode,
+    Conversation,
+    Document,
+    ErrorBody,
+)
 
+TOO_MANY_REQUESTS = 429
+MOCK_RETRY_AFTER_S = 30
 SESSION_COOKIE = "mock_session"
 SUBJECT_HEADER = "X-Mock-User"
 USER = "user"
@@ -17,10 +26,13 @@ RETENTION = {GUEST: timedelta(days=7), USER: timedelta(days=30)}
 
 
 class ApiError(Exception):
-    def __init__(self, status: int, code: ApiErrorCode) -> None:
+    def __init__(self, status: int, code: ApiErrorCode, retry_after: int | None = None) -> None:
         super().__init__(code)
+        if status == TOO_MANY_REQUESTS and retry_after is None:
+            raise ValueError("a 429 must say when to retry")
         self.status = status
         self.code = code
+        self.retry_after = retry_after
 
 
 @dataclass
@@ -47,7 +59,18 @@ def get_state(request: Request) -> MockState:
 
 
 def error_responses(*statuses: int) -> dict[int | str, dict[str, object]]:
-    return {status: {"model": ErrorBody} for status in statuses}
+    retry_header = {
+        RETRY_AFTER_HEADER: {
+            "description": RETRY_AFTER_DESCRIPTION,
+            "schema": {"type": "integer", "minimum": 1},
+        }
+    }
+    return {
+        status: {"model": ErrorBody, "headers": retry_header}
+        if status == TOO_MANY_REQUESTS
+        else {"model": ErrorBody}
+        for status in statuses
+    }
 
 
 def get_subject(
