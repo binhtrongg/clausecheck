@@ -6,6 +6,7 @@ from dataclasses import dataclass, replace
 
 from agent.agentic import AgenticSearch, SearchOutcome
 from agent.amendments import AmendmentNotice, PendingAmendments
+from agent.attachments import AttachmentText
 from agent.citations import Citation, find_citations
 from agent.prompts import CITATION_REMINDER, REFUSAL_PREFIX, SYSTEM_PROMPT, user_prompt
 from agent.rewrite import QueryRewriter
@@ -81,15 +82,16 @@ class AnswerPipeline:
         emitter: RunEmitter,
         history: Sequence[ChatMessage] = (),
         restore: Callable[[str], str] | None = None,
+        attachments: Sequence[AttachmentText] = (),
     ) -> Answer:
         await emitter.run_start()
         if self.agent is None:
             # Only retrieval sees the rewritten query; the answer is about the user's own words.
             query = await self._rewrite(question, emitter)
             articles = await self._retrieve(query, emitter)
-            answer = await self._generate(question, articles, history)
+            answer = await self._generate(question, articles, history, (), attachments)
         else:
-            answer = await self._answer_with(self.agent, question, emitter, history)
+            answer = await self._answer_with(self.agent, question, emitter, history, attachments)
         await self._publish(answer, emitter, restore)
         await emitter.run_stop(answer.usage)
         return answer
@@ -100,9 +102,12 @@ class AnswerPipeline:
         question: str,
         emitter: RunEmitter,
         history: Sequence[ChatMessage],
+        attachments: Sequence[AttachmentText],
     ) -> Answer:
         found = await agent.search(question, emitter)
-        answer = await self._generate(question, list(found.articles), history, found.calculations)
+        answer = await self._generate(
+            question, list(found.articles), history, found.calculations, attachments
+        )
         usage = Usage(
             input_tokens=answer.usage.input_tokens + found.input_tokens,
             output_tokens=answer.usage.output_tokens + found.output_tokens,
@@ -132,15 +137,15 @@ class AnswerPipeline:
         articles: list[RetrievedArticle],
         history: Sequence[ChatMessage],
         calculations: Sequence[str] = (),
+        attachments: Sequence[AttachmentText] = (),
     ) -> Answer:
         # Earlier turns only give context to the wording; the laws come from this turn's search.
         notices = self._notices(articles)
+        prompt = user_prompt(question, articles, notices, calculations, attachments)
         messages = [
             ChatMessage(role="system", content=SYSTEM_PROMPT),
             *history,
-            ChatMessage(
-                role="user", content=user_prompt(question, articles, notices, calculations)
-            ),
+            ChatMessage(role="user", content=prompt),
         ]
         response = await self._llm.complete(messages)
         draft = _draft(response.text, articles)

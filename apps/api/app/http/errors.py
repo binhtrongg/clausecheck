@@ -8,6 +8,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.conversation.errors import ConversationBusyError, ConversationNotFoundError
 from app.feedback.errors import RunNotFoundError
 from app.http.request_context import current_request_id
+from app.upload.errors import AttachmentsTooLargeError, DocumentNotFoundError, DocumentNotReadyError
 from contract.models import RETRY_AFTER_HEADER, ApiErrorCode, ErrorBody
 from ports.conversation_repository import InvalidCursorError
 
@@ -18,10 +19,11 @@ SERVER_ERROR = 500
 
 
 class ApiError(Exception):
-    def __init__(self, status: int, code: ApiErrorCode) -> None:
+    def __init__(self, status: int, code: ApiErrorCode, retry_after: int | None = None) -> None:
         super().__init__(code)
         self.status = status
         self.code = code
+        self.retry_after = retry_after
 
 
 def error_response(status: int, code: ApiErrorCode, retry_after: int | None = None) -> JSONResponse:
@@ -32,7 +34,7 @@ def error_response(status: int, code: ApiErrorCode, retry_after: int | None = No
 
 async def _api_error(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, ApiError)  # registered for ApiError only
-    return error_response(exc.status, exc.code)
+    return error_response(exc.status, exc.code, exc.retry_after)
 
 
 async def _invalid(request: Request, exc: Exception) -> JSONResponse:
@@ -45,6 +47,10 @@ async def _not_found(request: Request, exc: Exception) -> JSONResponse:
 
 async def _busy(request: Request, exc: Exception) -> JSONResponse:
     return error_response(CONFLICT, "conversation_busy")
+
+
+async def _document_not_ready(request: Request, exc: Exception) -> JSONResponse:
+    return error_response(CONFLICT, "document_not_ready")
 
 
 async def _http_error(request: Request, exc: Exception) -> JSONResponse:
@@ -65,5 +71,8 @@ def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(ConversationNotFoundError, _not_found)
     app.add_exception_handler(RunNotFoundError, _not_found)
     app.add_exception_handler(ConversationBusyError, _busy)
+    app.add_exception_handler(DocumentNotFoundError, _not_found)
+    app.add_exception_handler(DocumentNotReadyError, _document_not_ready)
+    app.add_exception_handler(AttachmentsTooLargeError, _invalid)
     app.add_exception_handler(StarletteHTTPException, _http_error)
     app.add_exception_handler(Exception, _unexpected)

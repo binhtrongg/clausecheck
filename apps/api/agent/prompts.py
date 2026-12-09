@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 
 from agent.amendments import AmendmentNotice
+from agent.attachments import AttachmentText, attachments_block
 from retrieval.search import RetrievedArticle
 
 PROMPT_VERSION = "answer-v1"
@@ -38,6 +39,7 @@ def user_prompt(
     articles: Sequence[RetrievedArticle],
     notices: Sequence[AmendmentNotice] = (),
     calculations: Sequence[str] = (),
+    attachments: Sequence[AttachmentText] = (),
 ) -> str:
     context = "\n\n".join(chunk.text for article in articles for chunk in article.chunks)
     prompt = f"Căn cứ:\n{context}"
@@ -46,4 +48,6 @@ def user_prompt(
     if notices:
         lines = "\n".join(f"- {notice.text}" for notice in notices)
         prompt += f"\n\n{AMENDMENT_HEADER}\n{lines}"
+    if attachments:
+        prompt += "\n\n" + attachments_block(attachments)
     return f"{prompt}\n\nCâu hỏi: {question}"
