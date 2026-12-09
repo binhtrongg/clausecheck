@@ -1,0 +1,102 @@
+id: 1
+event: run_start
+data: {"v":1,"run_id":"r_long","seq":1,"ts":"2026-01-01T00:00:00Z","type":"run_start","conversation_id":"c_long"}
+
+id: 2
+event: quota_update
+data: {"v":1,"run_id":"r_long","seq":2,"ts":"2026-01-01T00:00:00Z","type":"quota_update","remaining":19}
+
+id: 3
+event: block_start
+data: {"v":1,"run_id":"r_long","seq":3,"ts":"2026-01-01T00:00:00Z","type":"block_start","id":"b1","parent_id":null,"block":{"type":"step","kind":"search_law","label":"Đang tìm điều luật"}}
+
+id: 4
+event: block_delta
+data: {"v":1,"run_id":"r_long","seq":4,"ts":"2026-01-01T00:00:00Z","type":"block_delta","id":"b1","delta":{"type":"status","text":"tìm được 1 điều"}}
+
+: ping - 2026-01-01 00:00:00+00:00
+
+id: 5
+event: block_stop
+data: {"v":1,"run_id":"r_long","seq":5,"ts":"2026-01-01T00:00:00Z","type":"block_stop","id":"b1"}
+
+id: 6
+event: block_start
+data: {"v":1,"run_id":"r_long","seq":6,"ts":"2026-01-01T00:00:00Z","type":"block_start","id":"b2","parent_id":null,"block":{"type":"text"}}
+
+id: 7
+event: block_delta
+data: {"v":1,"run_id":"r_long","seq":7,"ts":"2026-01-01T00:00:00Z","type":"block_delta","id":"b2","delta":{"type":"text_delta","text":"Đoạn 1. "}}
+
+id: 8
+event: block_delta
+data: {"v":1,"run_id":"r_long","seq":8,"ts":"2026-01-01T00:00:00Z","type":"block_delta","id":"b2","delta":{"type":"text_delta","text":"Đoạn 2. "}}
+
+: ping - 2026-01-01 00:00:00+00:00
+
+id: 9
+event: block_delta
+data: {"v":1,"run_id":"r_long","seq":9,"ts":"2026-01-01T00:00:00Z","type":"block_delta","id":"b2","delta":{"type":"text_delta","text":"Đoạn 3. "}}
+
+id: 10
+event: block_delta
+data: {"v":1,"run_id":"r_long","seq":10,"ts":"2026-01-01T00:00:00Z","type":"block_delta","id":"b2","delta":{"type":"text_delta","text":"Đoạn 4. "}}
+
+id: 11
+event: block_delta
+data: {"v":1,"run_id":"r_long","seq":11,"ts":"2026-01-01T00:00:00Z","type":"block_delta","id":"b2","delta":{"type":"text_delta","text":"Đoạn 5. "}}
+
+id: 12
+event: block_delta
+data: {"v":1,"run_id":"r_long","seq":12,"ts":"2026-01-01T00:00:00Z","type":"block_delta","id":"b2","delta":{"type":"text_delta","text":"Đoạn 6. "}}
+
+: ping - 2026-01-01 00:00:00+00:00
+
+id: 13
+event: block_delta
+data: {"v":1,"run_id":"r_long","seq":13,"ts":"2026-01-01T00:00:00Z","type":"block_delta","id":"b2","delta":{"type":"text_delta","text":"Đoạn 7. "}}
+
+id: 14
+event: block_delta
+data: {"v":1,"run_id":"r_long","seq":14,"ts":"2026-01-01T00:00:00Z","type":"block_delta","id":"b2","delta":{"type":"text_delta","text":"Đoạn 8. "}}
+
+id: 15
+event: block_delta
+data: {"v":1,"run_id":"r_long","seq":15,"ts":"2026-01-01T00:00:00Z","type":"block_delta","id":"b2","delta":{"type":"text_delta","text":"Đoạn 9. "}}
+
+id: 16
+event: block_delta
+data: {"v":1,"run_id":"r_long","seq":16,"ts":"2026-01-01T00:00:00Z","type":"block_delta","id":"b2","delta":{"type":"text_delta","text":"Đoạn 10. "}}
+
+: ping - 2026-01-01 00:00:00+00:00
+
+id: 17
+event: block_delta
+data: {"v":1,"run_id":"r_long","seq":17,"ts":"2026-01-01T00:00:00Z","type":"block_delta","id":"b2","delta":{"type":"text_delta","text":"Đoạn 11. "}}
+
+id: 18
+event: block_delta
+data: {"v":1,"run_id":"r_long","seq":18,"ts":"2026-01-01T00:00:00Z","type":"block_delta","id":"b2","delta":{"type":"text_delta","text":"Đoạn 12. "}}
+
+id: 19
+event: block_stop
+data: {"v":1,"run_id":"r_long","seq":19,"ts":"2026-01-01T00:00:00Z","type":"block_stop","id":"b2"}
+
+id: 20
+event: block_start
+data: {"v":1,"run_id":"r_long","seq":20,"ts":"2026-01-01T00:00:00Z","type":"block_start","id":"b3","parent_id":null,"block":{"type":"citation","law_id":"lao-dong-2019","article_no":25,"clause_no":null}}
+
+: ping - 2026-01-01 00:00:00+00:00
+
+id: 21
+event: block_stop
+data: {"v":1,"run_id":"r_long","seq":21,"ts":"2026-01-01T00:00:00Z","type":"block_stop","id":"b3"}
+
+id: 22
+event: run_delta
+data: {"v":1,"run_id":"r_long","seq":22,"ts":"2026-01-01T00:00:00Z","type":"run_delta","usage":{"input_tokens":100,"output_tokens":40},"stop_reason":"end_turn"}
+
+id: 23
+event: run_stop
+data: {"v":1,"run_id":"r_long","seq":23,"ts":"2026-01-01T00:00:00Z","type":"run_stop"}
+

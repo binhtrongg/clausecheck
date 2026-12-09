@@ -1,0 +1,8 @@
+id: 1
+event: run_start
+data: {"v":1,"run_id":"r_quota","seq":1,"ts":"2026-01-01T00:00:00Z","type":"run_start","conversation_id":null}
+
+id: 2
+event: error
+data: {"v":1,"run_id":"r_quota","seq":2,"ts":"2026-01-01T00:00:00Z","type":"error","code":"quota_exceeded","message":"Bạn đã hết lượt hỏi trong hôm nay.","retryable":false}
+

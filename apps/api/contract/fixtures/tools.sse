@@ -1,0 +1,64 @@
+id: 1
+event: run_start
+data: {"v":1,"run_id":"r_tools","seq":1,"ts":"2026-01-01T00:00:00Z","type":"run_start","conversation_id":"c_tools"}
+
+id: 2
+event: quota_update
+data: {"v":1,"run_id":"r_tools","seq":2,"ts":"2026-01-01T00:00:00Z","type":"quota_update","remaining":19}
+
+id: 3
+event: block_start
+data: {"v":1,"run_id":"r_tools","seq":3,"ts":"2026-01-01T00:00:00Z","type":"block_start","id":"b1","parent_id":null,"block":{"type":"subagent","label":"Đang kiểm tra điều khoản thử việc"}}
+
+id: 4
+event: block_start
+data: {"v":1,"run_id":"r_tools","seq":4,"ts":"2026-01-01T00:00:00Z","type":"block_start","id":"b2","parent_id":"b1","block":{"type":"tool_call","kind":"get_article","label":"Đọc Điều 25"}}
+
+id: 5
+event: block_delta
+data: {"v":1,"run_id":"r_tools","seq":5,"ts":"2026-01-01T00:00:00Z","type":"block_delta","id":"b2","delta":{"type":"args_delta","text":"{\"article_no\": 25}"}}
+
+id: 6
+event: block_delta
+data: {"v":1,"run_id":"r_tools","seq":6,"ts":"2026-01-01T00:00:00Z","type":"block_delta","id":"b2","delta":{"type":"status","text":"đã đọc Điều 25"}}
+
+id: 7
+event: block_stop
+data: {"v":1,"run_id":"r_tools","seq":7,"ts":"2026-01-01T00:00:00Z","type":"block_stop","id":"b2"}
+
+id: 8
+event: block_stop
+data: {"v":1,"run_id":"r_tools","seq":8,"ts":"2026-01-01T00:00:00Z","type":"block_stop","id":"b1"}
+
+id: 9
+event: block_start
+data: {"v":1,"run_id":"r_tools","seq":9,"ts":"2026-01-01T00:00:00Z","type":"block_start","id":"b3","parent_id":null,"block":{"type":"text"}}
+
+id: 10
+event: block_delta
+data: {"v":1,"run_id":"r_tools","seq":10,"ts":"2026-01-01T00:00:00Z","type":"block_delta","id":"b3","delta":{"type":"text_delta","text":"Đây là câu trả lời giả để dựng giao diện. "}}
+
+id: 11
+event: block_delta
+data: {"v":1,"run_id":"r_tools","seq":11,"ts":"2026-01-01T00:00:00Z","type":"block_delta","id":"b3","delta":{"type":"text_delta","text":"Thời gian thử việc xem [Điều 25]."}}
+
+id: 12
+event: block_stop
+data: {"v":1,"run_id":"r_tools","seq":12,"ts":"2026-01-01T00:00:00Z","type":"block_stop","id":"b3"}
+
+id: 13
+event: block_start
+data: {"v":1,"run_id":"r_tools","seq":13,"ts":"2026-01-01T00:00:00Z","type":"block_start","id":"b4","parent_id":null,"block":{"type":"citation","law_id":"lao-dong-2019","article_no":25,"clause_no":null}}
+
+id: 14
+event: block_stop
+data: {"v":1,"run_id":"r_tools","seq":14,"ts":"2026-01-01T00:00:00Z","type":"block_stop","id":"b4"}
+
+id: 15
+event: run_delta
+data: {"v":1,"run_id":"r_tools","seq":15,"ts":"2026-01-01T00:00:00Z","type":"run_delta","usage":{"input_tokens":100,"output_tokens":40},"stop_reason":"end_turn"}
+
+id: 16
+event: run_stop
+data: {"v":1,"run_id":"r_tools","seq":16,"ts":"2026-01-01T00:00:00Z","type":"run_stop"}
+

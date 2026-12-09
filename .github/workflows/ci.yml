@@ -43,6 +43,8 @@ jobs:
           cache-dependency-path: apps/web/pnpm-lock.yaml
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Generated types are up to date
+        run: pnpm gen:types && git diff --exit-code src/api
       - name: Typecheck
         run: pnpm typecheck
       - name: Lint

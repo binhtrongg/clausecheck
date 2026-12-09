@@ -19,6 +19,7 @@ dev = [
     "pdfplumber>=0.11.11",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
+    "python-multipart>=0.0.34",
     "ruff>=0.17.6",
 ]
 experiments = [
@@ -35,7 +36,7 @@ select = ["E", "F", "I", "B", "UP", "ASYNC", "SIM"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["app", "ports", "adapters", "agent", "ingestion", "events", "retrieval", "tests", "../../eval"]
+files = ["app", "ports", "adapters", "agent", "ingestion", "events", "retrieval", "contract", "tests", "../../eval"]
 mypy_path = "../../scripts:../.."
 explicit_package_bases = true
 

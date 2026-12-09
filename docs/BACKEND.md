@@ -80,7 +80,7 @@ Mỗi cổng có contract test chung. Danh sách này đã có trong `DESIGN.md`
 
 **Vòng đời lượt chat.** `ChatService`: kiểm quota -> tạo `run_id` -> chạy pipeline -> ghi `RunLog` (kể cả khi lỗi hoặc client ngắt). Router chỉ bọc SSE.
 
-**Lỗi.** Một chỗ ánh xạ lỗi miền sang HTTP và sang mã sự kiện: `unauthorized`, `forbidden`, `quota_exceeded`, `budget_exceeded`, `upstream_error`, `internal_error`. Lỗi trước khi mở stream trả HTTP status; sau khi mở thì phát sự kiện. Sự kiện lỗi tên là `error`. `budget_exceeded` có `retryable=false`. Hết lượt: mở stream và phát `error` mã `quota_exceeded`. `conversation_busy` (409) và hội thoại không thuộc mình (404) trả bằng HTTP status trước khi mở stream.
+**Lỗi.** Một chỗ ánh xạ lỗi miền sang HTTP hoặc sang sự kiện. Với `POST /api/chat`, lỗi **trước khi mở stream** chỉ gồm HTTP 401, 404, 409 (`conversation_busy`, `document_not_ready`), 422 và 429. Mọi lỗi còn lại phát trong stream bằng sự kiện `error` (`code`, `message` tiếng Việt, `retryable`), gồm `quota_exceeded`, `input_blocked`, `budget_exceeded` (`retryable=false`), `upstream_error`, `internal_error`. Endpoint khác dùng HTTP status (upload thêm 413, 415).
 
 **Auth.** JWT HS256 trong cookie `HttpOnly`, `Secure`, `SameSite=Lax`; endpoint ghi kiểm thêm `Origin`. OAuth kiểm `state` (lưu trong cookie ngắn hạn) và dùng PKCE nếu thư viện hỗ trợ **[kiểm tra khi chọn thư viện]**.
 
@@ -99,7 +99,7 @@ Mỗi cổng có contract test chung. Danh sách này đã có trong `DESIGN.md`
 - Không có `conversation_id` thì server tạo mới và trả id trong `run_start`.
 - Chủ sở hữu là `Subject`. Id không tồn tại và id của người khác đều trả 404.
 - Một lượt chạy mỗi hội thoại: chiếm `active_run_id` bằng một câu `UPDATE ... WHERE active_run_id IS NULL`; không chiếm được thì 409 `conversation_busy`. Lúc khởi động xóa các khóa cũ.
-- Lưu tin người dùng khi bắt đầu, tin trả lời khi kết thúc: `complete`; `cancelled` khi client ngắt; `partial` khi lỗi sau khi đã có chữ. Hủy mà chưa có chữ vẫn lưu tin rỗng `cancelled`. Việc ghi và nhả khóa phải chạy xong cả khi task bị hủy.
+- Lưu tin người dùng khi bắt đầu, tin trả lời khi kết thúc: `complete`; `cancelled` khi client ngắt; `partial` khi lỗi sau khi đã có chữ; `error` khi lỗi trước khi có chữ. Lượt bị từ chối trước khi chạy agent (hết lượt, guard chặn) không lưu. Tin trả lời kèm `citations` là tham chiếu `{law_id, article_no, clause_no}`, không lưu nguyên văn. Hủy mà chưa có chữ vẫn lưu tin rỗng `cancelled`. Việc ghi và nhả khóa phải chạy xong cả khi task bị hủy.
 - Đồ thị LangGraph biên dịch **không có checkpointer**. Bảng `messages` là nguồn duy nhất: `ChatService` nạp N tin gần nhất trong ngân sách token (cả hai lấy từ cấu hình) rồi truyền vào pipeline.
 - Task định kỳ xóa hội thoại không hoạt động quá 7 ngày (khách) hoặc 30 ngày (người đăng nhập), tính từ hoạt động cuối; hai giá trị lấy từ cấu hình. `DELETE` xóa hội thoại và tin nhắn ngay; `runs` giữ lại vì không có nội dung.
 
@@ -132,7 +132,7 @@ Chưa làm: microservice, event bus, framework DI, CQRS, repository tổng quát
 
 1. Sửa lỗi ở mục 1: trần chi phí, mã lỗi, hai volume trong compose.
 2. Hợp đồng OpenAPI, kiểu TypeScript sinh ra, server giả cho auth, `/api/me`, upload, docs, feedback, conversations, laws (gồm `conversation_id` của chat và các mã lỗi).
-3. Postgres, Alembic, `RunLog`; tách `composition/` và `chat/`; `http/` (lỗi, `request_id`, log).
+3. Postgres, Alembic, `RunLog`; tách `composition/` và `chat/`; `http/` (lỗi, `request_id`, log), gồm ánh xạ lỗi sang HTTP status cho lỗi trước khi mở stream (401, 404, 409, 422, 429); `quota_exceeded` và `input_blocked` phát trong stream.
 4. `auth`.
 5. Quota và rate limit.
 6. `conversation`.

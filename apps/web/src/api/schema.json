@@ -1,0 +1,1098 @@
+{
+  "$defs": {
+    "ArgsDelta": {
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "type": {
+          "const": "args_delta",
+          "default": "args_delta",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "type"
+      ],
+      "title": "ArgsDelta",
+      "type": "object"
+    },
+    "Article": {
+      "properties": {
+        "article_no": {
+          "type": "integer"
+        },
+        "chapter": {
+          "type": "string"
+        },
+        "clauses": {
+          "items": {
+            "$ref": "#/$defs/Clause"
+          },
+          "type": "array"
+        },
+        "law_id": {
+          "type": "string"
+        },
+        "section": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "text": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "law_id",
+        "article_no",
+        "title",
+        "chapter",
+        "section",
+        "text",
+        "clauses"
+      ],
+      "title": "Article",
+      "type": "object"
+    },
+    "BlockDelta": {
+      "properties": {
+        "delta": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/TextDelta"
+            },
+            {
+              "$ref": "#/$defs/StatusDelta"
+            },
+            {
+              "$ref": "#/$defs/ArgsDelta"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "seq": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "ts": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "type": {
+          "const": "block_delta",
+          "default": "block_delta",
+          "type": "string"
+        },
+        "v": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "run_id",
+        "seq",
+        "ts",
+        "id",
+        "delta",
+        "v",
+        "type"
+      ],
+      "title": "BlockDelta",
+      "type": "object"
+    },
+    "BlockStart": {
+      "properties": {
+        "block": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/StepBlock"
+            },
+            {
+              "$ref": "#/$defs/ToolCallBlock"
+            },
+            {
+              "$ref": "#/$defs/SubagentBlock"
+            },
+            {
+              "$ref": "#/$defs/TextBlock"
+            },
+            {
+              "$ref": "#/$defs/CitationBlock"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "parent_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "seq": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "ts": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "type": {
+          "const": "block_start",
+          "default": "block_start",
+          "type": "string"
+        },
+        "v": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "run_id",
+        "seq",
+        "ts",
+        "id",
+        "block",
+        "v",
+        "type"
+      ],
+      "title": "BlockStart",
+      "type": "object"
+    },
+    "BlockStop": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "seq": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "ts": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "type": {
+          "const": "block_stop",
+          "default": "block_stop",
+          "type": "string"
+        },
+        "v": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "run_id",
+        "seq",
+        "ts",
+        "id",
+        "v",
+        "type"
+      ],
+      "title": "BlockStop",
+      "type": "object"
+    },
+    "Body_upload_api_upload_post": {
+      "properties": {
+        "file": {
+          "contentMediaType": "application/octet-stream",
+          "format": "binary",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file"
+      ],
+      "title": "Body_upload_api_upload_post",
+      "type": "object"
+    },
+    "ChatRequest": {
+      "properties": {
+        "conversation_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "document_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5,
+          "type": "array"
+        },
+        "law_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "question": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "question"
+      ],
+      "title": "ChatRequest",
+      "type": "object"
+    },
+    "Citation": {
+      "description": "A reference only; the text is read from the laws endpoint.",
+      "properties": {
+        "article_no": {
+          "type": "integer"
+        },
+        "clause_no": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "law_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "law_id",
+        "article_no",
+        "clause_no"
+      ],
+      "title": "Citation",
+      "type": "object"
+    },
+    "CitationBlock": {
+      "properties": {
+        "article_no": {
+          "type": "integer"
+        },
+        "clause_no": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "law_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "citation",
+          "default": "citation",
+          "type": "string"
+        }
+      },
+      "required": [
+        "law_id",
+        "article_no",
+        "type"
+      ],
+      "title": "CitationBlock",
+      "type": "object"
+    },
+    "Clause": {
+      "properties": {
+        "clause_no": {
+          "type": "string"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/$defs/Point"
+          },
+          "type": "array"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "clause_no",
+        "text",
+        "points"
+      ],
+      "title": "Clause",
+      "type": "object"
+    },
+    "Conversation": {
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "messages": {
+          "items": {
+            "$ref": "#/$defs/Message"
+          },
+          "type": "array"
+        },
+        "preview": {
+          "type": "string"
+        },
+        "running": {
+          "type": "boolean"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "preview",
+        "created_at",
+        "updated_at",
+        "expires_at",
+        "running",
+        "messages"
+      ],
+      "title": "Conversation",
+      "type": "object"
+    },
+    "ConversationList": {
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/ConversationSummary"
+          },
+          "type": "array"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "title": "ConversationList",
+      "type": "object"
+    },
+    "ConversationSummary": {
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "preview": {
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "preview",
+        "created_at",
+        "updated_at",
+        "expires_at"
+      ],
+      "title": "ConversationSummary",
+      "type": "object"
+    },
+    "Document": {
+      "properties": {
+        "doc_id": {
+          "type": "string"
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "enum": [
+                "unsupported_file",
+                "input_blocked",
+                "ocr_failed",
+                "internal_error"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expires_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "filename": {
+          "type": "string"
+        },
+        "pages": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pages_done": {
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "ready",
+            "failed"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "doc_id",
+        "filename",
+        "status",
+        "pages",
+        "pages_done",
+        "error_code",
+        "expires_at"
+      ],
+      "title": "Document",
+      "type": "object"
+    },
+    "ErrorBody": {
+      "properties": {
+        "code": {
+          "enum": [
+            "invalid_request",
+            "unauthorized",
+            "forbidden",
+            "not_found",
+            "conversation_busy",
+            "document_not_ready",
+            "payload_too_large",
+            "unsupported_file",
+            "input_blocked",
+            "rate_limited",
+            "quota_exceeded",
+            "internal_error"
+          ],
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "request_id"
+      ],
+      "title": "ErrorBody",
+      "type": "object"
+    },
+    "ErrorEvent": {
+      "properties": {
+        "code": {
+          "enum": [
+            "upstream_error",
+            "internal_error",
+            "budget_exceeded",
+            "quota_exceeded",
+            "input_blocked"
+          ],
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "seq": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "ts": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "type": {
+          "const": "error",
+          "default": "error",
+          "type": "string"
+        },
+        "v": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "run_id",
+        "seq",
+        "ts",
+        "code",
+        "message",
+        "retryable",
+        "v",
+        "type"
+      ],
+      "title": "ErrorEvent",
+      "type": "object"
+    },
+    "Event": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/RunStart"
+        },
+        {
+          "$ref": "#/$defs/BlockStart"
+        },
+        {
+          "$ref": "#/$defs/BlockDelta"
+        },
+        {
+          "$ref": "#/$defs/BlockStop"
+        },
+        {
+          "$ref": "#/$defs/QuotaUpdate"
+        },
+        {
+          "$ref": "#/$defs/RunDelta"
+        },
+        {
+          "$ref": "#/$defs/RunStop"
+        },
+        {
+          "$ref": "#/$defs/ErrorEvent"
+        }
+      ]
+    },
+    "FeedbackRequest": {
+      "properties": {
+        "run_id": {
+          "type": "string"
+        },
+        "value": {
+          "enum": [
+            "up",
+            "down"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "value"
+      ],
+      "title": "FeedbackRequest",
+      "type": "object"
+    },
+    "Me": {
+      "properties": {
+        "email": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "enum": [
+            "guest",
+            "user"
+          ],
+          "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quota": {
+          "$ref": "#/$defs/Quota"
+        }
+      },
+      "required": [
+        "kind",
+        "email",
+        "name",
+        "quota"
+      ],
+      "title": "Me",
+      "type": "object"
+    },
+    "Message": {
+      "properties": {
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/Citation"
+          },
+          "type": "array"
+        },
+        "content": {
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "user",
+            "assistant"
+          ],
+          "type": "string"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "complete",
+            "partial",
+            "cancelled",
+            "error"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "run_id",
+        "role",
+        "content",
+        "status",
+        "citations",
+        "created_at"
+      ],
+      "title": "Message",
+      "type": "object"
+    },
+    "Point": {
+      "properties": {
+        "letter": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "letter",
+        "text"
+      ],
+      "title": "Point",
+      "type": "object"
+    },
+    "Quota": {
+      "properties": {
+        "questions_remaining": {
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "uploads_remaining": {
+          "minimum": 0.0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "questions_remaining",
+        "uploads_remaining"
+      ],
+      "title": "Quota",
+      "type": "object"
+    },
+    "QuotaUpdate": {
+      "properties": {
+        "remaining": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "seq": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "ts": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "type": {
+          "const": "quota_update",
+          "default": "quota_update",
+          "type": "string"
+        },
+        "v": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "run_id",
+        "seq",
+        "ts",
+        "remaining",
+        "v",
+        "type"
+      ],
+      "title": "QuotaUpdate",
+      "type": "object"
+    },
+    "RunDelta": {
+      "properties": {
+        "run_id": {
+          "type": "string"
+        },
+        "seq": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "stop_reason": {
+          "const": "end_turn",
+          "type": "string"
+        },
+        "ts": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "type": {
+          "const": "run_delta",
+          "default": "run_delta",
+          "type": "string"
+        },
+        "usage": {
+          "$ref": "#/$defs/Usage"
+        },
+        "v": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "run_id",
+        "seq",
+        "ts",
+        "usage",
+        "stop_reason",
+        "v",
+        "type"
+      ],
+      "title": "RunDelta",
+      "type": "object"
+    },
+    "RunStart": {
+      "properties": {
+        "conversation_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "seq": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "ts": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "type": {
+          "const": "run_start",
+          "default": "run_start",
+          "type": "string"
+        },
+        "v": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "run_id",
+        "seq",
+        "ts",
+        "v",
+        "type"
+      ],
+      "title": "RunStart",
+      "type": "object"
+    },
+    "RunStop": {
+      "properties": {
+        "run_id": {
+          "type": "string"
+        },
+        "seq": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "ts": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "type": {
+          "const": "run_stop",
+          "default": "run_stop",
+          "type": "string"
+        },
+        "v": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "run_id",
+        "seq",
+        "ts",
+        "v",
+        "type"
+      ],
+      "title": "RunStop",
+      "type": "object"
+    },
+    "StatusDelta": {
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "type": {
+          "const": "status",
+          "default": "status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "type"
+      ],
+      "title": "StatusDelta",
+      "type": "object"
+    },
+    "StepBlock": {
+      "properties": {
+        "kind": {
+          "enum": [
+            "guard",
+            "rewrite_query",
+            "plan",
+            "search_law",
+            "get_article",
+            "search_attachment",
+            "calc",
+            "verify",
+            "web_search"
+          ],
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "type": {
+          "const": "step",
+          "default": "step",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "label",
+        "type"
+      ],
+      "title": "StepBlock",
+      "type": "object"
+    },
+    "SubagentBlock": {
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "type": {
+          "const": "subagent",
+          "default": "subagent",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "type"
+      ],
+      "title": "SubagentBlock",
+      "type": "object"
+    },
+    "TextBlock": {
+      "properties": {
+        "type": {
+          "const": "text",
+          "default": "text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "TextBlock",
+      "type": "object"
+    },
+    "TextDelta": {
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "type": {
+          "const": "text_delta",
+          "default": "text_delta",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "type"
+      ],
+      "title": "TextDelta",
+      "type": "object"
+    },
+    "ToolCallBlock": {
+      "properties": {
+        "kind": {
+          "enum": [
+            "guard",
+            "rewrite_query",
+            "plan",
+            "search_law",
+            "get_article",
+            "search_attachment",
+            "calc",
+            "verify",
+            "web_search"
+          ],
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "type": {
+          "const": "tool_call",
+          "default": "tool_call",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "label",
+        "type"
+      ],
+      "title": "ToolCallBlock",
+      "type": "object"
+    },
+    "Usage": {
+      "properties": {
+        "input_tokens": {
+          "type": "integer"
+        },
+        "output_tokens": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "input_tokens",
+        "output_tokens"
+      ],
+      "title": "Usage",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "title": "ApiContract",
+  "type": "object"
+}

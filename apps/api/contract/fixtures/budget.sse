@@ -1,0 +1,16 @@
+id: 1
+event: run_start
+data: {"v":1,"run_id":"r_budget","seq":1,"ts":"2026-01-01T00:00:00Z","type":"run_start","conversation_id":"c_budget"}
+
+id: 2
+event: quota_update
+data: {"v":1,"run_id":"r_budget","seq":2,"ts":"2026-01-01T00:00:00Z","type":"quota_update","remaining":19}
+
+id: 3
+event: quota_update
+data: {"v":1,"run_id":"r_budget","seq":3,"ts":"2026-01-01T00:00:00Z","type":"quota_update","remaining":20}
+
+id: 4
+event: error
+data: {"v":1,"run_id":"r_budget","seq":4,"ts":"2026-01-01T00:00:00Z","type":"error","code":"budget_exceeded","message":"Hệ thống đã đạt hạn mức chi phí. Vui lòng quay lại sau.","retryable":false}
+
