@@ -65,7 +65,9 @@ class Settings(BaseSettings):
     postgres_db: str = Field(default="clausecheck", validation_alias="POSTGRES_DB")
     collection_prefix: str = "laws"
     clock: Literal["system"] = "system"
-    file_store: Literal["memory"] = "memory"
+    # Attachments live in file_store; "local" keeps them in file_store_dir across restarts.
+    file_store: Literal["memory", "local"] = "memory"
+    file_store_dir: Path = Path("../../data/cache/files")
 
     deepseek_api_key: SecretStr | None = None
     # Sign-in. The fake provider needs no network; production uses google.

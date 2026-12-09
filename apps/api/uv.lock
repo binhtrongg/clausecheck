@@ -430,6 +430,8 @@ dependencies = [
     { name = "httpx" },
     { name = "httpx2" },
     { name = "langgraph" },
+    { name = "pdfplumber" },
+    { name = "pillow" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "python-multipart" },
@@ -442,7 +444,6 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "mypy" },
-    { name = "pdfplumber" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "ruff" },
@@ -460,6 +461,8 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "httpx2", specifier = ">=2,<3" },
     { name = "langgraph", specifier = ">=1.2.25" },
+    { name = "pdfplumber", specifier = ">=0.11.11" },
+    { name = "pillow", specifier = ">=13.0.0" },
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "pydantic-settings", specifier = ">=2.16.4" },
     { name = "python-multipart", specifier = ">=0.0.34" },
@@ -472,7 +475,6 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "mypy", specifier = ">=2.4.1" },
-    { name = "pdfplumber", specifier = ">=0.11.11" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-asyncio", specifier = ">=1.5.0" },
     { name = "ruff", specifier = ">=0.17.6" },

@@ -11,6 +11,22 @@ from adapters.postgres.values import literal
 from ports.document_repository import DocumentRecord, DocumentStatus
 
 
+def _record(row: DocumentRow) -> DocumentRecord:
+    return DocumentRecord(
+        doc_id=row.doc_id,
+        user_id=row.user_id,
+        status=literal(row.status, get_args(DocumentStatus)),
+        sha256=row.sha256,
+        created_at=row.created_at,
+        expires_at=row.expires_at,
+        pages=row.pages,
+        pages_done=row.pages_done,
+        tokens=row.tokens,
+        error_code=row.error_code,
+        filename=row.filename,
+    )
+
+
 class PostgresDocumentRepository:
     def __init__(self, sessions: Sessions) -> None:
         self._sessions = sessions
@@ -22,10 +38,12 @@ class PostgresDocumentRepository:
             status=document.status,
             error_code=document.error_code,
             pages=document.pages,
+            pages_done=document.pages_done,
             tokens=document.tokens,
             sha256=document.sha256,
             created_at=document.created_at,
             expires_at=document.expires_at,
+            filename=document.filename,
         )
         async with self._sessions.begin() as session:
             session.add(row)
@@ -38,17 +56,7 @@ class PostgresDocumentRepository:
             row = (await session.execute(query)).scalar_one_or_none()
         if row is None:
             return None
-        return DocumentRecord(
-            doc_id=row.doc_id,
-            user_id=row.user_id,
-            status=literal(row.status, get_args(DocumentStatus)),
-            sha256=row.sha256,
-            created_at=row.created_at,
-            expires_at=row.expires_at,
-            pages=row.pages,
-            tokens=row.tokens,
-            error_code=row.error_code,
-        )
+        return _record(row)
 
     async def update(self, document: DocumentRecord) -> None:
         statement = (
@@ -57,6 +65,7 @@ class PostgresDocumentRepository:
             .values(
                 status=document.status,
                 pages=document.pages,
+                pages_done=document.pages_done,
                 tokens=document.tokens,
                 error_code=document.error_code,
             )
@@ -74,9 +83,7 @@ class PostgresDocumentRepository:
         async with self._sessions.begin() as session:
             return len((await session.execute(statement)).all())
 
-    async def delete_expired(self, now: datetime) -> list[str]:
-        statement = (
-            delete(DocumentRow).where(DocumentRow.expires_at <= now).returning(DocumentRow.doc_id)
-        )
+    async def delete_expired(self, now: datetime) -> list[DocumentRecord]:
+        statement = delete(DocumentRow).where(DocumentRow.expires_at <= now).returning(DocumentRow)
         async with self._sessions.begin() as session:
-            return list((await session.execute(statement)).scalars())
+            return [_record(row) for row in (await session.execute(statement)).scalars()]

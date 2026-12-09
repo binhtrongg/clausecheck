@@ -16,8 +16,12 @@ class DocumentRecord:
     created_at: datetime
     expires_at: datetime
     pages: int | None = None
+    # Pages read so far, for the progress of a pending document.
+    pages_done: int = 0
     tokens: int | None = None
     error_code: str | None = None
+    # Shown back to the owner only; never logged.
+    filename: str = ""
 
 
 class DocumentRepository(Protocol):
@@ -28,13 +32,13 @@ class DocumentRepository(Protocol):
         ...
 
     async def update(self, document: DocumentRecord) -> None:
-        """Replace status, pages, tokens and error code of an existing document."""
+        """Replace status, pages, pages_done, tokens and error code of an existing document."""
         ...
 
     async def fail_pending(self, error_code: str) -> int:
         """Mark every pending document failed, after a restart lost its task."""
         ...
 
-    async def delete_expired(self, now: datetime) -> list[str]:
-        """Delete expired documents and return their ids, to remove their files."""
+    async def delete_expired(self, now: datetime) -> list[DocumentRecord]:
+        """Delete expired documents and return them, to remove their files and vectors."""
         ...
