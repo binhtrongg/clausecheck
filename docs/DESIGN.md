@@ -425,7 +425,7 @@ Heuristic (dễ trùng với số khác, cần nhãn đi kèm, có thể sót ho
 | Ngày sinh | ngày đi kèm nhãn "Ngày sinh", "sinh ngày" | `[DOB_n]` |
 | Họ tên | **chỉ** khi đi kèm nhãn "Họ tên:", "Bên A:", "Người lao động:"...; tên đứng trong câu văn sẽ sót | `[NAME_n]` |
 
-Khi một dãy số khớp nhiều loại, nhãn đứng gần quyết định; không có nhãn thì vẫn che bằng `[ID_n]`.
+Khi một dãy số khớp nhiều loại, nhãn đứng gần quyết định; không có nhãn hay checksum chắc chắn để phân loại thì không che.
 
 **e) Chính sách xử lý PII (quyết định thiết kế):**
 - Mặc định che bằng placeholder khôi phục được (`[CCCD_1]`, `[PHONE_1]`...) **trước** khi gửi cho LLM, embedding hay rerank của bên thứ ba và **trước** khi ghi log. Cùng một giá trị trong một phiên dùng cùng một placeholder.
@@ -434,7 +434,7 @@ Khi một dãy số khớp nhiều loại, nhãn đứng gần quyết định; 
 - PII không vào trace, metric hay bộ eval.
 - Văn bản gốc của file (cache OCR, chunk trong Qdrant) chỉ ở server của mình, gắn `user_id`, xóa theo `expires_at`; che ở đường đi ra ngoài.
 - **Giới hạn quan trọng:** OCR ảnh bằng DeepSeek gửi nguyên ảnh đi **trước** khi có chữ để che. Che PII không bảo vệ được ảnh và PDF scan. Lựa chọn: OCR tại chỗ bằng Tesseract (đo trên ảnh render kém chính xác hơn, mục 3.4) hoặc nói rõ cho người dùng. Chưa chốt (mục 13).
-- Đánh đổi: che có thể làm mất ngữ cảnh (ví dụ kiểm tra hợp đồng thiếu thông tin các bên, ngày sinh để xét lao động chưa thành niên), che nhầm số có nghĩa, và không bắt được hết. Vì vậy có cờ `pii_masking` và test riêng; ảnh hưởng đến chất lượng: TBD - chờ ablation.
+- Đánh đổi: (1) OCR bằng DeepSeek nhận ảnh gốc nên PII đã tới nhà cung cấp trước khi che; che chỉ áp dụng cho văn bản sau OCR và các lượt gọi LLM sau đó; (2) rủi ro chính là che nhầm số cần giữ (lương, số ngày, số điều, tỷ lệ, ngày tháng), nên chỉ che theo nhãn hoặc checksum chắc chắn và có bộ test riêng cho các ca số tiền và số điều. Có cờ `pii_masking`; ảnh hưởng đến chất lượng: TBD - chờ ablation.
 
 **f)** Hành động của từng quy tắc ghi ở các bảng trên; hành động có thể đổi bằng cấu hình.
 
@@ -524,7 +524,7 @@ CI: lint, kiểu, tầng 1-3-4 mỗi lần đẩy; tầng 2 thật và tầng 5 
 ### 12.2 Rủi ro dữ liệu
 
 - Hợp đồng chứa PII và được gửi tới nhà cung cấp bên thứ ba (DeepSeek, Cloudflare), nên cần che PII trước khi gửi (mục 10.1e). Che chưa được xây.
-- Ảnh và PDF scan gửi đi OCR thì không che trước được.
+- OCR bằng DeepSeek nhận ảnh gốc nên PII đã tới nhà cung cấp trước khi che; che chỉ áp dụng cho văn bản sau OCR và các lượt gọi LLM sau đó.
 - Chính sách lưu và dùng dữ liệu của DeepSeek và Cloudflare: **TBD [kiểm tra]**. Phải đọc xong trước khi có người dùng thật.
 
 ## 13. Câu hỏi mở cần kiểm tra
