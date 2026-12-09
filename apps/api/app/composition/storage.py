@@ -1,0 +1,85 @@
+"""Where data is kept: vectors, files and the repositories (memory or Postgres)."""
+
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+
+from qdrant_client import AsyncQdrantClient
+from sqlalchemy import URL
+
+from adapters.fakes.accounts import InMemoryQuotaRepository, InMemoryUserRepository
+from adapters.fakes.activity import InMemoryFeedbackRepository, InMemoryRunLog
+from adapters.fakes.conversations import InMemoryConversationRepository
+from adapters.fakes.documents import InMemoryDocumentRepository
+from adapters.fakes.vector_store import InMemoryVectorStore
+from adapters.postgres.accounts import PostgresQuotaRepository, PostgresUserRepository
+from adapters.postgres.activity import PostgresFeedbackRepository, PostgresRunLog
+from adapters.postgres.conversations import PostgresConversationRepository
+from adapters.postgres.documents import PostgresDocumentRepository
+from adapters.postgres.engine import create_engine, create_sessions, database_url
+from adapters.qdrant_store import QdrantVectorStore
+from app.config import Settings
+from ports.conversation_repository import ConversationRepository
+from ports.document_repository import DocumentRepository
+from ports.feedback_repository import FeedbackRepository
+from ports.quota_repository import QuotaRepository
+from ports.run_log import RunLog
+from ports.user_repository import UserRepository
+from ports.vector_store import VectorStore
+
+
+@dataclass(frozen=True)
+class Repositories:
+    users: UserRepository
+    quota: QuotaRepository
+    run_log: RunLog
+    feedback: FeedbackRepository
+    documents: DocumentRepository
+    conversations: ConversationRepository
+    close: Callable[[], Awaitable[None]]
+
+
+async def _nothing_to_close() -> None:
+    return None
+
+
+def build_vector_store(settings: Settings) -> VectorStore:
+    if settings.vector_store == "memory":
+        return InMemoryVectorStore()
+    return QdrantVectorStore(AsyncQdrantClient(url=settings.qdrant_url))
+
+
+def postgres_url(settings: Settings) -> URL:
+    password = settings.postgres_password
+    if password is None or not password.get_secret_value():
+        raise ValueError("POSTGRES_PASSWORD is required")
+    return database_url(
+        settings.postgres_host,
+        settings.postgres_port,
+        settings.postgres_user,
+        password.get_secret_value(),
+        settings.postgres_db,
+    )
+
+
+def build_repositories(settings: Settings) -> Repositories:
+    if settings.storage == "memory":
+        return Repositories(
+            users=InMemoryUserRepository(),
+            quota=InMemoryQuotaRepository(),
+            run_log=InMemoryRunLog(),
+            feedback=InMemoryFeedbackRepository(),
+            documents=InMemoryDocumentRepository(),
+            conversations=InMemoryConversationRepository(),
+            close=_nothing_to_close,
+        )
+    engine = create_engine(postgres_url(settings))
+    sessions = create_sessions(engine)
+    return Repositories(
+        users=PostgresUserRepository(sessions),
+        quota=PostgresQuotaRepository(sessions),
+        run_log=PostgresRunLog(sessions),
+        feedback=PostgresFeedbackRepository(sessions),
+        documents=PostgresDocumentRepository(sessions),
+        conversations=PostgresConversationRepository(sessions),
+        close=engine.dispose,
+    )

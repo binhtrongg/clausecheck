@@ -56,6 +56,13 @@ class Settings(BaseSettings):
     rrf_k: int = Field(default=60, gt=0)
     vector_store: Literal["memory", "qdrant"] = "memory"
     qdrant_url: str = "http://localhost:6333"
+    storage: Literal["memory", "postgres"] = "memory"
+    postgres_host: str = "localhost"
+    postgres_port: int = Field(default=5432, gt=0)
+    # The POSTGRES_* names are shared with the postgres container, so they have no prefix.
+    postgres_user: str = Field(default="clausecheck", validation_alias="POSTGRES_USER")
+    postgres_password: SecretStr | None = Field(default=None, validation_alias="POSTGRES_PASSWORD")
+    postgres_db: str = Field(default="clausecheck", validation_alias="POSTGRES_DB")
     collection_prefix: str = "laws"
     clock: Literal["system"] = "system"
     file_store: Literal["memory"] = "memory"

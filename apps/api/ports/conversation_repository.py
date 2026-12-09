@@ -1,0 +1,86 @@
+"""ConversationRepository port: stored conversations and the one-run-at-a-time lock."""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Literal, Protocol
+
+from ports.errors import PortError
+
+MessageRole = Literal["user", "assistant"]
+MessageStatus = Literal["complete", "partial", "cancelled", "error"]
+
+
+class InvalidCursorError(PortError):
+    """The paging cursor does not name a conversation of this subject."""
+
+
+@dataclass(frozen=True)
+class CitationRef:
+    law_id: str
+    article_no: int
+    clause_no: str | None = None
+
+
+@dataclass(frozen=True)
+class MessageRecord:
+    id: str
+    conversation_id: str
+    run_id: str
+    role: MessageRole
+    content: str
+    status: MessageStatus
+    created_at: datetime
+    citations: tuple[CitationRef, ...] = ()
+
+
+@dataclass(frozen=True)
+class ConversationRecord:
+    id: str
+    subject_id: str
+    created_at: datetime
+    updated_at: datetime
+    expires_at: datetime
+    active_run_id: str | None = None
+
+
+@dataclass(frozen=True)
+class ConversationPage:
+    items: tuple[ConversationRecord, ...]
+    next_cursor: str | None
+
+
+class ConversationRepository(Protocol):
+    async def create(self, conversation: ConversationRecord) -> None: ...
+
+    async def get(self, conversation_id: str, subject_id: str) -> ConversationRecord | None:
+        """None for a missing conversation and for someone else's."""
+        ...
+
+    async def list_for(
+        self, subject_id: str, limit: int, cursor: str | None = None
+    ) -> ConversationPage:
+        """Most recently updated first."""
+        ...
+
+    async def add_message(self, message: MessageRecord, expires_at: datetime) -> None:
+        """Store it and move the conversation's updated and expiry times."""
+        ...
+
+    async def messages(self, conversation_id: str) -> Sequence[MessageRecord]:
+        """In the order they were added."""
+        ...
+
+    async def claim(self, conversation_id: str, run_id: str) -> bool:
+        """Take the run lock; False if another run holds it."""
+        ...
+
+    async def release(self, conversation_id: str, run_id: str) -> None: ...
+
+    async def release_all(self) -> None:
+        """Drop every lock, at startup."""
+        ...
+
+    async def delete(self, conversation_id: str, subject_id: str) -> bool: ...
+
+    async def delete_expired(self, now: datetime) -> int: ...

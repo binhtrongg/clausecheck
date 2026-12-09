@@ -31,10 +31,17 @@ services:
     build:
       context: ../apps/api
     restart: unless-stopped
+    # Bring the schema up to date before serving.
+    command:
+      - sh
+      - -c
+      - alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers
     env_file:
       - ../.env
     environment:
       CLAUSECHECK_VECTOR_STORE: qdrant
+      CLAUSECHECK_STORAGE: postgres
+      CLAUSECHECK_POSTGRES_HOST: postgres
       CLAUSECHECK_QDRANT_URL: http://qdrant:6333
       CLAUSECHECK_CHUNKS_FILE: /data/laws/chunks.jsonl
       CLAUSECHECK_ARTICLES_FILE: /data/laws/articles.jsonl
