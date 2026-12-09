@@ -7,6 +7,7 @@ import pytest
 from eval.runners.shipping_estimate import (
     DECISION_LOG_USD_PER_ANSWER,
     HARD_CAP_USD,
+    JUDGE_USD_PER_CASE,
     average_cost,
     describe,
     estimate,
@@ -40,7 +41,8 @@ def test_the_estimate_is_questions_times_the_average_and_checked_against_both_ca
     ledger = tmp_path / "usage.json"
     ledger.write_text('{"session_usd": 1.5563}', encoding="utf-8")
     found = estimate(26, tmp_path, ledger, session_cap_usd=1.5)
-    assert found.total_usd == pytest.approx(26 * DECISION_LOG_USD_PER_ANSWER)
+    assert found.answers_usd == pytest.approx(26 * DECISION_LOG_USD_PER_ANSWER)
+    assert found.total_usd == pytest.approx(found.answers_usd + 26 * JUDGE_USD_PER_CASE)
     assert found.within_cap and found.session_blocks
     assert "raise it first" in describe(found)
     assert not estimate(26, tmp_path, ledger, session_cap_usd=1.8).session_blocks
@@ -56,7 +58,7 @@ def test_a_run_cannot_be_given_more_than_the_hard_cap(tmp_path: Path) -> None:
 def test_the_questions_are_the_dev_ones_and_a_group_can_be_left_out() -> None:
     everything = dev_questions(set())
     without_e = dev_questions({"E"})
-    assert everything and len(without_e) < len(everything)
+    assert len(everything) == 28 and len(without_e) < len(everything)
     assert all(q.group != "E" for q in without_e)
 
 

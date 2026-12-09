@@ -59,6 +59,15 @@ class SearchRecord(BaseModel):
     used_fallback: bool
 
 
+class TokenCheck(BaseModel):
+    """One streamed call: the tokens we estimated from characters, and the ones counted."""
+
+    estimated_input: int
+    estimated_output: int
+    counted_input: int
+    counted_output: int
+
+
 class AnswerRecord(BaseModel):
     id: str
     text: str
@@ -78,6 +87,11 @@ class AnswerRecord(BaseModel):
     seconds: float | None = None
     cost_usd: float | None = None
     search: SearchRecord | None = None
+    # Seconds from the start of the run to the first text the user would see.
+    first_text_seconds: float | None = None
+    # Ids of the pending amendments whose notices were put in the prompt.
+    amendment_ids: list[str] = []
+    token_checks: list[TokenCheck] = []
     # The kinds of step the run showed, in order (guard, plan, search_law, calc, ...).
     steps: list[str] = []
     # Generation attempts, when a truncated reply was retried.

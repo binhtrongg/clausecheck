@@ -505,3 +505,5 @@ Quy tắc đo từ đây:
 - Hạn chế: chưa có lần đo nào trên đường streaming; chi phí luồng đứt là ước lượng (hệ số 3 ký tự mỗi token, chưa đối chiếu).
 
 Ghi thêm (cùng ngày): prompt trả lời đổi từ `answer-v1` sang `answer-v2` (markdown giới hạn, xưng hô trung tính, hai loại từ chối). Các số đo trước chạy với `answer-v1`, nên cũng không so sánh trực tiếp với lần đo ở cấu hình giao hàng mới. Lần đo đầu trên profile `shipping` (`eval.runners.shipping_run`) chưa chạy; đang chờ chủ dự án duyệt ước lượng chi phí.
+
+Lần đo đầu trên profile `shipping` (tập dev 28 câu, đường streaming, prompt `answer-v2`, judge-v2 bằng Cerebras): báo cáo ở `eval/reports/dev-shipping-20261209T115043Z.md`. Số này không so sánh trực tiếp với các số đo trước PR 8. Chưa chỉnh gì dựa trên kết quả; chờ chủ dự án quyết định. q311 và q312 (`refuse_unlawful`) mới thêm, chưa duyệt, hành vi chưa hiệu chỉnh bằng người.

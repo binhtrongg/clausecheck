@@ -4,6 +4,7 @@ By default this only PRINTS what the run would cost and stops. Nothing is called
 has seen the estimate and the run is started with --run. From apps/api (PYTHONPATH=.:../..):
     uv run python -m eval.runners.shipping_run            # estimate only
     uv run python -m eval.runners.shipping_run --run      # after the owner's go-ahead
+Grade the saved report with `eval.runners.shipping_score`, which does not generate again.
 
 The system message and the planner's first message are the same for every question, so a
 provider that caches the start of a prompt can reuse it: do not put anything that varies there.
@@ -12,32 +13,75 @@ provider that caches the start of a prompt can reuse it: do not put anything tha
 import argparse
 import asyncio
 import logging
+import re
 
 from adapters.providers.usage import Caps
+from agent.attachments import AttachmentText
+from agent.context import RunContext
 from app.composition import Container, build_container
 from app.config import Settings
 from eval.runners.agentic_run import DEPTH, answer_question
 from eval.runners.dataset import DevQuestion, load_dev
 from eval.runners.dev_run import EVAL_DIR, _config
-from eval.runners.report import QuestionResult, Report, Usage
+from eval.runners.report import QuestionResult, Report, TokenCheck, Usage
 from eval.runners.shipping_estimate import HARD_CAP_USD, describe, estimate
 from ingestion.index.law_index import index_law
+from ports.vision_ocr import PageText
 
 logger = logging.getLogger("eval.shipping_run")
 
 REPORTS_DIR = EVAL_DIR / "reports"
+GOLDEN_DIR = EVAL_DIR / "golden"
+# The session cap the owner approved for this measurement.
+SESSION_CAP_USD = 2.2
+DEEPSEEK_LOGGER = "adapters.providers.deepseek"
+TOKEN_LINE = re.compile(
+    r"estimated (?P<ei>\d+) in, (?P<eo>\d+) out; counted (?P<ci>\d+) in, (?P<co>\d+) out"
+)
+
+
+class _TokenLines(logging.Handler):
+    """Collects the numbers the streaming adapter logs; it never sees any text."""
+
+    def __init__(self) -> None:
+        super().__init__(logging.INFO)
+        self.checks: list[TokenCheck] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        found = TOKEN_LINE.search(record.getMessage())
+        if found:
+            self.checks.append(
+                TokenCheck(
+                    estimated_input=int(found["ei"]),
+                    estimated_output=int(found["eo"]),
+                    counted_input=int(found["ci"]),
+                    counted_output=int(found["co"]),
+                )
+            )
 
 
 def shipping_settings() -> Settings:
-    settings = Settings(profile="shipping")
+    # Memory store: the index is rebuilt from the cached embeddings, the server's is not touched.
+    settings = Settings(profile="shipping", vector_store="memory", max_session_usd=SESSION_CAP_USD)
     if "fake" in (settings.embedder_provider, settings.generator_provider):
         raise SystemExit("refusing to measure fake adapters: set the real providers")
     return settings
 
 
 def dev_questions(groups: set[str]) -> list[DevQuestion]:
-    questions = [q for q in load_dev(EVAL_DIR / "golden") if q.expected]
-    return [q for q in questions if q.group not in groups]
+    """Every dev question, answered or not by a label, except the groups left out."""
+    return [q for q in load_dev(GOLDEN_DIR) if q.group not in groups]
+
+
+def _context_of(question: DevQuestion) -> RunContext | None:
+    """The attachment text as the chat would hand it over (one page per file)."""
+    if not question.attachments:
+        return None
+    texts = tuple(
+        AttachmentText(number, (PageText(1, (GOLDEN_DIR / name).read_text(encoding="utf-8")),))
+        for number, name in enumerate(question.attachments, start=1)
+    )
+    return RunContext(attachments=texts)
 
 
 def _result(question: DevQuestion, ranked: list[int]) -> QuestionResult:
@@ -52,8 +96,24 @@ def _result(question: DevQuestion, ranked: list[int]) -> QuestionResult:
     )
 
 
+async def _one(container: Container, question: DevQuestion) -> QuestionResult:
+    found = await container.pipeline.retriever.search(question.question, DEPTH)
+    result = _result(question, [a.article_no for a in found])
+    tokens = _TokenLines()
+    watched = logging.getLogger(DEEPSEEK_LOGGER)
+    watched.addHandler(tokens)
+    try:
+        await answer_question(
+            container, container.pipeline, question, result, _context_of(question)
+        )
+    finally:
+        watched.removeHandler(tokens)
+    if result.answer:
+        result.answer.token_checks = tokens.checks
+    return result
+
+
 async def run(settings: Settings, questions: list[DevQuestion], max_usd: float) -> Report:
-    # The run cap applies to the whole process outside a chat run, so this is the hard stop.
     caps = Caps(max_usd, settings.max_session_usd, settings.max_daily_neurons)
     container = build_container(settings, caps)
     await index_law(
@@ -73,13 +133,6 @@ async def run(settings: Settings, questions: list[DevQuestion], max_usd: float) 
             out.write(results[-1].model_dump_json() + "\n")
         logger.info("%s done, %.4f USD so far", question.id, container.meter.run.cost_usd)
     return _report(container, settings, results)
-
-
-async def _one(container: Container, question: DevQuestion) -> QuestionResult:
-    found = await container.pipeline.retriever.search(question.question, DEPTH)
-    result = _result(question, [a.article_no for a in found])
-    await answer_question(container, container.pipeline, question, result)
-    return result
 
 
 def _report(container: Container, settings: Settings, results: list[QuestionResult]) -> Report:
