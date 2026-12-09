@@ -5,6 +5,8 @@ export interface SessionApi {
   /** Null until the first /api/me answer arrives. */
   me: Me | null;
   loadFailed: boolean;
+  /** Changes on logout; key the signed-in UI on it so no state outlives the session. */
+  sessionId: number;
   logout: () => Promise<void>;
 }
 

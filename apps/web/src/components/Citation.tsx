@@ -41,11 +41,19 @@ interface TextProps {
 
 /** Plain text in which every "[Điều N]" marker of a known citation becomes a chip. */
 export function CitedText({ text, citations, onOpenCitation }: TextProps) {
-  return splitCitationMarkers(text, citations).map((segment, index) =>
-    segment.kind === "text" ? (
-      segment.text
-    ) : (
-      <CitationChip key={index} citation={segment.citation} onOpen={onOpenCitation} />
-    ),
-  );
+  // The same article can be cited twice in one text, so the key counts occurrences.
+  const seen = new Map<string, number>();
+  return splitCitationMarkers(text, citations).map((segment) => {
+    if (segment.kind === "text") return segment.text;
+    const label = citationLabel(segment.citation);
+    const occurrence = (seen.get(label) ?? 0) + 1;
+    seen.set(label, occurrence);
+    return (
+      <CitationChip
+        key={`${label}#${occurrence}`}
+        citation={segment.citation}
+        onOpen={onOpenCitation}
+      />
+    );
+  });
 }

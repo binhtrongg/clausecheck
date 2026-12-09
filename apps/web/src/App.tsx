@@ -1,10 +1,13 @@
+import { useState } from "react";
 import { MenuIcon, PlusIcon } from "lucide-react";
 import { ChatProvider } from "./chat/ChatProvider";
 import { useChat } from "./chat/chatContext";
 import { AppSidebar } from "./components/Sidebar";
 import { ChatView } from "./components/ChatView";
 import { LoginErrorBanner } from "./components/LoginErrorBanner";
+import type { LoginError } from "./session/loginError";
 import { SessionProvider } from "./session/SessionProvider";
+import { useSession } from "./session/sessionContext";
 import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider, useSidebar } from "@/components/ui/sidebar";
 
@@ -32,25 +35,34 @@ function MobileHeader() {
   );
 }
 
-export function App() {
+function Shell({ loginError }: { loginError: LoginError | null }) {
+  const { sessionId } = useSession();
+  // Held above the keyed subtree so a logout does not bring a dismissed banner back.
+  const [shownError, setShownError] = useState(loginError);
+  return (
+    <ChatProvider key={sessionId}>
+      <SidebarProvider>
+        <a
+          className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-background focus:p-2"
+          href="#main"
+        >
+          Bỏ qua tới nội dung chính
+        </a>
+        <AppSidebar />
+        <SidebarInset id="main" className="h-dvh">
+          <MobileHeader />
+          <LoginErrorBanner error={shownError} onDismiss={() => setShownError(null)} />
+          <ChatView />
+        </SidebarInset>
+      </SidebarProvider>
+    </ChatProvider>
+  );
+}
+
+export function App({ loginError = null }: { loginError?: LoginError | null }) {
   return (
     <SessionProvider>
-      <ChatProvider>
-        <SidebarProvider>
-          <a
-            className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-background focus:p-2"
-            href="#main"
-          >
-            Bỏ qua tới nội dung chính
-          </a>
-          <AppSidebar />
-          <SidebarInset id="main" className="h-dvh">
-            <MobileHeader />
-            <LoginErrorBanner />
-            <ChatView />
-          </SidebarInset>
-        </SidebarProvider>
-      </ChatProvider>
+      <Shell loginError={loginError} />
     </SessionProvider>
   );
 }

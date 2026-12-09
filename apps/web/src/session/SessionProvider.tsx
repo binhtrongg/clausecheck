@@ -6,6 +6,7 @@ import { SessionContext, type SessionApi } from "./sessionContext";
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [sessionId, setSessionId] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -20,13 +21,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await requestLogout();
-    // A full reload drops every in-memory conversation of the signed-out user.
-    window.location.assign("/");
+    // Keying the app on sessionId remounts it, which drops every in-memory conversation
+    // of the signed-out user without a page reload.
+    setSessionId((current) => current + 1);
+    setMe(await getMe());
   }, []);
 
   const api = useMemo<SessionApi>(
-    () => ({ me, loadFailed, logout }),
-    [me, loadFailed, logout],
+    () => ({ me, loadFailed, sessionId, logout }),
+    [me, loadFailed, sessionId, logout],
   );
   return <SessionContext.Provider value={api}>{children}</SessionContext.Provider>;
 }
