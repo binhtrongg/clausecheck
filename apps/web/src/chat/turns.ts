@@ -1,6 +1,7 @@
 import type { ApiError } from "../api/errors";
 import { runReducer, type RunAction } from "./reducer";
 import { initialRunState, type RunState } from "./runState";
+import type { StoredAnswer } from "./storedTurns";
 
 export interface Turn {
   id: string;
@@ -8,6 +9,8 @@ export interface Turn {
   run: RunState;
   /** Set when the request was rejected over HTTP before any event (401, 409, 429, ...). */
   failure: ApiError | Error | null;
+  /** Set for turns loaded from history; live turns use `run` instead. */
+  stored: StoredAnswer | null;
 }
 
 export interface ChatState {
@@ -31,8 +34,14 @@ export const initialChatState: ChatState = { turns: [], conversationId: null, bu
 /** Error codes after which the server stores nothing (DESIGN: quota and guard). */
 const UNSAVED_CODES: ReadonlySet<string> = new Set(["quota_exceeded", "input_blocked"]);
 
+/** The id used to rate the assistant message, once it exists. */
+export function turnRunId(turn: Turn): string | null {
+  return turn.stored?.runId ?? turn.run.runId;
+}
+
 /** Whether the server stored this turn; unsaved turns are local and absent after reload. */
 export function isSaved(turn: Turn): boolean {
+  if (turn.stored !== null) return true;
   if (turn.failure !== null) return false;
   const code = turn.run.error?.code;
   return code === undefined || !UNSAVED_CODES.has(code);
@@ -64,6 +73,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         question: action.question,
         run: initialRunState,
         failure: null,
+        stored: null,
       };
       return { ...state, turns: [...state.turns, turn], busy: true };
     }

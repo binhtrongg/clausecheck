@@ -1,23 +1,31 @@
 import "./styles.css";
 import { ChatProvider } from "./chat/ChatProvider";
 import { ChatView } from "./components/ChatView";
+import { Header } from "./components/Header";
+import { LoginErrorBanner } from "./components/LoginErrorBanner";
+import { Sidebar } from "./components/Sidebar";
+import { SessionProvider } from "./session/SessionProvider";
 
 export const DISCLAIMER = "Đây không phải tư vấn pháp lý.";
 
 export function App() {
   return (
-    <div className="app">
-      <header className="app-header">
-        <h1>Trợ lý hỏi đáp luật lao động</h1>
-      </header>
-      <main className="app-main" id="main">
-        <ChatProvider>
-          <ChatView />
-        </ChatProvider>
-      </main>
-      <footer className="app-footer">
-        <p role="note">{DISCLAIMER}</p>
-      </footer>
-    </div>
+    <SessionProvider>
+      <ChatProvider>
+        <div className="app">
+          <Header />
+          <LoginErrorBanner />
+          <div className="app-body">
+            <Sidebar />
+            <main className="app-main" id="main">
+              <ChatView />
+            </main>
+          </div>
+          <footer className="app-footer">
+            <p role="note">{DISCLAIMER}</p>
+          </footer>
+        </div>
+      </ChatProvider>
+    </SessionProvider>
   );
 }

@@ -1,0 +1,100 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { getDocument, uploadDocument } from "../api/client";
+import { ApiError } from "../api/errors";
+import type { Document } from "../api/types";
+
+export const MAX_ATTACHMENTS = 5;
+const POLL_INTERVAL_MS = 1500;
+
+export interface Attachment {
+  /** Local key; the server id is only known after the upload answers. */
+  key: string;
+  filename: string;
+  document: Document | null;
+  /** Set when the upload request itself failed. */
+  uploadError: Error | null;
+}
+
+export interface Attachments {
+  items: readonly Attachment[];
+  /** Ids of documents that are ready to be asked about. */
+  readyIds: readonly string[];
+  hasPending: boolean;
+  add: (file: File) => void;
+  remove: (key: string) => void;
+  clear: () => void;
+}
+
+const isSettled = (document: Document) => document.status !== "pending";
+
+/** Uploads files and polls each one until it is ready or failed. */
+export function useAttachments(): Attachments {
+  const [items, setItems] = useState<readonly Attachment[]>([]);
+  const counterRef = useRef(0);
+  const controllerRef = useRef(new AbortController());
+
+  useEffect(() => {
+    const controller = controllerRef.current;
+    return () => controller.abort();
+  }, []);
+
+  const patch = useCallback((key: string, change: Partial<Attachment>) => {
+    setItems((current) =>
+      current.map((item) => (item.key === key ? { ...item, ...change } : item)),
+    );
+  }, []);
+
+  const poll = useCallback(
+    async (key: string, docId: string) => {
+      const { signal } = controllerRef.current;
+      for (;;) {
+        await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+        if (signal.aborted) return;
+        const document = await getDocument(docId, signal);
+        patch(key, { document });
+        if (isSettled(document)) return;
+      }
+    },
+    [patch],
+  );
+
+  const add = useCallback(
+    (file: File) => {
+      counterRef.current += 1;
+      const key = `file-${counterRef.current}`;
+      setItems((current) => [
+        ...current,
+        { key, filename: file.name, document: null, uploadError: null },
+      ]);
+      uploadDocument(file, controllerRef.current.signal)
+        .then((document) => {
+          patch(key, { document });
+          return isSettled(document) ? undefined : poll(key, document.doc_id);
+        })
+        .catch((error: unknown) => {
+          if (controllerRef.current.signal.aborted) return;
+          const failure = error instanceof Error ? error : new Error(String(error));
+          patch(key, { uploadError: failure });
+        });
+    },
+    [patch, poll],
+  );
+
+  const remove = useCallback((key: string) => {
+    setItems((current) => current.filter((item) => item.key !== key));
+  }, []);
+  const clear = useCallback(() => setItems([]), []);
+
+  const readyIds = items.flatMap((item) =>
+    item.document?.status === "ready" ? [item.document.doc_id] : [],
+  );
+  const hasPending = items.some(
+    (item) => item.uploadError === null && item.document?.status !== "ready" &&
+      item.document?.status !== "failed",
+  );
+  return { items, readyIds, hasPending, add, remove, clear };
+}
+
+export function isUnauthorized(error: Error | null): boolean {
+  return error instanceof ApiError && error.status === 401;
+}

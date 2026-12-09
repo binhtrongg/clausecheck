@@ -2,52 +2,28 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ChatProvider } from "../chat/ChatProvider";
-import { chunkedStream, fixtureText, type FixtureName } from "../testSupport/fixtures";
-import { ChatView } from "./ChatView";
+import { App } from "../App";
+import {
+  chatStream,
+  jsonResponse,
+  requestsTo,
+  stubApi,
+  type Routes,
+} from "../testSupport/mockApi";
 
-const ARTICLE = {
-  article_no: 25,
-  chapter: "Chương III",
-  section: null,
-  law_id: "lao-dong-2019",
-  title: "Điều 25. Thử việc",
-  text: "",
-  clauses: [{ clause_no: "1", text: "Nội dung.", points: [] }],
-};
-
-function stubServer(scenario: FixtureName) {
-  const fetchMock = vi.fn((...args: Parameters<typeof fetch>) =>
-    Promise.resolve(
-      String(args[0]).startsWith("/api/chat")
-        ? new Response(chunkedStream(fixtureText(scenario), 40), { status: 200 })
-        : Response.json(ARTICLE),
-    ),
-  );
-  vi.stubGlobal("fetch", fetchMock);
-  return fetchMock;
-}
-
-async function type(question: string) {
+async function ask(question: string, routes: Routes) {
+  const fetchMock = stubApi(routes);
+  render(<App />);
   await userEvent.type(screen.getByLabelText("Câu hỏi về luật lao động"), question);
   await userEvent.click(screen.getByRole("button", { name: "Gửi" }));
-}
-
-async function ask(question: string) {
-  render(
-    <ChatProvider>
-      <ChatView />
-    </ChatProvider>,
-  );
-  await type(question);
+  return fetchMock;
 }
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("ChatView", () => {
+describe("chat", () => {
   it("shows steps, the streamed answer and a citation, and opens the article panel", async () => {
-    stubServer("answer");
-    await ask("Thử việc bao lâu?");
+    await ask("Thử việc bao lâu?", { "POST /api/chat": chatStream("answer") });
     expect(await screen.findByText(/Thời gian thử việc xem/)).toBeVisible();
     expect(screen.getByText("Thử việc bao lâu?")).toBeVisible();
     expect(screen.getByText("Các bước đã thực hiện (1)")).toBeInTheDocument();
@@ -58,33 +34,88 @@ describe("ChatView", () => {
   });
 
   it("sends the conversation id on the next question", async () => {
-    const fetchMock = stubServer("answer");
-    await ask("một");
+    const fetchMock = await ask("một", { "POST /api/chat": chatStream("answer") });
     await screen.findByText(/Thời gian thử việc xem/);
-    await type("hai");
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({
+    await userEvent.type(screen.getByLabelText("Câu hỏi về luật lao động"), "hai");
+    await userEvent.click(screen.getByRole("button", { name: "Gửi" }));
+    await vi.waitFor(() => expect(requestsTo(fetchMock, "POST /api/chat")).toHaveLength(2));
+    const body = requestsTo(fetchMock, "POST /api/chat")[1][1]?.body;
+    expect(JSON.parse(String(body))).toMatchObject({
       question: "hai",
       conversation_id: "c_answer",
     });
   });
 
-  it("shows the server's Vietnamese message when the run fails", async () => {
-    stubServer("quota");
-    await ask("hỏi");
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Bạn đã hết lượt hỏi trong hôm nay.",
-    );
+  it("updates the remaining questions from quota_update", async () => {
+    await ask("hỏi", { "POST /api/chat": chatStream("answer") });
+    expect(await screen.findByText("Còn 19 lượt hỏi hôm nay")).toBeVisible();
+  });
+});
+
+describe("failures", () => {
+  it("quota: server message, local reset time, unsaved note, draft restored", async () => {
+    await ask("câu của tôi", { "POST /api/chat": chatStream("quota") });
+    expect(await screen.findByText("Bạn đã hết lượt hỏi trong hôm nay.")).toBeVisible();
+    expect(screen.getByText(/đặt lại lúc \d\d:\d\d/)).toBeVisible();
     expect(screen.getByText(/chưa được lưu vào lịch sử/)).toBeVisible();
+    expect(screen.getByLabelText("Câu hỏi về luật lao động")).toHaveValue("câu của tôi");
   });
 
-  it("shows the wait time from Retry-After on a 429", async () => {
-    const limited = Response.json(
-      { code: "rate_limited", request_id: "r" },
-      { status: 429, headers: { "Retry-After": "30" } },
-    );
-    vi.stubGlobal("fetch", () => Promise.resolve(limited));
-    await ask("hỏi");
+  it("guard block keeps the Vietnamese message and restores the draft", async () => {
+    await ask("nội dung xấu", { "POST /api/chat": chatStream("blocked") });
+    expect(await screen.findByText(/bị từ chối vì có nội dung không được phép/)).toBeVisible();
+    expect(screen.getByLabelText("Câu hỏi về luật lao động")).toHaveValue("nội dung xấu");
+  });
+
+  it("budget exceeded offers no retry", async () => {
+    await ask("hỏi", { "POST /api/chat": chatStream("budget") });
+    expect(await screen.findByText(/hạn mức chi phí/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Thử lại" })).not.toBeInTheDocument();
+  });
+
+  it("upstream error after text keeps the text, marks it partial and offers a retry", async () => {
+    await ask("hỏi", { "POST /api/chat": chatStream("upstream") });
+    expect(await screen.findByText(/Dịch vụ xử lý đang gặp sự cố/)).toBeVisible();
+    expect(screen.getByText(/Đây là câu trả lời giả/)).toBeVisible();
+    expect(screen.getByText("Câu trả lời bị gián đoạn giữa chừng.")).toBeVisible();
+
+    const answered = chatStream("answer");
+    stubApi({ "POST /api/chat": answered });
+    await userEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+    expect(await screen.findByText(/Thời gian thử việc xem/)).toBeVisible();
+    expect(screen.getAllByText("hỏi")).toHaveLength(1);
+  });
+
+  it("429 shows the wait time from Retry-After and restores the draft", async () => {
+    const limited = jsonResponse({ code: "rate_limited", request_id: "r" }, 429, {
+      "Retry-After": "30",
+    });
+    await ask("hỏi", { "POST /api/chat": limited });
     expect(await screen.findByRole("alert")).toHaveTextContent("sau 30 giây");
+    expect(screen.getByLabelText("Câu hỏi về luật lao động")).toHaveValue("hỏi");
+  });
+
+  it("409 conversation_busy is explained", async () => {
+    const busy = jsonResponse({ code: "conversation_busy", request_id: "r" }, 409);
+    await ask("hỏi", { "POST /api/chat": busy });
+    expect(await screen.findByText(/đang xử lý một câu hỏi khác/)).toBeVisible();
+  });
+
+  it("401 invites the guest to sign in", async () => {
+    const unauthorized = jsonResponse({ code: "unauthorized", request_id: "r" }, 401);
+    await ask("hỏi", { "POST /api/chat": unauthorized });
+    const [turnLogin] = await screen.findAllByRole("link", { name: "Đăng nhập với Google" });
+    expect(turnLogin).toHaveAttribute("href", "/api/auth/google/login");
+  });
+
+  it("403 shows a generic refusal", async () => {
+    const forbidden = jsonResponse({ code: "forbidden", request_id: "r" }, 403);
+    await ask("hỏi", { "POST /api/chat": forbidden });
+    expect(await screen.findByText(/Yêu cầu bị từ chối/)).toBeVisible();
+  });
+
+  it("an unknown error code gets the generic sentence", async () => {
+    await ask("hỏi", { "POST /api/chat": jsonResponse({ code: "teapot" }, 418) });
+    expect(await screen.findByText("Đã có lỗi xảy ra. Vui lòng thử lại.")).toBeVisible();
   });
 });
