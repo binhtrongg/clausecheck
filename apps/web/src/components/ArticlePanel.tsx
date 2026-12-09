@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import type { Article, Citation } from "../api/types";
 import { useArticle } from "../law/useArticle";
 import { citationLabel } from "./CitationList";
@@ -39,6 +39,12 @@ function ArticleBody({ article, clauseNo }: { article: Article; clauseNo: string
 /** Shows the original wording of a cited article, read from the laws endpoint. */
 export function ArticlePanel({ citation, onClose }: Props) {
   const state = useArticle(citation);
+  const panelRef = useRef<HTMLElement>(null);
+
+  // Move focus into the panel so keyboard and screen-reader users land on the new content.
+  useEffect(() => {
+    panelRef.current?.focus();
+  }, [citation.law_id, citation.article_no]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -49,7 +55,12 @@ export function ArticlePanel({ citation, onClose }: Props) {
   }, [onClose]);
 
   return (
-    <aside className="article-panel" aria-label={`Nguyên văn ${citationLabel(citation)}`}>
+    <aside
+      ref={panelRef}
+      tabIndex={-1}
+      className="article-panel"
+      aria-label={`Nguyên văn ${citationLabel(citation)}`}
+    >
       <div className="article-panel-head">
         <h2>{citationLabel(citation)}</h2>
         <button type="button" onClick={onClose} aria-label="Đóng panel điều luật">

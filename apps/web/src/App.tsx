@@ -13,6 +13,9 @@ export function App() {
     <SessionProvider>
       <ChatProvider>
         <div className="app">
+          <a className="skip-link" href="#main">
+            Bỏ qua tới nội dung chính
+          </a>
           <Header />
           <LoginErrorBanner />
           <div className="app-body">
