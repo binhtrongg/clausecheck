@@ -13,6 +13,7 @@ from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
+from agent.calc.tools import CalcTool
 from agent.planner_prompt import BAD_CALL, NO_CALLS_LEFT, tool_result_text
 from agent.progress import PlanFinished, PlanStarted, ToolFinished, ToolStarted
 from agent.tools import Tool, ToolContext
@@ -24,6 +25,8 @@ logger = logging.getLogger(__name__)
 @dataclass(frozen=True)
 class SearchLimits:
     max_tool_calls: int = 3
+    # The calculators have a budget of their own, so that a calculation never costs a search.
+    max_calc_calls: int = 2
     # Planner input and output tokens together; no new planning round once reached.
     max_planner_tokens: int = 30_000
     max_seconds: float = 60.0
@@ -35,6 +38,9 @@ class SearchState(TypedDict):
     messages: list[ChatMessage]
     pending: tuple[ToolCall, ...]
     calls_used: int
+    calc_used: int
+    # False when a round did nothing (every call was refused), so that the loop can end.
+    progressed: bool
     planner_tokens: int
 
 
@@ -46,6 +52,7 @@ class _Nodes:
         self._llm = llm
         self._tools = tools
         self._limits = limits
+        self._has_calc = any(isinstance(tool, CalcTool) for tool in tools.values())
 
     async def plan(self, state: SearchState) -> SearchState:
         write = get_stream_writer()
@@ -59,24 +66,42 @@ class _Nodes:
             messages=[*state["messages"], asked],
             pending=response.tool_calls,
             calls_used=state["calls_used"],
+            calc_used=state["calc_used"],
+            progressed=True,
             planner_tokens=state["planner_tokens"] + response.input_tokens + response.output_tokens,
         )
 
+    def _is_calc(self, call: ToolCall) -> bool:
+        return isinstance(self._tools.get(call.name), CalcTool)
+
     async def act(self, state: SearchState) -> SearchState:
         messages = list(state["messages"])
-        used = state["calls_used"]
+        searches, calcs = state["calls_used"], state["calc_used"]
+        progressed = False
         for call in state["pending"]:
-            if used >= self._limits.max_tool_calls:
-                logger.info("tool call dropped: limit of %d reached", used)
+            calc = self._is_calc(call)
+            used, limit = (
+                (calcs, self._limits.max_calc_calls)
+                if calc
+                else (
+                    searches,
+                    self._limits.max_tool_calls,
+                )
+            )
+            if used >= limit:
+                logger.info("tool call dropped: limit of %d reached", limit)
                 content = NO_CALLS_LEFT
             else:
-                used += 1
+                progressed = True
+                searches, calcs = (searches, calcs + 1) if calc else (searches + 1, calcs)
                 content = await self._call(call)
             messages.append(ChatMessage(role="tool", content=content, tool_call_id=call.id))
         return SearchState(
             messages=messages,
             pending=(),
-            calls_used=used,
+            calls_used=searches,
+            calc_used=calcs,
+            progressed=progressed,
             planner_tokens=state["planner_tokens"],
         )
 
@@ -98,11 +123,11 @@ class _Nodes:
         return "act" if state["pending"] else "__end__"
 
     def after_act(self, state: SearchState) -> Literal["plan", "__end__"]:
-        spent = (
-            state["calls_used"] >= self._limits.max_tool_calls
-            or state["planner_tokens"] >= self._limits.max_planner_tokens
-        )
-        return "__end__" if spent else "plan"
+        searches_spent = state["calls_used"] >= self._limits.max_tool_calls
+        calcs_spent = state["calc_used"] >= self._limits.max_calc_calls or not self._has_calc
+        out_of_tokens = state["planner_tokens"] >= self._limits.max_planner_tokens
+        finished = (searches_spent and calcs_spent) or not state["progressed"] or out_of_tokens
+        return "__end__" if finished else "plan"
 
 
 def build_search_graph(

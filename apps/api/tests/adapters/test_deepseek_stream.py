@@ -9,7 +9,7 @@ import httpx
 import pytest
 
 from adapters.fakes.clock import FixedClock
-from adapters.providers.deepseek import DeepSeekChat, DeepSeekLLM
+from adapters.providers.deepseek import DeepSeekChat, DeepSeekLLM, TokenEstimate
 from adapters.providers.http import ProviderHttp
 from adapters.providers.pricing import TokenPrice
 from adapters.providers.usage import Caps, UsageMeter
@@ -40,7 +40,7 @@ GOOD = [
 ]
 
 
-def llm(handler: Handler, meter: UsageMeter) -> DeepSeekLLM:
+def llm(handler: Handler, meter: UsageMeter, estimate: TokenEstimate | None = None) -> DeepSeekLLM:
     http = ProviderHttp(httpx.AsyncClient(transport=httpx.MockTransport(handler)), backoff_s=0)
     chat = DeepSeekChat(
         http,
@@ -50,6 +50,7 @@ def llm(handler: Handler, meter: UsageMeter) -> DeepSeekLLM:
         model_id="m",
         price=PRICE,
         max_output_tokens=9,
+        estimate=estimate or TokenEstimate(),
     )
     return DeepSeekLLM(chat)
 
@@ -204,17 +205,18 @@ async def test_a_clean_stream_without_usage_is_charged_an_estimate_and_says_so()
     rows = [chunk("a" * 10), chunk("", "stop"), "data: [DONE]"]
     pieces = await collect(llm(lines(rows), usage_meter))
     end = pieces[-1]
-    # The prompt is 3 characters and the answer 10; at 2.3 characters per token, rounded up.
-    assert isinstance(end, StreamEnd) and (end.input_tokens, end.output_tokens) == (2, 5)
+    # The prompt is 3 characters and the answer 10: at 2.3 characters per token, rounded up,
+    # and the output also times the reasoning factor 2.63.
+    assert isinstance(end, StreamEnd) and (end.input_tokens, end.output_tokens) == (2, 12)
     assert usage_meter.run.estimated_requests == 1
-    assert usage_meter.run.cost_usd == pytest.approx((2 * 1.0 + 5 * 2.0) / 1_000_000)
+    assert usage_meter.run.cost_usd == pytest.approx((2 * 1.0 + 12 * 2.0) / 1_000_000)
 
 
 async def test_a_stream_that_breaks_off_is_charged_an_estimate_for_what_was_sent() -> None:
     usage_meter = meter()
     with pytest.raises(PortError):
         await collect(llm(lines([chunk("b" * 30)]), usage_meter))  # no finish, no [DONE]
-    assert (usage_meter.run.input_tokens, usage_meter.run.output_tokens) == (2, 14)
+    assert (usage_meter.run.input_tokens, usage_meter.run.output_tokens) == (2, 35)
     assert usage_meter.run.estimated_requests == 1
 
 
@@ -226,7 +228,7 @@ async def test_a_client_that_cancels_is_charged_an_estimate_for_what_it_got() ->
     first = await anext(stream)
     assert isinstance(first, TextChunk)
     await stream.aclose()  # what a disconnected client does
-    assert (usage_meter.run.input_tokens, usage_meter.run.output_tokens) == (2, 3)
+    assert (usage_meter.run.input_tokens, usage_meter.run.output_tokens) == (2, 7)
     assert usage_meter.run.estimated_requests == 1
 
 
@@ -243,10 +245,22 @@ async def test_the_log_compares_the_estimate_with_the_counted_tokens(
     caplog.set_level(logging.INFO)
     await collect(llm(lines(GOOD), meter()))
     line = next(r.message for r in caplog.records if "estimated" in r.message)
-    # "Thử việc 60 ngày" is 16 characters: 7 tokens at 2.3; the provider counted 500.
-    assert "estimated 2 in, 7 out; counted 1000 in, 500 out" in line
+    # "Thử việc 60 ngày" is 16 characters: 7 tokens at 2.3, 19 with the reasoning factor.
+    assert "estimated 2 in, 19 out; counted 1000 in, 500 out" in line
     assert "Thử" not in caplog.text  # numbers only, never the text
 
 
 def test_the_default_factor_is_the_one_for_vietnamese_with_diacritics() -> None:
-    assert Settings().llm_chars_per_token == 2.3
+    settings = Settings()
+    assert (settings.llm_chars_per_token, settings.llm_output_chars_per_token) == (2.3, 2.3)
+    assert settings.llm_reasoning_token_factor == 2.63
+
+
+async def test_input_output_and_reasoning_factors_are_set_apart() -> None:
+    rows = [chunk("a" * 10), chunk("", "stop"), "data: [DONE]"]
+    figures = TokenEstimate(
+        input_chars_per_token=1.0, output_chars_per_token=2.0, reasoning_factor=3.0
+    )
+    end = (await collect(llm(lines(rows), meter(), figures)))[-1]
+    # Prompt: 3 characters / 1.0. Output: 10 characters / 2.0, and three times that.
+    assert isinstance(end, StreamEnd) and (end.input_tokens, end.output_tokens) == (3, 15)

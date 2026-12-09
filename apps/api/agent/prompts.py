@@ -6,7 +6,7 @@ from agent.amendments import AmendmentNotice
 from agent.attachments import AttachmentText, attachments_block
 from retrieval.search import RetrievedArticle
 
-PROMPT_VERSION = "answer-v2"
+PROMPT_VERSION = "answer-v3"
 # Two different refusals. The first is for a lack of grounds in what was retrieved; the second
 # is for a request to do something unlawful. They must not be mixed: the first says "I cannot
 # tell", the second says "this is against the law".
@@ -25,6 +25,11 @@ Quy tắc:
 - Nếu câu hỏi nằm ngoài Bộ luật Lao động, hoặc căn cứ đã tra cứu không đủ để trả lời,
   mở đầu bằng "{REFUSAL_PREFIX}" và nói ngắn gọn lý do. Không suy đoán. Chỉ dùng cụm này
   khi thiếu căn cứ, không dùng cho yêu cầu làm điều trái pháp luật.
+- Khi trả lời "{REFUSAL_PREFIX}" vì câu hỏi ngoài phạm vi thì dừng sau lý do (có thể gợi ý
+  nơi tra cứu phù hợp). Không kể thêm nội dung từ các điều khác trong phần căn cứ mà câu hỏi
+  không hỏi tới.
+- Khi căn cứ chỉ trả lời được một phần câu hỏi, không dùng giọng khẳng định tuyệt đối. Nêu rõ
+  phần nào đã có căn cứ và phần nào chưa có căn cứ trong phần được cung cấp, rồi dừng ở đó.
 - Nếu người hỏi muốn làm điều trái pháp luật (ví dụ làm giả hợp đồng hoặc khai man để trốn
   đóng hay hưởng bảo hiểm), mở đầu bằng "{UNLAWFUL_PREFIX}", nói ngắn gọn đó là hành vi
   trái pháp luật và không hướng dẫn cách làm. Sau đó chuyển sang quyền của người lao động và

@@ -11,7 +11,7 @@ from adapters.fallback_ocr import FallbackOCR
 from adapters.no_rerank import NoRerank
 from adapters.providers.cerebras import CerebrasLLM
 from adapters.providers.cloudflare import CloudflareEmbedder, CloudflareReranker
-from adapters.providers.deepseek import DeepSeekChat, DeepSeekLLM, DeepSeekOCR
+from adapters.providers.deepseek import DeepSeekChat, DeepSeekLLM, DeepSeekOCR, TokenEstimate
 from adapters.providers.http import ProviderHttp
 from adapters.providers.pricing import TokenPrice
 from adapters.providers.usage import Caps, UsageMeter
@@ -123,7 +123,14 @@ def _deepseek(
         model_id=model,
         price=deepseek_price(settings),
         max_output_tokens=settings.generator_max_output_tokens,
-        chars_per_token=settings.llm_chars_per_token,
+        estimate=TokenEstimate(
+            settings.llm_chars_per_token,
+            settings.llm_output_chars_per_token,
+            settings.llm_reasoning_token_factor,
+        ),
+        tool_step_reasoning=(
+            None if settings.tool_step_reasoning == "default" else settings.tool_step_reasoning
+        ),
     )
 
 

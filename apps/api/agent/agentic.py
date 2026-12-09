@@ -171,7 +171,12 @@ class AgenticSearch:
 
     async def _drive(self, question: str, run: _Run) -> StopReason | None:
         """Consume the graph's stream; return why it was cut short, if it was."""
-        prompt = plan_prompt(self.prompt_version, self.limits.max_tool_calls, self.with_calc)
+        prompt = plan_prompt(
+            self.prompt_version,
+            self.limits.max_tool_calls,
+            self.with_calc,
+            self.limits.max_calc_calls,
+        )
         state = SearchState(
             messages=[
                 ChatMessage(role="system", content=prompt),
@@ -179,6 +184,8 @@ class AgenticSearch:
             ],
             pending=(),
             calls_used=0,
+            calc_used=0,
+            progressed=True,
             planner_tokens=0,
         )
         try:
@@ -200,7 +207,8 @@ class AgenticSearch:
         return None
 
     def _finished_because(self, run: _Run) -> StopReason:
-        if len(run.found) >= self.limits.max_tool_calls:
+        searches = sum(1 for done in run.found if done.calculation is None)
+        if searches >= self.limits.max_tool_calls:
             return "tool_limit"
         if run.input_tokens + run.output_tokens >= self.limits.max_planner_tokens:
             return "token_budget"
