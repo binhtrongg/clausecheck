@@ -8,9 +8,10 @@ import { type OpenCitation } from "./Citation";
 import { CitationList } from "./CitationList";
 import { CitationScope, type CitationScopeValue } from "./citationScope";
 import { FeedbackBar } from "./FeedbackBar";
-import { Mascot, type MascotState } from "./Mascot";
+import { Mascot } from "./Mascot";
 import { Timeline } from "./Timeline";
-import { problemMood, TurnProblem } from "./TurnProblem";
+import { TurnProblem } from "./TurnProblem";
+import { moodOf } from "./turnMood";
 import { Message, MessageContent } from "./ai-elements/message";
 
 interface Props {
@@ -33,22 +34,6 @@ function canRate(turn: Turn): boolean {
 const AVATAR_SIZE = 48;
 /** How long Đam keeps the happy face after an answer finishes. */
 const DONE_FACE_MS = 4000;
-
-interface MoodInput {
-  turn: Turn;
-  hasText: boolean;
-  waiting: boolean;
-  celebrating: boolean;
-}
-
-/** One face for the whole turn: the problem first, then what the run is doing. */
-function moodOf({ turn, hasText, waiting, celebrating }: MoodInput): MascotState {
-  const problem = problemMood(turn);
-  if (problem !== null) return problem;
-  if (waiting) return "thinking";
-  if (turn.run.status === "running" && !hasText) return "searching";
-  return celebrating ? "done" : "idle";
-}
 
 export function TurnView({ turn, isLast, canRetry, onRetry, onOpenCitation, registerChip }: Props) {
   const { run, stored } = turn;
@@ -85,7 +70,7 @@ export function TurnView({ turn, isLast, canRetry, onRetry, onOpenCitation, regi
               {run.status === "complete" ? "Đã trả lời xong." : ""}
             </p>
           )}
-          <Timeline run={run} hasAnswer={text !== ""} />
+          <Timeline run={run} />
           {text !== "" && (
             <AnswerText
               text={text}

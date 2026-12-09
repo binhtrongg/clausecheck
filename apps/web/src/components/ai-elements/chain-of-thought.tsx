@@ -1,4 +1,4 @@
-import { ChevronDownIcon, DotIcon, type LucideIcon } from "lucide-react";
+import { ChevronRightIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import {
   Collapsible,
@@ -29,8 +29,8 @@ export const ChainOfThoughtHeader = ({
     {...props}
   >
     {icon}
-    <span>{children}</span>
-    <ChevronDownIcon className="size-3.5 transition-transform group-data-[state=open]:rotate-180" />
+    <span className="flex min-w-0 items-center gap-1.5">{children}</span>
+    <ChevronRightIcon className="size-3.5 shrink-0 transition-transform group-data-[state=open]:rotate-90" />
   </CollapsibleTrigger>
 );
 
@@ -42,33 +42,43 @@ export const ChainOfThoughtContent = ({
 );
 
 export type ChainOfThoughtStepProps = ComponentProps<"div"> & {
-  icon?: LucideIcon;
-  label: ReactNode;
-  description?: ReactNode;
-  status?: "complete" | "active";
+  icon: ReactNode;
+  /** One line; a long label is cut with an ellipsis and shown whole in the tooltip. */
+  label: string;
+  /** Read by screen readers before the label ("Đang chạy", "Đã xong", ...). */
+  announce: string;
+  description?: string | null;
+  status?: "complete" | "active" | "error";
 };
+
+const STEP_TONE = {
+  complete: "text-muted-foreground",
+  active: "text-foreground",
+  error: "text-destructive",
+} as const;
 
 export const ChainOfThoughtStep = ({
   className,
-  icon: Icon = DotIcon,
+  icon,
   label,
+  announce,
   description,
   status = "complete",
   children,
   ...props
 }: ChainOfThoughtStepProps) => (
-  <div
-    className={cn(
-      "flex gap-2 text-sm",
-      status === "active" ? "text-foreground" : "text-muted-foreground",
-      className,
-    )}
-    {...props}
-  >
-    <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-    <div className="flex min-w-0 flex-1 flex-col gap-1">
-      <div>{label}</div>
-      {description && <div className="text-xs">{description}</div>}
+  <div className={cn("flex gap-2 text-sm", STEP_TONE[status], className)} {...props}>
+    <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center">{icon}</span>
+    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <div className="truncate" title={label}>
+        <span className="sr-only">{announce}: </span>
+        <span>{label}</span>
+      </div>
+      {description && (
+        <div className="truncate text-xs text-muted-foreground" title={description}>
+          {description}
+        </div>
+      )}
       {children}
     </div>
   </div>

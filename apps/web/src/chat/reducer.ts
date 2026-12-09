@@ -1,5 +1,5 @@
 import type { BlockDelta, BlockStart, BlockStop, Event } from "../api/types";
-import type { BlockNode, RunState } from "./runState";
+import type { BlockNode, BlockSpec, RunState, StepStatus } from "./runState";
 import { initialRunState } from "./runState";
 
 /** Local actions are not on the wire; they close a run the server did not finish. */
@@ -17,6 +17,14 @@ function updateBlock(state: RunState, id: string, patch: Partial<BlockNode>): Ru
   return { ...state, blocks: { ...state.blocks, [id]: { ...block, ...patch } } };
 }
 
+function labelOf(spec: BlockSpec): string {
+  return "label" in spec ? spec.label : "";
+}
+
+function initialStepStatus(spec: BlockSpec): StepStatus {
+  return spec.type === "step" ? (spec.status ?? "running") : "running";
+}
+
 function startBlock(state: RunState, event: BlockStart): RunState {
   if (event.id in state.blocks) return withViolation(state, `duplicate_block:${event.id}`);
   let next = state;
@@ -32,7 +40,9 @@ function startBlock(state: RunState, event: BlockStart): RunState {
     open: true,
     childIds: [],
     text: "",
-    status: null,
+    label: labelOf(event.block),
+    stepStatus: initialStepStatus(event.block),
+    detail: null,
     args: "",
   };
   const blocks = { ...next.blocks, [node.id]: node };
@@ -52,7 +62,12 @@ function applyDelta(state: RunState, event: BlockDelta): RunState {
       if (block.spec.type !== "text") return withViolation(state, `text_in_${block.spec.type}`);
       return updateBlock(state, block.id, { text: block.text + delta.text });
     case "status":
-      return updateBlock(state, block.id, { status: delta.text });
+      // label and step_status are absent from older servers: then only the detail changes.
+      return updateBlock(state, block.id, {
+        detail: delta.text,
+        label: delta.label ?? block.label,
+        stepStatus: delta.step_status ?? block.stepStatus,
+      });
     case "args_delta":
       return updateBlock(state, block.id, { args: block.args + delta.text });
   }
@@ -62,14 +77,19 @@ function stopBlock(state: RunState, event: BlockStop): RunState {
   const block = state.blocks[event.id];
   if (block === undefined) return withViolation(state, `stop_unknown_block:${event.id}`);
   if (!block.open) return withViolation(state, `stop_closed_block:${event.id}`);
-  return updateBlock(state, block.id, { open: false });
+  const stepStatus = block.stepStatus === "running" ? "done" : block.stepStatus;
+  return updateBlock(state, block.id, { open: false, stepStatus });
 }
 
 /** Closes blocks still open when the run ends; the caller decides whether that is a breach. */
-function closeOpenBlocks(state: RunState): RunState {
+function closeOpenBlocks(state: RunState, status: RunState["status"]): RunState {
+  // A step cut off by a failed or stopped run did not finish, so it is not shown as done.
+  const cutOff: StepStatus = status === "complete" ? "done" : "error";
   const blocks: Record<string, BlockNode> = {};
   for (const [id, block] of Object.entries(state.blocks)) {
-    blocks[id] = block.open ? { ...block, open: false } : block;
+    blocks[id] = block.open
+      ? { ...block, open: false, stepStatus: block.stepStatus === "running" ? cutOff : block.stepStatus }
+      : block;
   }
   return { ...state, blocks };
 }
@@ -79,7 +99,7 @@ function hasOpenBlocks(state: RunState): boolean {
 }
 
 function finish(state: RunState, status: RunState["status"]): RunState {
-  return { ...closeOpenBlocks(state), status };
+  return { ...closeOpenBlocks(state, status), status };
 }
 
 function applyEvent(state: RunState, event: Event): RunState {
