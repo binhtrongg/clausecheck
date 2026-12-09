@@ -25,6 +25,16 @@ function waitText(seconds: number): string {
   return `${Math.ceil(seconds / 60)} phút`;
 }
 
+/** Why a rename failed. A request that never got an answer (offline) is not an ApiError. */
+export function describeRenameFailure(error: Error): string {
+  if (!(error instanceof ApiError)) {
+    return "Không đổi được tên: không kết nối được máy chủ. Tên cũ được giữ nguyên.";
+  }
+  if (error.code === "invalid_request") return "Tên không hợp lệ (1 đến 80 ký tự).";
+  if (error.code === "not_found") return "Không đổi được tên: hội thoại không còn tồn tại.";
+  return `Không đổi được tên. ${describeHttpFailure(error)}`;
+}
+
 /** The sentence shown to the user for a request that failed before any event. */
 export function describeHttpFailure(error: Error): string {
   if (!(error instanceof ApiError)) return GENERIC;

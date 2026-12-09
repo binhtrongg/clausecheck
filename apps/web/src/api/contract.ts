@@ -1,6 +1,13 @@
 import Ajv, { type ValidateFunction } from "ajv";
 import schema from "./schema.json";
-import type { Article, Conversation, ConversationList, Document, Me } from "./types";
+import type {
+  Article,
+  Conversation,
+  ConversationList,
+  ConversationSummary,
+  Document,
+  Me,
+} from "./types";
 
 const SCHEMA_ID = "contract";
 
@@ -30,5 +37,6 @@ function validatorFor<T>(definition: string): (body: unknown) => T {
 export const parseMe = validatorFor<Me>("Me");
 export const parseArticle = validatorFor<Article>("Article");
 export const parseConversation = validatorFor<Conversation>("Conversation");
-export const parseConversationList = validatorFor<ConversationList>("ConversationList");
+export const parseConversationSummary = validatorFor<ConversationSummary>("ConversationSummary");
+export const parseConversationList= validatorFor<ConversationList>("ConversationList");
 export const parseDocument = validatorFor<Document>("Document");
