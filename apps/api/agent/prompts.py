@@ -37,9 +37,12 @@ def user_prompt(
     question: str,
     articles: Sequence[RetrievedArticle],
     notices: Sequence[AmendmentNotice] = (),
+    calculations: Sequence[str] = (),
 ) -> str:
     context = "\n\n".join(chunk.text for article in articles for chunk in article.chunks)
     prompt = f"Căn cứ:\n{context}"
+    if calculations:
+        prompt += "\n\n" + "\n\n".join(calculations)
     if notices:
         lines = "\n".join(f"- {notice.text}" for notice in notices)
         prompt += f"\n\n{AMENDMENT_HEADER}\n{lines}"

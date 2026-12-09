@@ -146,6 +146,8 @@ class Settings(BaseSettings):
     # plan-v0 carries no hints. v1 (three kinds of side question) and v2 (one general sentence)
     # are kept for ablation only: their themes came from dev misses.
     agent_prompt_version: Literal["plan-v0", "plan-v1", "plan-v2"] = "plan-v0"
+    # Offers calc_severance, calc_overtime and calc_leave to the planner. Needs `agentic`.
+    calc_tools: bool = False
     agent_max_tool_calls: int = Field(default=3, gt=0)
     agent_search_top_k: int = Field(default=5, gt=0)  # articles per search_law call
     agent_max_refs: int = Field(default=3, ge=0)  # referenced articles per get_article call

@@ -7,14 +7,26 @@ from typing import Literal, Protocol
 
 from pydantic import BaseModel, Field, ValidationError
 
+from events.schema import StepKind
 from ports.llm_client import ToolSpec
 from retrieval.catalog import ChunkCatalog
 from retrieval.search import RetrievedArticle, Retriever
 
 logger = logging.getLogger(__name__)
 
-ToolName = Literal["search_law", "get_article"]
+ToolName = Literal["search_law", "get_article", "calc_severance", "calc_overtime", "calc_leave"]
 LABEL_CHARS = 80
+
+
+def step_kind(name: ToolName) -> StepKind:
+    """The event kind of a tool's step: all three calculators share `calc`."""
+    match name:
+        case "search_law":
+            return "search_law"
+        case "get_article":
+            return "get_article"
+        case "calc_severance" | "calc_overtime" | "calc_leave":
+            return "calc"
 
 
 @dataclass(frozen=True)
@@ -37,6 +49,8 @@ class ToolRequest:
 @dataclass(frozen=True)
 class ToolResult:
     articles: tuple[RetrievedArticle, ...]
+    # Set by the calculators: the computed result, as text for the planner and the answer.
+    calculation: str | None = None
 
 
 class Tool(Protocol):
@@ -120,10 +134,10 @@ class GetArticleTool:
             if len(cited) > self._max_refs:
                 logger.info("get_article: %d references left out", len(cited) - self._max_refs)
             numbers += cited[: self._max_refs]
-        found = (self._article(no) for no in numbers)
+        found = (self.article(no) for no in numbers)
         return ToolResult(tuple(article for article in found if article))
 
-    def _article(self, number: int) -> RetrievedArticle | None:
+    def article(self, number: int) -> RetrievedArticle | None:
         chunks = tuple(
             c for c in self._catalog.chunks if c.law_id == self._law_id and c.article_no == number
         )
