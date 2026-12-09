@@ -7,7 +7,6 @@ import {
   ChainOfThoughtHeader,
   ChainOfThoughtStep,
 } from "./ai-elements/chain-of-thought";
-import { Mascot } from "./Mascot";
 
 const STEP_TYPES: ReadonlySet<string> = new Set(["step", "tool_call", "subagent"]);
 
@@ -49,9 +48,7 @@ export function Timeline({ run, hasAnswer = false }: { run: RunState; hasAnswer?
   const running = run.status === "running";
   return (
     <ChainOfThought open={chosen ?? (running && !hasAnswer)} onOpenChange={setChosen}>
-      <ChainOfThoughtHeader
-        icon={<Mascot size={28} state={running ? "searching" : "done"} decorative />}
-      >
+      <ChainOfThoughtHeader>
         {running ? "Đang xử lý…" : "Các bước đã thực hiện"} ({stepIds.length})
       </ChainOfThoughtHeader>
       <ChainOfThoughtContent>

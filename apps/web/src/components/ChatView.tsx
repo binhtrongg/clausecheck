@@ -39,7 +39,8 @@ export function ChatView() {
   return (
     <div className="flex min-h-0 flex-1">
       <h1 className="sr-only">Trợ lý hỏi đáp luật lao động</h1>
-      <section className="flex min-w-0 flex-1 flex-col" aria-label="Hội thoại">
+      {/* A container, so the avatar can hang in the margin by the chat width, not the window width. */}
+      <section className="@container flex min-w-0 flex-1 flex-col" aria-label="Hội thoại">
         <Conversation aria-label="Nội dung hội thoại">
           <ConversationScrollReset resetKey={turns[0]?.id} />
           <ConversationContent className="mx-auto min-h-full w-full max-w-180 px-4 pt-10">
