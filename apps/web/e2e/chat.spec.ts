@@ -120,7 +120,9 @@ test("does not pull a reader down while a reply streams", async ({ page }) => {
   await page.mouse.wheel(0, -10000);
   await expect(page.getByRole("button", { name: "Xuống cuối" })).toBeVisible();
   await expect(page.getByText("Đoạn 1.", { exact: false })).toBeAttached({ timeout: 15000 });
-  expect(await scroller.evaluate((element) => element.scrollTop)).toBeLessThan(10);
+  // Still at the top. The reader sits a few px below 0 (9-13 px measured, with or without
+  // the avatar); being pulled down by the stream would put this near the bottom, about 1000.
+  expect(await scroller.evaluate((element) => element.scrollTop)).toBeLessThan(60);
   await page.getByRole("button", { name: "Xuống cuối" }).click();
   await expect(page.getByRole("button", { name: "Xuống cuối" })).toBeHidden();
   await page.getByRole("button", { name: "Dừng" }).click();
