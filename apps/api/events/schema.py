@@ -129,6 +129,7 @@ class RunStop(_Event):
 class ErrorEvent(_Event):
     type: Literal["error"] = "error"
     code: ErrorCode
+    message: str  # Vietnamese, shown to the user
     retryable: bool
 
 

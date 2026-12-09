@@ -188,6 +188,17 @@ export interface ChatRequest {
   question: string;
 }
 /**
+ * A reference only; the text is read from the laws endpoint.
+ *
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "Citation".
+ */
+export interface Citation {
+  article_no: number;
+  clause_no: string | null;
+  law_id: string;
+}
+/**
  * This interface was referenced by `ApiContract`'s JSON-Schema
  * via the `definition` "Conversation".
  */
@@ -205,12 +216,13 @@ export interface Conversation {
  * via the `definition` "Message".
  */
 export interface Message {
+  citations: Citation[];
   content: string;
   created_at: string;
   id: string;
   role: "user" | "assistant";
   run_id: string;
-  status: "complete" | "partial" | "cancelled";
+  status: "complete" | "partial" | "cancelled" | "error";
 }
 /**
  * This interface was referenced by `ApiContract`'s JSON-Schema
@@ -218,6 +230,7 @@ export interface Message {
  */
 export interface ConversationList {
   items: ConversationSummary[];
+  next_cursor: string | null;
 }
 /**
  * This interface was referenced by `ApiContract`'s JSON-Schema
@@ -269,6 +282,7 @@ export interface ErrorBody {
  */
 export interface ErrorEvent {
   code: "upstream_error" | "internal_error" | "budget_exceeded" | "quota_exceeded" | "input_blocked";
+  message: string;
   retryable: boolean;
   run_id: string;
   seq: number;

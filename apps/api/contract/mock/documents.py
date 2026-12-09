@@ -1,10 +1,13 @@
-"""Upload and document status. A document turns ready on its second status poll."""
+"""Upload and document status. A document leaves `pending` on its second status poll.
+
+It ends `failed` when the file name contains "fail", else `ready`.
+"""
 
 from datetime import timedelta
 
 from fastapi import APIRouter, UploadFile
 
-from contract.mock.state import ApiError, State, User, new_id, now
+from contract.mock.state import ApiError, State, User, error_responses, new_id, now
 from contract.models import Document
 
 ALLOWED_TYPES = ("application/pdf", "image/jpeg", "image/png")
@@ -15,7 +18,7 @@ MOCK_TTL = timedelta(days=1)
 router = APIRouter()
 
 
-@router.post("/api/upload", status_code=202)
+@router.post("/api/upload", status_code=202, responses=error_responses(401, 413, 415, 422, 429))
 async def upload(file: UploadFile, user: User, state: State) -> Document:
     if file.content_type not in ALLOWED_TYPES:
         raise ApiError(415, "unsupported_file")
@@ -37,17 +40,19 @@ async def upload(file: UploadFile, user: User, state: State) -> Document:
     return document
 
 
-@router.get("/api/docs/{doc_id}")
+@router.get("/api/docs/{doc_id}", responses=error_responses(401, 404))
 async def document_status(doc_id: str, user: User, state: State) -> Document:
     document = state.documents.get(doc_id)
     if document is None:
         raise ApiError(404, "not_found")
     if document.status == "pending":
-        done = document.pages_done > 0
-        state.documents[doc_id] = document.model_copy(
-            update={
-                "status": "ready" if done else "pending",
-                "pages_done": MOCK_PAGES if done else 1,
-            }
-        )
+        state.documents[doc_id] = _next_status(document)
     return document
+
+
+def _next_status(document: Document) -> Document:
+    if document.pages_done == 0:
+        return document.model_copy(update={"pages_done": 1})
+    if "fail" in document.filename:
+        return document.model_copy(update={"status": "failed", "error_code": "ocr_failed"})
+    return document.model_copy(update={"status": "ready", "pages_done": MOCK_PAGES})

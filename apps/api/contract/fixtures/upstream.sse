@@ -1,0 +1,40 @@
+id: 1
+event: run_start
+data: {"v":1,"run_id":"r_upstream","seq":1,"ts":"2026-01-01T00:00:00Z","type":"run_start","conversation_id":"c_upstream"}
+
+id: 2
+event: quota_update
+data: {"v":1,"run_id":"r_upstream","seq":2,"ts":"2026-01-01T00:00:00Z","type":"quota_update","remaining":19}
+
+id: 3
+event: block_start
+data: {"v":1,"run_id":"r_upstream","seq":3,"ts":"2026-01-01T00:00:00Z","type":"block_start","id":"b1","parent_id":null,"block":{"type":"step","kind":"search_law","label":"Đang tìm điều luật"}}
+
+id: 4
+event: block_delta
+data: {"v":1,"run_id":"r_upstream","seq":4,"ts":"2026-01-01T00:00:00Z","type":"block_delta","id":"b1","delta":{"type":"status","text":"tìm được 1 điều"}}
+
+id: 5
+event: block_stop
+data: {"v":1,"run_id":"r_upstream","seq":5,"ts":"2026-01-01T00:00:00Z","type":"block_stop","id":"b1"}
+
+id: 6
+event: block_start
+data: {"v":1,"run_id":"r_upstream","seq":6,"ts":"2026-01-01T00:00:00Z","type":"block_start","id":"b2","parent_id":null,"block":{"type":"text"}}
+
+id: 7
+event: block_delta
+data: {"v":1,"run_id":"r_upstream","seq":7,"ts":"2026-01-01T00:00:00Z","type":"block_delta","id":"b2","delta":{"type":"text_delta","text":"Đây là câu trả lời giả để dựng giao diện. "}}
+
+id: 8
+event: block_stop
+data: {"v":1,"run_id":"r_upstream","seq":8,"ts":"2026-01-01T00:00:00Z","type":"block_stop","id":"b2"}
+
+id: 9
+event: quota_update
+data: {"v":1,"run_id":"r_upstream","seq":9,"ts":"2026-01-01T00:00:00Z","type":"quota_update","remaining":20}
+
+id: 10
+event: error
+data: {"v":1,"run_id":"r_upstream","seq":10,"ts":"2026-01-01T00:00:00Z","type":"error","code":"upstream_error","message":"Dịch vụ xử lý đang gặp sự cố. Vui lòng thử lại.","retryable":true}
+

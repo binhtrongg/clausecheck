@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from contract.mock.state import ApiError
+from contract.mock.state import ApiError, error_responses
 from contract.models import Article, Clause
 
 LAW_ID = "lao-dong-2019"
@@ -23,7 +23,7 @@ class _ParsedArticle(BaseModel):
     clauses: list[Clause]
 
 
-@router.get("/api/laws/{law_id}/articles/{article_no}")
+@router.get("/api/laws/{law_id}/articles/{article_no}", responses=error_responses(404, 422))
 async def article(law_id: str, article_no: int) -> Article:
     if law_id == LAW_ID:
         for line in ARTICLES_FILE.read_text(encoding="utf-8").splitlines():

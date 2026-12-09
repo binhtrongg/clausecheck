@@ -8,8 +8,6 @@ from contract.mock import auth, chat, conversations, documents, laws
 from contract.mock.state import ApiError, MockState, new_id
 from contract.models import ApiErrorCode, ErrorBody
 
-ERROR_STATUSES = (401, 403, 404, 409, 413, 415, 422, 429)
-
 
 def _error(status: int, code: ApiErrorCode) -> JSONResponse:
     body = ErrorBody(code=code, request_id=new_id("req"))
@@ -26,11 +24,7 @@ async def _on_invalid_request(request: Request, exc: Exception) -> JSONResponse:
 
 
 def create_mock_app() -> FastAPI:
-    app = FastAPI(
-        title="Labour law assistant API",
-        version="0.1.0",
-        responses={status: {"model": ErrorBody} for status in ERROR_STATUSES},
-    )
+    app = FastAPI(title="Labour law assistant API", version="0.1.0")
     app.state.mock = MockState()
     app.add_exception_handler(ApiError, _on_api_error)
     app.add_exception_handler(RequestValidationError, _on_invalid_request)

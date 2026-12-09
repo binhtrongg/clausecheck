@@ -5,11 +5,12 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import Cookie, Depends, Request
+from fastapi import Cookie, Depends, Header, Request
 
-from contract.models import ApiErrorCode, Conversation, Document
+from contract.models import ApiErrorCode, Conversation, Document, ErrorBody
 
 SESSION_COOKIE = "mock_session"
+SUBJECT_HEADER = "X-Mock-User"
 USER = "user"
 GUEST = "guest"
 RETENTION = {GUEST: timedelta(days=7), USER: timedelta(days=30)}
@@ -45,8 +46,16 @@ def get_state(request: Request) -> MockState:
     return state
 
 
-def get_subject(session: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None) -> str:
-    return USER if session == USER else GUEST
+def error_responses(*statuses: int) -> dict[int | str, dict[str, object]]:
+    return {status: {"model": ErrorBody} for status in statuses}
+
+
+def get_subject(
+    session: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
+    forced: Annotated[str | None, Header(alias=SUBJECT_HEADER, include_in_schema=False)] = None,
+) -> str:
+    """The mock-only header wins over the cookie."""
+    return USER if (forced or session) == USER else GUEST
 
 
 def require_user(subject: Annotated[str, Depends(get_subject)]) -> str:

@@ -77,6 +77,15 @@ class ConversationSummary(BaseModel):
 
 class ConversationList(BaseModel):
     items: list[ConversationSummary]
+    next_cursor: str | None  # opaque; None on the last page
+
+
+class Citation(BaseModel):
+    """A reference only; the text is read from the laws endpoint."""
+
+    law_id: str
+    article_no: int
+    clause_no: str | None
 
 
 class Message(BaseModel):
@@ -84,7 +93,9 @@ class Message(BaseModel):
     run_id: str
     role: Literal["user", "assistant"]
     content: str
-    status: Literal["complete", "partial", "cancelled"]
+    # partial: the run failed after some text; error: it failed before any.
+    status: Literal["complete", "partial", "cancelled", "error"]
+    citations: list[Citation]
     created_at: datetime
 
 

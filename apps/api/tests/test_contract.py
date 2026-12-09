@@ -65,6 +65,7 @@ async def test_spent_quota_is_a_final_event_and_charges_nothing(
 ) -> None:
     before = await _questions_remaining(client)
     events = await _chat(client, "mock:quota")
+    assert (await client.get("/api/conversations")).json()["items"] == []
     assert [event.type for event in events] == ["run_start", "error"]
     last = events[-1]
     assert isinstance(last, ErrorEvent)
@@ -112,3 +113,30 @@ async def test_article_comes_from_the_parsed_law(client: httpx.AsyncClient) -> N
     assert article["title"] == "Thời gian thử việc"
     assert len(article["clauses"]) == 4
     assert (await client.get("/api/laws/khac/articles/25")).status_code == 404
+
+
+async def test_conversations_are_paged_and_keep_citation_references(
+    client: httpx.AsyncClient,
+) -> None:
+    for question in ("một", "hai", "ba"):
+        await _chat(client, question)
+    first = (await client.get("/api/conversations?limit=2")).json()
+    rest = (await client.get(f"/api/conversations?limit=2&cursor={first['next_cursor']}")).json()
+    assert (len(first["items"]), len(rest["items"]), rest["next_cursor"]) == (2, 1, None)
+    detail = (await client.get(f"/api/conversations/{rest['items'][0]['id']}")).json()
+    assert detail["messages"][-1]["citations"] == [
+        {"law_id": "lao-dong-2019", "article_no": 25, "clause_no": None}
+    ]
+
+
+async def test_header_switches_subject_and_a_bad_file_fails(client: httpx.AsyncClient) -> None:
+    client.headers["X-Mock-User"] = "user"
+    files = {"file": ("fail.pdf", b"%PDF-", "application/pdf")}
+    doc_id = (await client.post("/api/upload", files=files)).json()["doc_id"]
+    statuses = [(await client.get(f"/api/docs/{doc_id}")).json()["status"] for _ in range(3)]
+    assert statuses == ["pending", "pending", "failed"]
+
+
+async def test_busy_conversation_is_refused_before_the_stream(client: httpx.AsyncClient) -> None:
+    response = await client.post("/api/chat", json={"question": "mock:busy"})
+    assert (response.status_code, response.json()["code"]) == (409, "conversation_busy")

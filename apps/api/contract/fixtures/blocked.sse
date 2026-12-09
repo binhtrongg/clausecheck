@@ -1,0 +1,24 @@
+id: 1
+event: run_start
+data: {"v":1,"run_id":"r_blocked","seq":1,"ts":"2026-01-01T00:00:00Z","type":"run_start","conversation_id":null}
+
+id: 2
+event: quota_update
+data: {"v":1,"run_id":"r_blocked","seq":2,"ts":"2026-01-01T00:00:00Z","type":"quota_update","remaining":19}
+
+id: 3
+event: block_start
+data: {"v":1,"run_id":"r_blocked","seq":3,"ts":"2026-01-01T00:00:00Z","type":"block_start","id":"b1","parent_id":null,"block":{"type":"step","kind":"guard","label":"Đang kiểm tra câu hỏi"}}
+
+id: 4
+event: block_delta
+data: {"v":1,"run_id":"r_blocked","seq":4,"ts":"2026-01-01T00:00:00Z","type":"block_delta","id":"b1","delta":{"type":"status","text":"câu hỏi bị chặn"}}
+
+id: 5
+event: block_stop
+data: {"v":1,"run_id":"r_blocked","seq":5,"ts":"2026-01-01T00:00:00Z","type":"block_stop","id":"b1"}
+
+id: 6
+event: error
+data: {"v":1,"run_id":"r_blocked","seq":6,"ts":"2026-01-01T00:00:00Z","type":"error","code":"input_blocked","message":"Câu hỏi bị từ chối vì có nội dung không được phép.","retryable":false}
+

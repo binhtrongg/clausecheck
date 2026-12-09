@@ -142,7 +142,7 @@ Quy tắc để kiến trúc này có giá trị thật, không chỉ là hình 
 2. API kiểm tra phiên, quyền sở hữu hội thoại (sai thì 404), `InputGuard` và quota. Hội thoại đang có lượt chạy thì 409 `conversation_busy`. Hết lượt thì trả sự kiện `error` mã `quota_exceeded`.
 3. Tạo `run_id`, nạp N tin gần nhất theo ngân sách token, khởi chạy agent theo luồng ở mục 3.3 (bắt đầu từ `guard_input`; đồ thị không có checkpointer), mỗi bước gọi `EventSink.emit`.
 4. SSE đẩy sự kiện xuống client. Khi client ngắt kết nối, hủy tác vụ agent.
-5. Kết thúc: ghi nhật ký lượt chạy (độ trễ, token, mã trạng thái), cập nhật quota, lưu tin trả lời (`complete`, `partial` hoặc `cancelled`). Hoàn lượt khi lỗi hệ thống hoặc nhà cung cấp; không hoàn khi client hủy hoặc guard chặn.
+5. Kết thúc: ghi nhật ký lượt chạy (độ trễ, token, mã trạng thái), cập nhật quota, lưu tin trả lời (`complete`, `partial`, `cancelled` hoặc `error`) kèm tham chiếu trích dẫn. Hoàn lượt khi lỗi hệ thống hoặc nhà cung cấp; không hoàn khi client hủy hoặc guard chặn.
 
 ### 5.2 Đính kèm
 1. `POST /api/upload`: kiểm tra đăng nhập, loại file, dung lượng, số lượng trong ngày.
@@ -179,7 +179,7 @@ Chỉ dùng khi file ở chế độ `rag` (trên ngưỡng). Mọi truy vấn *
 - `runs(run_id, subject_id, status, latency_ms, tokens_in, tokens_out, created_at)`
 - `documents(doc_id, user_id, status, error_code, pages, tokens, sha256, created_at, expires_at)`
 - `conversations(id, subject_id, active_run_id, created_at, updated_at)`
-- `messages(id, conversation_id, run_id, role, content, status, created_at)`; `status`: `complete`, `partial`, `cancelled`
+- `messages(id, conversation_id, run_id, role, content, status, citations, created_at)`; `status`: `complete`, `partial`, `cancelled`, `error`; `citations` chỉ là tham chiếu `{law_id, article_no, clause_no}`, không lưu nguyên văn
 
 `messages.content` là chỗ duy nhất trong Postgres lưu nội dung hội thoại, lưu văn bản gốc (che PII chỉ áp dụng trên đường gửi tới nhà cung cấp, mục 10.1e), tự xóa sau 7 ngày (khách) hoặc 30 ngày (người đăng nhập) kể từ hoạt động cuối, người dùng xóa được. Không ghi nội dung câu hỏi, câu trả lời hay file vào log và Langfuse.
 

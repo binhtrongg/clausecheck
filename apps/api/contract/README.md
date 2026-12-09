@@ -1,0 +1,38 @@
+# Hợp đồng API và server giả
+
+Chạy (trong `apps/api`):
+
+```
+uv run uvicorn contract.mock.app:app --port 8000
+```
+
+`pnpm dev` trong `apps/web` đã chuyển `/api` tới cổng này. Dữ liệu chỉ nằm trong bộ nhớ.
+
+## Khách hay người đăng nhập
+
+- Mặc định là khách.
+- Đăng nhập giả: mở `/api/auth/google/login` (đặt cookie `mock_session=user`); `POST /api/auth/logout` để thoát.
+- Hoặc gửi header `X-Mock-User: user` hay `X-Mock-User: guest`. Header thắng cookie và chỉ có ở server giả.
+
+## Kịch bản chat
+
+Chọn bằng nội dung câu hỏi; câu khác bất kỳ chạy như `mock:answer`.
+
+| Câu hỏi | Diễn biến | Lượt | Tin lưu lại | Fixture |
+|---|---|---|---|---|
+| `mock:answer` | tìm, trả lời, trích dẫn Điều 25 | trừ | `complete` | `answer.sse` |
+| `mock:tools` | `subagent` chứa `tool_call` | trừ | `complete` | `tools.sse` |
+| `mock:long` | luồng dài vài giây, có `ping` | trừ | `complete` | `long.sse` |
+| `mock:upstream` | lỗi sau khi đã có chữ | trừ rồi hoàn | `partial` | `upstream.sse` |
+| `mock:budget` | hết ngân sách | trừ rồi hoàn | `error` | `budget.sse` |
+| `mock:quota` | hết lượt | không trừ | không lưu | `quota.sse` |
+| `mock:blocked` | guard chặn | trừ | không lưu | `blocked.sse` |
+| `mock:busy` | HTTP 409 `conversation_busy`, không mở stream | | | không có |
+
+## Tài liệu đính kèm
+
+Cần là người đăng nhập. `POST /api/upload` trả `pending`; gọi `GET /api/docs/{doc_id}` vài lần thì thành `ready`, hoặc `failed` nếu tên file chứa `fail`.
+
+## Fixture SSE
+
+`fixtures/*.sse` đúng định dạng trên đường truyền (CRLF, `id` bằng `seq`, `ping` là comment), dùng để test reducer. Sinh lại: `uv run python -m contract.record`.

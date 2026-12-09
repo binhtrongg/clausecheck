@@ -278,6 +278,34 @@
       "title": "ChatRequest",
       "type": "object"
     },
+    "Citation": {
+      "description": "A reference only; the text is read from the laws endpoint.",
+      "properties": {
+        "article_no": {
+          "type": "integer"
+        },
+        "clause_no": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "law_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "law_id",
+        "article_no",
+        "clause_no"
+      ],
+      "title": "Citation",
+      "type": "object"
+    },
     "CitationBlock": {
       "properties": {
         "article_no": {
@@ -383,10 +411,21 @@
             "$ref": "#/$defs/ConversationSummary"
           },
           "type": "array"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
-        "items"
+        "items",
+        "next_cursor"
       ],
       "title": "ConversationList",
       "type": "object"
@@ -526,6 +565,9 @@
           ],
           "type": "string"
         },
+        "message": {
+          "type": "string"
+        },
         "retryable": {
           "type": "boolean"
         },
@@ -556,6 +598,7 @@
         "seq",
         "ts",
         "code",
+        "message",
         "retryable",
         "v",
         "type"
@@ -655,6 +698,12 @@
     },
     "Message": {
       "properties": {
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/Citation"
+          },
+          "type": "array"
+        },
         "content": {
           "type": "string"
         },
@@ -679,7 +728,8 @@
           "enum": [
             "complete",
             "partial",
-            "cancelled"
+            "cancelled",
+            "error"
           ],
           "type": "string"
         }
@@ -690,6 +740,7 @@
         "role",
         "content",
         "status",
+        "citations",
         "created_at"
       ],
       "title": "Message",

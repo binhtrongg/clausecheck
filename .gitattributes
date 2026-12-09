@@ -1,0 +1,2 @@
+# SSE recordings keep their CRLF line endings.
+*.sse -text
