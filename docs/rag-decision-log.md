@@ -521,3 +521,33 @@ Quy tắc guard trên 24 câu test, chỉ đếm (không in nội dung): 24/24 c
 ## Ba lượt đo dev sau PR sửa chung (profile `shipping`, `answer-v3`, một lượt mỗi điều kiện)
 
 Báo cáo: `eval/reports/dev-shipping-{default,planner,lowreason}-*.md`. Điều kiện: A = vòng lặp agentic; B = planner một lượt (`--planner`); C = A cộng `reasoning_effort: none` cho các bước chọn công cụ (`--tool-reasoning none`). Không so trực tiếp với số trước PR 8. Số dev lạc quan vì `answer-v3` và ngân sách công cụ tính được sửa sau khi xem dev. Judge Cerebras hết hạn mức token trong ngày (HTTP 429) nên lượt B chỉ chấm được 23/28 câu; so sánh ba điều kiện trên 23 câu chung. Chưa chỉnh gì thêm; chờ chủ dự án quyết định cấu hình giao hàng.
+
+## Quyết định cấu hình giao hàng (12/2026)
+
+**Chọn A:** `CLAUSECHECK_PROFILE=shipping` = agentic, `calc_tools`, `pending_amendments`, `input_guard`, `pii_masking`, `streaming` BẬT; `planner`, `planner_supplement`, rerank, hybrid, rewrite TẮT; `tool_step_reasoning` TẮT (`default`); prompt `answer-v3`.
+
+Đã thử trên dev và **không chọn**:
+
+| 23 câu chung (dev) | A: agentic (chọn) | B: planner một lượt | C: A + tắt suy luận bước chọn công cụ |
+|---|---|---|---|
+| điểm mềm | 0,868 | 0,804 | 0,888 |
+| behavior_ok | 23/23 | 22/23 | 21/23 |
+| đạt tổng thể | 18/23 | 14/23 | 18/23 |
+
+| toàn bộ câu sinh | A | B | C |
+|---|---|---|---|
+| behavior_ok (28 câu) | 28/28 | không đủ 28 (23 câu chấm được) | 26/28 |
+| lần gọi LLM mỗi câu | 3,32 | 2,00 | 3,64 |
+| chữ đầu tiên p50 / p95 (giây) | 9,7 / 13,8 | 7,9 / 14,8 | 7,6 / 14,1 |
+| tổng p50 / p95 (giây) | 11,4 / 16,6 | 9,6 / 15,9 | 8,9 / 17,4 |
+| chi phí mỗi 1000 câu (USD) | 3,81 | 2,17 | 3,84 |
+| câu chạm trần 3 lần tìm | 15/28 | 0 | 19/28 |
+| câu nhóm B gọi calc | 4/6 | 0/6 | 4/6 |
+
+- **Không chọn B (planner):** điểm mềm thấp hơn A (0,804 so với 0,868 trên 23 câu chung), đạt tổng thể 14/23 so với 18/23, và không gọi công cụ tính ở câu nào (0/6 nhóm B). Rẻ hơn (2,17 so với 3,81 USD/1000 câu) nhưng không đủ bù.
+- **Không chọn C (tắt suy luận bước chọn công cụ):** nhanh hơn (chữ đầu p50 7,6 so với 9,7 giây) nhưng `behavior_ok` 26/28 so với 28/28 của A; chênh điểm mềm quá nhỏ để nói chất lượng không giảm. Không đo lại.
+- **Số dev lạc quan:** `answer-v3` và ngân sách riêng cho công cụ tính được sửa **sau khi xem kết quả dev**, nên số dev của A tốt hơn số thật.
+- **Giới hạn đã biết:** 15/28 câu của A chạm trần 3 lần tìm kiếm; giữ nguyên, không tăng trần.
+- Lượt B chỉ chấm được 23/28 câu vì Cerebras hết hạn mức token trong ngày (5 câu: q036, q056, q201, q306, q312); chấm nốt sau lần chạy test.
+
+**Đóng băng cấu hình.** Kể từ đây `CLAUSECHECK_PROFILE=shipping` không còn đổi prompt, cờ hay tham số nào. `eval.runners.shipping_test_run` kiểm từng cờ (`FROZEN_FLAGS`) và phiên bản prompt trước khi gọi; từ chối nếu cây làm việc có thay đổi chưa commit (SHA ghi vào báo cáo là SHA thật đã chạy), nếu có một lần chạy test trước đó, hoặc nếu thiếu `--run --confirm-once`. Chấm bằng judge-v2 (`shipping_score --split test`), chạy lại bước chấm được nếu judge lỗi, không sinh lại. Trần chi 0,40 USD. Không điều chỉnh gì sau khi thấy kết quả test; nếu tệ thì báo nguyên văn.

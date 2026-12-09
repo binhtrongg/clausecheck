@@ -29,11 +29,11 @@ LEDGER_DIR = EVAL_DIR.parent / "data/cache"
 MAX_JUDGE_USD = 0.15
 
 
-async def run(name: str, estimated_usd: float | None) -> str:
+async def run(name: str, estimated_usd: float | None, split: str = "dev") -> str:
     ledger = LEDGER_DIR / f"judge_{name.removesuffix('.json')}.json"
     settings = Settings(max_judge_usd=MAX_JUDGE_USD, judge_ledger_file=ledger)
     llm, meter = build_judge_llm(settings)
-    source = CaseSource(REPORTS / name)
+    source = CaseSource(REPORTS / name, split=split)
     cases = {i: source.case(i) for i, r in source.results.items() if r.answer}
     JUDGE_DIR.mkdir(exist_ok=True)
     out = JUDGE_DIR / name.replace(".json", ".jsonl")
@@ -48,7 +48,7 @@ async def run(name: str, estimated_usd: float | None) -> str:
     records = read_records(out)
     report = Report.model_validate_json((REPORTS / name).read_text(encoding="utf-8"))
     report.config.judge = llm.model_id
-    judged = Judged(score(name, records), {r.question_id: r for r in records})
+    judged = Judged(score(name, records, split), {r.question_id: r for r in records})
     return render(report, judged, estimated_usd, meter.session_usd)
 
 
@@ -56,10 +56,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
     parser.add_argument("--estimated-usd", type=float)
+    parser.add_argument("--split", choices=["dev", "test"], default="dev")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    page = asyncio.run(run(args.report.name, args.estimated_usd))
+    page = asyncio.run(run(args.report.name, args.estimated_usd, args.split))
     target = REPORTS / args.report.name.replace(".json", ".md")
     target.write_text(page, encoding="utf-8")
     logger.info("wrote %s", target.name)

@@ -117,10 +117,46 @@ def _tokens(report: Report) -> list[str]:
     ]
 
 
+def _ranked_recall(result: QuestionResult, depth: int) -> float | None:
+    """Share of the expected articles among the first `depth` of the dense ranking."""
+    if not result.expected:
+        return None
+    return len(set(result.expected) & set(result.ranked[:depth])) / len(set(result.expected))
+
+
+def _overall(report: Report, judged: Judged) -> list[str]:
+    answered = [r for r in report.results if r.answer]
+    scored = [judged.scores[r.id] for r in answered if r.id in judged.scores]
+    passed = [
+        r.id for r in answered if r.id in judged.records and judged.records[r.id].overall == "pass"
+    ]
+    depth = report.config.top_k
+    at_k = [v for r in answered if (v := _ranked_recall(r, depth)) is not None]
+    in_context = [v for r in answered if (v := recall(r, r.expected)) is not None]
+    costs = sum(r.answer.cost_usd or 0.0 for r in answered if r.answer)
+    capped = sum(
+        1
+        for r in answered
+        if r.answer and r.answer.search and r.answer.search.stop_reason == TOOL_LIMIT
+    )
+    return [
+        f"- Câu có câu trả lời: {len(answered)}/{len(report.results)}; được chấm: {len(scored)}.",
+        f"- Điểm mềm: {_mean([s.soft for s in scored])}; behavior_ok: "
+        f"{sum(s.behavior_ok for s in scored)}/{len(scored)}; "
+        f"đạt tổng thể: {len(passed)}/{len(scored)}.",
+        f"- Recall@{depth} của xếp hạng dense: {_mean(at_k)}; recall của ngữ cảnh đưa vào "
+        f"câu trả lời: {_mean(in_context)} (câu có nhãn điều luật).",
+        f"- Chi phí sinh mỗi 1000 câu: {costs / max(len(answered), 1) * 1000:.2f} USD; "
+        f"câu chạm trần {TOOL_LIMIT}: {capped}/{len(answered)}.",
+    ]
+
+
 def render(report: Report, judged: Judged, estimated_usd: float | None, judge_usd: float) -> str:
     config = report.config
     parts = [
-        "# Đo trên profile shipping, tập dev",
+        f"# Đo trên profile shipping, tập {config.split}",
+        "",
+        f"Git: `{config.git_commit}`, agent: {config.agent}.",
         "",
         f"Sinh: `{config.generator_model}`, embedder `{config.embedder_id}`, rerank "
         f"`{config.reranker}`, prompt `{config.prompt_version}`, streaming {config.streaming}. "
@@ -129,6 +165,10 @@ def render(report: Report, judged: Judged, estimated_usd: float | None, judge_us
         "**Không so sánh trực tiếp với số đo trước PR 8** (đường không streaming, prompt "
         "`answer-v1`). `refuse_unlawful` (q311, q312) chưa được người hiệu chỉnh; hai câu này "
         "chưa duyệt. Chạy bằng `pipeline.run`, không qua lớp guard của chat.",
+        "",
+        "## Tổng",
+        "",
+        *_overall(report, judged),
         "",
         "## Theo nhóm",
         "",

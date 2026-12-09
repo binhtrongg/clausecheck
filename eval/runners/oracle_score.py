@@ -74,8 +74,8 @@ async def judge_report(llm_judge: LLMJudge, name: str, ids: Sequence[str]) -> li
     return read_records(out)
 
 
-def score(name: str, records: Sequence[JudgeRecord]) -> dict[str, Scored]:
-    source = CaseSource(REPORTS / name)
+def score(name: str, records: Sequence[JudgeRecord], split: str = "dev") -> dict[str, Scored]:
+    source = CaseSource(REPORTS / name, split=split)
     scores: dict[str, Scored] = {}
     for record in records:
         case = source.case(record.question_id)
