@@ -1,5 +1,7 @@
 """A pipeline over a two-article corpus with fake adapters."""
 
+from collections.abc import AsyncGenerator
+
 from fastapi import Request, Response
 
 from adapters.fakes.accounts import InMemoryQuotaRepository
@@ -10,9 +12,12 @@ from adapters.system_clock import SystemClock
 from agent.answer import AnswerPipeline
 from app.auth.subject import Subject
 from app.chat.service import Caller, ChatService
-from app.composition import Container, chat_service
+from app.composition import Container, chat_service, conversation_service
+from app.config import Settings
+from app.conversation.service import ConversationService
 from app.quota.policy import QuotaLimits
 from app.quota.service import QuotaService
+from events.schema import Event
 from ingestion.index.law_index import index_law
 from ports.vector_store import VectorStore
 from retrieval.catalog import ChunkCatalog, LawChunk
@@ -57,8 +62,31 @@ def quota_service(daily_questions: int = 1000, ip_questions: int | None = None) 
     return QuotaService(InMemoryQuotaRepository(), SystemClock(), limits, b"test-key")
 
 
+def conversations_for(container: Container) -> ConversationService:
+    return conversation_service(container, Settings())
+
+
 def chat_for(container: Container, quota: QuotaService | None = None) -> ChatService:
-    return chat_service(container, quota or quota_service())
+    return chat_service(container, quota or quota_service(), conversations_for(container))
+
+
+async def open_stream(
+    service: ChatService,
+    question: str = "hỏi",
+    caller: Caller = CALLER,
+    conversation_id: str | None = None,
+) -> AsyncGenerator[Event]:
+    return service.stream(await service.open(question, caller, conversation_id))
+
+
+async def ask(
+    service: ChatService,
+    question: str = "hỏi",
+    caller: Caller = CALLER,
+    conversation_id: str | None = None,
+) -> list[Event]:
+    stream = await open_stream(service, question, caller, conversation_id)
+    return [event async for event in stream]
 
 
 async def fixed_subject(request: Request, response: Response) -> Subject:

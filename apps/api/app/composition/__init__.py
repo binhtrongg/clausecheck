@@ -3,7 +3,7 @@
 from app.composition.ai import build_agent
 from app.composition.auth import app_secret, build_auth, build_quota
 from app.composition.container import Container, api_caps, build_container
-from app.composition.services import chat_service
+from app.composition.services import chat_service, conversation_service
 
 __all__ = [
     "Container",
@@ -14,4 +14,5 @@ __all__ = [
     "build_container",
     "build_quota",
     "chat_service",
+    "conversation_service",
 ]

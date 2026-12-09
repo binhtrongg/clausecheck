@@ -178,7 +178,7 @@ Chỉ dùng khi file ở chế độ `rag` (trên ngưỡng). Mọi truy vấn *
 - `feedback(run_id, subject_id, value, created_at)` (khách cũng đánh giá được lượt của mình)
 - `runs(run_id, subject_id, status, latency_ms, tokens_in, tokens_out, intent, tool_calls, created_at)` (của kế hoạch tìm chỉ lưu `intent` và số lượt gọi công cụ)
 - `documents(doc_id, user_id, status, error_code, pages, tokens, sha256, created_at, expires_at)`
-- `conversations(id, subject_id, active_run_id, created_at, updated_at, expires_at)`
+- `conversations(id, subject_id, active_run_id, created_at, updated_at, expires_at, preview)` (`preview` là phần đầu câu hỏi đầu tiên, tối đa 80 ký tự)
 - `messages(id, conversation_id, run_id, role, content, status, citations, created_at)`; `status`: `complete`, `partial`, `cancelled`, `error`; `citations` chỉ là tham chiếu `{law_id, article_no, clause_no}`, không lưu nguyên văn
 
 `messages.content` là chỗ duy nhất trong Postgres lưu nội dung hội thoại, lưu văn bản gốc (che PII chỉ áp dụng trên đường gửi tới nhà cung cấp, mục 10.1e), tự xóa sau 7 ngày (khách) hoặc 30 ngày (người đăng nhập) kể từ hoạt động cuối, người dùng xóa được. Không ghi nội dung câu hỏi, câu trả lời hay file vào log và Langfuse.

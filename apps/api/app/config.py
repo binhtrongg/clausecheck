@@ -92,6 +92,15 @@ class Settings(BaseSettings):
     user_daily_questions: int = Field(default=30, ge=0)
     user_daily_uploads: int = Field(default=5, ge=0)
     log_json: bool = False
+    # Conversations are deleted this long after their last activity.
+    guest_conversation_days: int = Field(default=7, gt=0)
+    user_conversation_days: int = Field(default=30, gt=0)
+    conversation_cleanup_interval_s: float = Field(default=3600.0, gt=0)
+    # The newest answered turns that fit both limits go into the prompt as history.
+    history_max_messages: int = Field(default=10, ge=0)
+    history_token_budget: int = Field(default=2000, ge=0)
+    history_chars_per_token: float = Field(default=3.0, gt=0)
+    conversation_preview_chars: int = Field(default=80, gt=0)
     # Requests per minute. Auth routes are limited per IP; chat per IP and per cookie.
     rate_limit_auth_per_ip: int = Field(default=20, gt=0)
     rate_limit_chat_per_ip: int = Field(default=30, gt=0)

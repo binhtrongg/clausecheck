@@ -41,6 +41,8 @@ class ConversationRecord:
     created_at: datetime
     updated_at: datetime
     expires_at: datetime
+    # The start of the first question, shown in lists.
+    preview: str = ""
     active_run_id: str | None = None
 
 
@@ -81,6 +83,8 @@ class ConversationRepository(Protocol):
         """Drop every lock, at startup."""
         ...
 
-    async def delete(self, conversation_id: str, subject_id: str) -> bool: ...
+    async def delete(self, conversation_id: str, subject_id: str) -> bool:
+        """False if it is missing, someone else's, or has a run in progress."""
+        ...
 
     async def delete_expired(self, now: datetime) -> int: ...

@@ -67,7 +67,8 @@ class InMemoryConversationRepository:
             self._conversations[key] = replace(conversation, active_run_id=None)
 
     async def delete(self, conversation_id: str, subject_id: str) -> bool:
-        if await self.get(conversation_id, subject_id) is None:
+        found = await self.get(conversation_id, subject_id)
+        if found is None or found.active_run_id is not None:
             return False
         self._remove(conversation_id)
         return True

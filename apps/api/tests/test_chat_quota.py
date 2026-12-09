@@ -11,12 +11,19 @@ from app.config import Settings
 from events.schema import ErrorEvent, Event, QuotaUpdate
 from ports.errors import BudgetExceededError, PortError
 from ports.run_log import RunRecord
-from tests.slice.support import CALLER, build_pipeline, chat_for, quota_service
+from tests.slice.support import (
+    CALLER,
+    ask,
+    build_pipeline,
+    chat_for,
+    open_stream,
+    quota_service,
+)
 
 
 async def _events(container: Container, limit: int) -> list[Event]:
     service = chat_for(container, quota_service(limit))
-    return [event async for event in service.stream("hỏi", CALLER)]
+    return await ask(service)
 
 
 def _remaining(events: list[Event]) -> list[int]:
@@ -43,8 +50,8 @@ async def test_a_run_reports_the_uses_left_right_after_run_start() -> None:
 async def test_an_exhausted_caller_gets_quota_exceeded_and_no_answer() -> None:
     container = await _container("Đúng [Điều 2].")
     service = chat_for(container, quota_service(1))
-    [event async for event in service.stream("hỏi", CALLER)]
-    events = [event async for event in service.stream("hỏi", CALLER)]
+    await ask(service)
+    events = await ask(service)
     assert [event.type for event in events] == ["run_start", "error"]
     assert (_error(events).code, _error(events).retryable) == ("quota_exceeded", False)
     run_log = container.repositories.run_log
@@ -101,7 +108,7 @@ async def test_a_cancelled_run_keeps_its_use(monkeypatch: pytest.MonkeyPatch) ->
 
     monkeypatch.setattr(run_log, "record", record_and_signal)
     quota = quota_service(3)
-    stream = chat_for(container, quota).stream("hỏi", CALLER)
+    stream = await open_stream(chat_for(container, quota))
     await anext(stream)
     await started.wait()
     await stream.aclose()
