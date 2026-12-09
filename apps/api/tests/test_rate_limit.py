@@ -1,0 +1,57 @@
+"""Rate limits: auth routes per address; chat per address and per cookie; windows reset."""
+
+import httpx
+
+from app.config import Settings
+from app.http.rate_limit import WINDOW_SECONDS, FixedWindowCounter
+from app.main import create_app
+
+
+def _client(**limits: int) -> httpx.AsyncClient:
+    settings = Settings.model_validate(
+        {"jwt_secret": "s" * 40, "cookie_secure": False, "rate_limit_auth_per_ip": 3} | limits
+    )
+    transport = httpx.ASGITransport(app=create_app(settings), client=("198.51.100.1", 1234))
+    return httpx.AsyncClient(transport=transport, base_url="http://test")
+
+
+def test_a_window_counts_then_resets() -> None:
+    clock = [0.0]
+    counter = FixedWindowCounter(lambda: clock[0])
+    assert [counter.allow("k", 2) for _ in range(3)] == [True, True, False]
+    assert counter.allow("other", 2)
+    clock[0] = WINDOW_SECONDS
+    assert counter.allow("k", 2)
+
+
+async def test_auth_routes_are_limited_per_address_with_a_contract_error() -> None:
+    async with _client() as client:
+        codes = [(await client.get("/api/auth/google/login")).status_code for _ in range(4)]
+        refused = await client.get("/api/auth/google/login")
+    assert codes == [302, 302, 302, 429]
+    assert refused.json() == {"code": "rate_limited", "request_id": refused.headers["x-request-id"]}
+
+
+async def test_routes_outside_the_rules_are_not_limited() -> None:
+    async with _client() as client:
+        codes = {(await client.get("/api/me")).status_code for _ in range(10)}
+    assert codes == {200}
+
+
+async def test_chat_is_limited_per_cookie() -> None:
+    async with _client(rate_limit_chat_per_cookie=2, rate_limit_chat_per_ip=100) as client:
+        await client.get("/api/me")  # a valid guest cookie, kept for every request below
+        codes = [
+            (await client.post("/api/chat", json={"question": "hỏi"})).status_code for _ in range(3)
+        ]
+    assert codes == [200, 200, 429]
+
+
+async def test_chat_is_limited_per_address_for_a_caller_who_changes_cookies() -> None:
+    async with _client(rate_limit_chat_per_cookie=100, rate_limit_chat_per_ip=2) as client:
+        codes = []
+        for index in range(3):
+            client.cookies.clear()
+            client.cookies.set("guest", f"cookie-{index}")
+            codes.append((await client.post("/api/chat", json={"question": "hỏi"})).status_code)
+    assert codes == [200, 200, 429]

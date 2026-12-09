@@ -15,10 +15,10 @@ from agent.agentic import AgenticSearch
 from agent.answer import AnswerPipeline
 from agent.graph import SearchLimits
 from agent.tools import SearchLawTool
-from app.composition import Container, build_container, chat_service
+from app.composition import Container, build_container
 from app.config import Settings
 from events.schema import BlockStart, BlockStop, ErrorEvent, Event, StepBlock
-from tests.slice.support import build_pipeline
+from tests.slice.support import CALLER, build_pipeline, chat_for
 
 CLOCK = FixedClock(datetime(2026, 12, 8, 20, tzinfo=UTC))
 
@@ -65,7 +65,7 @@ async def _container(provider: _Provider) -> Container:
 
 
 async def _events(container: Container) -> list[Event]:
-    return [event async for event in chat_service(container).stream("hỏi")]
+    return [event async for event in chat_for(container).stream("hỏi", CALLER)]
 
 
 def _assert_stopped_for_budget(events: list[Event]) -> None:

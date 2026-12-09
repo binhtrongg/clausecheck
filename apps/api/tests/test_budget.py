@@ -10,12 +10,12 @@ import pytest
 from adapters.fakes.clock import FixedClock
 from adapters.fallback_ocr import FallbackOCR
 from adapters.providers.usage import Caps, UsageMeter
-from app.composition import api_caps, build_container, chat_service
+from app.composition import api_caps, build_container
 from app.config import Settings
 from events.schema import ErrorEvent
 from ports.errors import BudgetExceededError
 from ports.vision_ocr import PageText
-from tests.slice.support import build_pipeline
+from tests.slice.support import CALLER, build_pipeline, chat_for
 
 NOW = datetime(2026, 12, 8, 20, tzinfo=UTC)
 CAPS = Caps(0.5, None, 10_000, daily_usd=1.5)
@@ -84,7 +84,7 @@ async def test_chat_reports_a_spent_budget_as_not_retryable(
 
     monkeypatch.setattr(pipeline, "run", spent)
     container = dataclasses.replace(build_container(Settings()), pipeline=pipeline)
-    events = [event async for event in chat_service(container).stream("hỏi")]
+    events = [event async for event in chat_for(container).stream("hỏi", CALLER)]
     last = events[-1]
     assert isinstance(last, ErrorEvent)
     assert (last.code, last.retryable) == ("budget_exceeded", False)

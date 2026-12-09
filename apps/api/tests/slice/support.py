@@ -1,9 +1,18 @@
 """A pipeline over a two-article corpus with fake adapters."""
 
+from fastapi import Request, Response
+
+from adapters.fakes.accounts import InMemoryQuotaRepository
 from adapters.fakes.embedder import FakeEmbedder
 from adapters.fakes.llm import ScriptedLLM
 from adapters.fakes.vector_store import InMemoryVectorStore
+from adapters.system_clock import SystemClock
 from agent.answer import AnswerPipeline
+from app.auth.subject import Subject
+from app.chat.service import Caller, ChatService
+from app.composition import Container, chat_service
+from app.quota.policy import QuotaLimits
+from app.quota.service import QuotaService
 from ingestion.index.law_index import index_law
 from ports.vector_store import VectorStore
 from retrieval.catalog import ChunkCatalog, LawChunk
@@ -35,3 +44,20 @@ async def build_pipeline(
     await index_law(CATALOG, embedder, store, collection=collection, law_id=LAW_ID)
     retriever = DenseRetriever(embedder, store, CATALOG, collection=collection, law_id=LAW_ID)
     return AnswerPipeline(retriever, ScriptedLLM(replies), top_k=2)
+
+
+GUEST = Subject("g_test", "guest")
+CALLER = Caller(GUEST, "203.0.113.7")
+
+
+def quota_service(daily_questions: int = 1000) -> QuotaService:
+    limits = QuotaLimits(daily_questions, daily_questions, daily_questions)
+    return QuotaService(InMemoryQuotaRepository(), SystemClock(), limits, b"test-key")
+
+
+def chat_for(container: Container, quota: QuotaService | None = None) -> ChatService:
+    return chat_service(container, quota or quota_service())
+
+
+async def fixed_subject(request: Request, response: Response) -> Subject:
+    return GUEST

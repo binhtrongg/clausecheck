@@ -7,11 +7,11 @@ from fastapi import FastAPI
 from pydantic import TypeAdapter
 
 from app.chat.router import chat_router
-from app.composition import build_container, chat_service
+from app.composition import build_container
 from app.config import Settings
 from app.main import create_app
 from events.schema import Event
-from tests.slice.support import build_pipeline
+from tests.slice.support import build_pipeline, chat_for, fixed_subject
 
 
 async def _post(app: FastAPI) -> list[Event]:
@@ -32,7 +32,7 @@ async def test_chat_streams_the_whole_run() -> None:
         build_container(Settings()), pipeline=await build_pipeline(["Đúng [Điều 2]."])
     )
     app = FastAPI()
-    app.include_router(chat_router(chat_service(container)))
+    app.include_router(chat_router(chat_for(container), fixed_subject))
     types = [event.type for event in await _post(app)]
     assert types[0] == "run_start"
     assert types[-1] == "run_stop"

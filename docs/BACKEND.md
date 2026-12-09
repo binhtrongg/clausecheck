@@ -77,7 +77,7 @@ Mỗi cổng có contract test chung. Danh sách này đã có trong `DESIGN.md`
 
 **Quota.** Tiêu lượt bằng một câu lệnh nguyên tử (upsert có điều kiện), không đọc rồi ghi, để hai request song song không vượt hạn. Trừ lượt trước khi chạy agent. Hoàn lượt khi lỗi hệ thống hoặc nhà cung cấp (gồm hết ngân sách toàn cục); không hoàn khi client hủy hoặc guard chặn, nên lượt bị guard chặn vẫn bị trừ. Khách bị giới hạn theo **cả cookie và IP**, chạm một trong hai là hết lượt; chỉ lưu IP dạng băm có khóa. Sau Caddy, uvicorn mặc định không tin header chuyển tiếp từ địa chỉ khác localhost, nên phải cấu hình `--forwarded-allow-ips` và thử thật, nếu không mọi khách chung một IP **[kiểm tra]**.
 
-**Chi phí.** Tách hai thứ: trần mỗi lượt là một đối tượng tạo mới cho từng request; hạn mức toàn cục theo ngày nằm trong Postgres. Sổ file hiện tại chỉ giữ cho eval và script. Vì Postgres đến bước 3, ở bước 1 API tạm dùng trần mỗi lượt và trần theo ngày trong sổ file đặt trên volume; chuyển sang Postgres ở bước 5.
+**Chi phí.** Tách hai thứ: trần mỗi lượt là một đối tượng tạo mới cho từng request; hạn mức toàn cục theo ngày nằm trong Postgres. Sổ file chỉ còn cho eval và script. API đã chuyển sang Postgres (bảng `daily_cost`): `UsageMeter` đếm trong bộ nhớ, mỗi lượt chạy cộng chi phí của nó vào bảng khi kết thúc (kể cả lượt lỗi hoặc bị hủy, vì tiền đã tiêu), và lúc khởi động nạp lại tổng của hôm nay, nên khởi động lại không né được trần. Giả định một tiến trình API (xem mục rủi ro); nhiều tiến trình sẽ cần đọc lại bảng trước mỗi lượt.
 
 **Vòng đời lượt chat.** `ChatService`: kiểm quota -> tạo `run_id` -> chạy pipeline -> ghi `RunLog` (kể cả khi lỗi hoặc client ngắt). Router chỉ bọc SSE.
 
@@ -148,6 +148,13 @@ Endpoint `law/` làm thật ở bước 3; `InputGuard` cho chat ở bước 6, 
 - Ba loại JWT HS256 trong cookie HttpOnly, SameSite=Lax, Secure (tắt được cho dev): `session` (1 ngày, mang tên và email, bảng `users` không lưu dữ liệu cá nhân), `guest` (30 ngày), `oauth_flow` (10 phút, chỉ gửi tới `/api/auth/google`).
 - Callback lỗi (state sai, Google từ chối) chuyển về trang chủ với `?login_error=state|provider`, vì đây là điều hướng của trình duyệt.
 - 403 `forbidden` chỉ dành cho kiểm Origin ở `/api/*` với phương thức ghi.
-- Chưa dùng `Subject` trong chat: gắn vào cùng với quota (Việc 3).
 - JWT là stateless nên đăng xuất chỉ xóa cookie `session`; token đã phát vẫn hợp lệ tới khi hết hạn nếu ai đó giữ bản sao. Vì vậy `session` chỉ sống 1 ngày.
 - Dev: đặt `CLAUSECHECK_COOKIE_SECURE=false` nếu trình duyệt không nhận cookie Secure trên `http://localhost` (Safari).
+
+## Ghi chú cài đặt quota và rate limit
+
+- `POST /api/chat` nhận `Subject` từ `auth`. Thứ tự sự kiện đúng hợp đồng: `run_start`, `quota_update` (còn lại sau khi trừ), rồi phần còn lại; hết lượt thì `run_start` rồi `error quota_exceeded` (`retryable=false`), không chạy gì, `RunLog` ghi trạng thái `quota_exceeded`.
+- Hoàn lượt (kèm một `quota_update` trước `error`) khi `upstream_error`, `internal_error` hoặc `budget_exceeded`. Không hoàn khi client hủy. Lượt bị guard chặn vẫn bị trừ (guard chưa có, thêm ở bước 6).
+- Hạn mức mỗi ngày (UTC), cấu hình được: khách 5 câu và không tải lên, người dùng 30 câu và 5 lượt tải lên. Khách bị đếm theo cả cookie `guest` lẫn địa chỉ (chỉ lưu `HMAC-SHA256` có khóa của địa chỉ, khóa suy ra từ `JWT_SECRET`); chạm một trong hai là hết lượt, và lượt đã trừ ở khóa kia được trả lại. `QuotaService.consume(..., "uploads")` đã sẵn cho `upload` (bước 7); khách luôn bị từ chối.
+- Rate limit trong bộ nhớ, cửa sổ cố định 1 phút: `/api/auth/*` theo IP (20); `POST /api/chat` theo IP (30) và theo từng cookie `session`/`guest` (10). Quá giới hạn trả HTTP 429 `rate_limited` (chưa có `Retry-After`). Bảng đếm được dọn khi vượt 10.000 khóa. Một tiến trình API; nhiều tiến trình cần chuyển ra ngoài (xem mục rủi ro).
+- Địa chỉ IP là địa chỉ uvicorn báo. Compose đặt `FORWARDED_ALLOW_IPS="*"` vì chỉ Caddy tới được API. Đã thử với uvicorn thật: khi địa chỉ tin cậy khớp thì mỗi `X-Forwarded-For` là một khách riêng, khi không khớp thì mọi khách chung IP của proxy. **[kiểm tra]** chưa thử qua Caddy thật: cần xác nhận Caddy ghi đè `X-Forwarded-For` do client gửi.

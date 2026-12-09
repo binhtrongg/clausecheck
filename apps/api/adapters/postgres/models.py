@@ -26,6 +26,13 @@ class QuotaRow(Base):
     uploads: Mapped[int] = mapped_column(default=0)
 
 
+class DailyCostRow(Base):
+    __tablename__ = "daily_cost"
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    usd: Mapped[float] = mapped_column(default=0.0)
+    neurons: Mapped[float] = mapped_column(default=0.0)
+
+
 class RunRow(Base):
     __tablename__ = "runs"
     run_id: Mapped[str] = mapped_column(primary_key=True)

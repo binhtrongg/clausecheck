@@ -66,6 +66,12 @@ class UsageMeter:
     def session_usd(self) -> float:
         return self._ledger.session_usd
 
+    def restore_day(self, day: date, usd: float, neurons: float) -> None:
+        """Start the day's counts from the database, so a restart does not forget them."""
+        self._ledger = _Ledger(
+            session_usd=self.session_usd, neuron_day=day, neurons=neurons, day_usd=usd
+        )
+
     def neurons_today(self) -> float:
         return self._ledger.neurons if self._is_today() else 0.0
 

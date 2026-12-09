@@ -30,12 +30,16 @@ class RunEmitter:
         self.run_id = run_id
         self._seq = 0
         self._blocks = 0
+        self._started = False
 
     def _next(self) -> tuple[int, datetime]:
         self._seq += 1
         return self._seq, self._clock.now()
 
     async def run_start(self, conversation_id: str | None = None) -> None:
+        if self._started:
+            return
+        self._started = True
         seq, ts = self._next()
         await self._sink.emit(
             RunStart(run_id=self.run_id, seq=seq, ts=ts, conversation_id=conversation_id)

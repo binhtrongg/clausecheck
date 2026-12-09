@@ -57,11 +57,14 @@ def api_caps(settings: Settings) -> Caps:
     )
 
 
-def build_container(settings: Settings, caps: Caps | None = None) -> Container:
+def build_container(
+    settings: Settings, caps: Caps | None = None, *, persist_ledger: bool = True
+) -> Container:
     """Build every adapter from settings. Settings are validated by Literal types."""
     clock = SystemClock()
     caps = caps or Caps(settings.max_run_usd, settings.max_session_usd, settings.max_daily_neurons)
-    meter = UsageMeter(clock, caps, settings.usage_ledger_file)
+    # A server keeps its daily totals in the database, so it passes persist_ledger=False.
+    meter = UsageMeter(clock, caps, settings.usage_ledger_file if persist_ledger else None)
     embedder = build_embedder(settings, meter)
     vector_store = build_vector_store(settings)
     llm = build_llm(settings, meter, clock)
