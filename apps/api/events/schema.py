@@ -12,6 +12,7 @@ StepKind = Literal[
     "guard",
     "rewrite_query",
     "plan",
+    "evaluate",
     "search_law",
     "get_article",
     "search_attachment",
@@ -19,6 +20,8 @@ StepKind = Literal[
     "verify",
     "web_search",
 ]
+# Where a step stands. Old clients ignore it and read only the block's start and stop.
+StepStatus = Literal["running", "done", "error"]
 ErrorCode = Literal[
     "upstream_error", "internal_error", "budget_exceeded", "quota_exceeded", "input_blocked"
 ]
@@ -35,6 +38,7 @@ class StepBlock(BaseModel):
     type: Literal["step"] = "step"
     kind: StepKind
     label: str
+    status: StepStatus = "running"
 
 
 class ToolCallBlock(BaseModel):
@@ -71,8 +75,15 @@ class TextDelta(BaseModel):
 
 
 class StatusDelta(BaseModel):
+    """The detail line of a block. A step also sends its closing label and status here.
+
+    `label` and `step_status` are optional so that the older form, `text` alone, stays valid.
+    """
+
     type: Literal["status"] = "status"
     text: str
+    label: str | None = None
+    step_status: StepStatus | None = None
 
 
 class ArgsDelta(BaseModel):

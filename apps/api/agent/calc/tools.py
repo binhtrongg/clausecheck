@@ -12,6 +12,7 @@ from agent.calc.overtime import DayType, OvertimeInput, calc_overtime
 from agent.calc.result import CalcResult
 from agent.calc.severance import PartialYearRule, SeveranceInput, SeveranceKind, calc_severance
 from agent.tools import ToolContext, ToolName, ToolRequest, ToolResult
+from events.step_labels import CALC_NAMES
 from ports.llm_client import ToolSpec
 from retrieval.search import RetrievedArticle
 
@@ -26,7 +27,6 @@ class CalcArgs(BaseModel):
 
     name: ClassVar[ToolName]
     description: ClassVar[str]
-    label: ClassVar[str]
 
     def calculate(self) -> CalcResult:
         raise NotImplementedError
@@ -38,7 +38,6 @@ class SeveranceArgs(CalcArgs):
         "Tính trợ cấp thôi việc (Điều 46) hoặc trợ cấp mất việc làm (Điều 47) từ số liệu "
         "người dùng đã nêu. Không gọi khi thiếu số tháng làm việc hoặc mức lương."
     )
-    label: ClassVar[str] = "Đang tính trợ cấp"
 
     kind: SeveranceKind = Field(description="thoi_viec (Điều 46) hoặc mat_viec (Điều 47)")
     months_worked: int = Field(ge=0, le=MAX_MONTHS, description="Tổng số tháng làm việc thực tế")
@@ -80,7 +79,6 @@ class OvertimeArgs(CalcArgs):
         "Tính tiền lương làm thêm giờ tối thiểu (Điều 98). Cần lương giờ, hoặc lương tháng "
         "kèm số giờ làm việc tiêu chuẩn mỗi tháng. Không gọi khi thiếu."
     )
-    label: ClassVar[str] = "Đang tính tiền làm thêm giờ"
 
     day_type: DayType = Field(
         description="ngay_thuong, ngay_nghi_hang_tuan hoặc ngay_le_tet (gồm ngày nghỉ có lương)"
@@ -127,7 +125,6 @@ class LeaveArgs(CalcArgs):
     description: ClassVar[str] = (
         "Tính số ngày nghỉ hằng năm (Điều 113, 114) theo điều kiện làm việc và thâm niên."
     )
-    label: ClassVar[str] = "Đang tính ngày nghỉ phép"
 
     condition: WorkCondition = Field(
         description="binh_thuong (12 ngày), nang_nhoc (14 ngày: nặng nhọc, độc hại, nguy hiểm, "
@@ -161,7 +158,7 @@ class CalcTool:
     def parse(self, arguments: str) -> ToolRequest | None:
         if self._validate(arguments) is None:
             return None
-        return ToolRequest(self._args_model.name, self._args_model.label, arguments)
+        return ToolRequest(self._args_model.name, CALC_NAMES[self._args_model.name], arguments)
 
     async def run(self, request: ToolRequest, ctx: ToolContext) -> ToolResult:
         args = self._validate(request.argument)

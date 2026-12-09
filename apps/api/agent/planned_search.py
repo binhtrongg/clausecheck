@@ -10,15 +10,15 @@ import logging
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
-from agent.agentic import PLAN_LABEL, AgenticSearch, SearchOutcome, ToolRecord, merge_articles
+from agent.agentic import AgenticSearch, SearchOutcome, ToolRecord, merge_articles
 from agent.context import SearchContext
 from agent.plan import Intent, PlannedCalc, PlannedQuery, SearchPlan
 from agent.planner import Planner
-from agent.tools import Tool, ToolContext, ToolName, ToolRequest, ToolResult, step_kind
+from agent.tools import Tool, ToolContext, ToolName, ToolRequest, ToolResult, step_name
 from events.emitter import RunEmitter
-from events.schema import StatusDelta, StepBlock
+from events.step_labels import plan_detail
 from ports.errors import BudgetExceededError, PortError
-from retrieval.search import Retriever
+from retrieval.search import Retriever, article_numbers
 
 logger = logging.getLogger(__name__)
 
@@ -83,9 +83,12 @@ class PlannedSearch:
         self, question: str, emitter: RunEmitter, context: SearchContext | None = None
     ) -> SearchOutcome:
         context = context or SearchContext((), (), ())
-        async with emitter.block(StepBlock(kind="plan", label=PLAN_LABEL)) as block_id:
+        async with emitter.step("plan") as block_id:
             result = await self._planner.plan(question, context)
-            await emitter.delta(block_id, StatusDelta(text=_plan_status(result.plan)))
+            if result.plan is None:
+                await emitter.end_step(block_id, status="error")
+            else:
+                await emitter.end_step(block_id, detail=plan_detail(len(result.plan.queries)))
         if result.plan is None:
             return await self._fallback_search(
                 question, emitter, result.input_tokens, result.output_tokens
@@ -145,16 +148,11 @@ class PlannedSearch:
         if tool is None or request is None:
             logger.warning("plan step %r has arguments that do not fit", job.name)
             return None
-        step = StepBlock(kind=step_kind(request.name), label=request.label)
         try:
-            async with emitter.block(step) as block_id:
+            async with emitter.step(step_name(request.name), request.subject) as block_id:
                 result = await tool.run(request, ToolContext())
-                found = (
-                    "đã tính xong"
-                    if result.calculation
-                    else f"tìm được {len(result.articles)} điều"
-                )
-                await emitter.delta(block_id, StatusDelta(text=found))
+                found = None if result.calculation else article_numbers(result.articles)
+                await emitter.end_step(block_id, articles=found)
         except BudgetExceededError:
             raise
         except PortError as exc:
@@ -184,10 +182,9 @@ class PlannedSearch:
         self, question: str, emitter: RunEmitter, tokens_in: int, tokens_out: int
     ) -> SearchOutcome:
         """The plan did not parse: dense search with the user's own words."""
-        step = StepBlock(kind="search_law", label="Đang tìm điều luật liên quan")
-        async with emitter.block(step) as block_id:
+        async with emitter.step("search_direct") as block_id:
             articles = await self._fallback.search(question, self._fallback_top_k)
-            await emitter.delta(block_id, StatusDelta(text=f"tìm được {len(articles)} điều"))
+            await emitter.end_step(block_id, articles=article_numbers(articles))
         return SearchOutcome(
             articles=tuple(articles),
             tool_calls=(),
@@ -197,9 +194,3 @@ class PlannedSearch:
             stop_reason="planner_error",
             used_fallback=True,
         )
-
-
-def _plan_status(plan: SearchPlan | None) -> str:
-    if plan is None:
-        return "không lập được kế hoạch"
-    return f"{len(plan.queries)} truy vấn" if plan.queries else "không cần tra cứu"

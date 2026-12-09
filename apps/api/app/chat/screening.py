@@ -5,15 +5,16 @@ from dataclasses import dataclass, replace
 
 from agent.attachments import AttachmentText
 from events.emitter import RunEmitter
-from events.schema import StatusDelta, StepBlock
+from events.step_labels import (
+    GUARD_BLOCKED_LABEL,
+    GUARD_CLEAR_DETAIL,
+    GUARD_FLAGGED_LABEL,
+    masked_personal_info,
+)
 from ports.input_guard import GuardDecision, InputGuard, PlaceholderMap
 from ports.llm_client import ChatMessage
 from ports.vision_ocr import PageText
 
-GUARD_LABEL = "Đang kiểm tra câu hỏi"
-BLOCKED_STATUS = "câu hỏi bị chặn"
-FLAGGED_STATUS = "đã gắn cờ để kiểm tra thêm"
-CLEAR_STATUS = "không có vấn đề"
 PII_PREFIX = "pii_"
 
 
@@ -44,15 +45,6 @@ class Screened:
         """Rule codes for the planner. Only codes, never the text that matched."""
         own = tuple(flag.rule for flag in self.decision.flags) if self.decision else ()
         return own + self.file_flags
-
-
-def _status(decision: GuardDecision) -> str:
-    if decision.action == "block":
-        return BLOCKED_STATUS
-    masked = sum(f.count for f in decision.flags if f.rule.startswith(PII_PREFIX))
-    if masked:
-        return f"đã che {masked} thông tin cá nhân"
-    return FLAGGED_STATUS if decision.flags else CLEAR_STATUS
 
 
 class Screener:
@@ -98,5 +90,15 @@ class Screener:
         """A step with the decision; the status holds a rule count, never the matched text."""
         if screened.decision is None:
             return
-        async with emitter.block(StepBlock(kind="guard", label=GUARD_LABEL)) as block_id:
-            await emitter.delta(block_id, StatusDelta(text=_status(screened.decision)))
+        decision = screened.decision
+        async with emitter.step("guard") as block_id:
+            if decision.action == "block":
+                await emitter.end_step_with(block_id, GUARD_BLOCKED_LABEL, "", "error")
+                return
+            masked = sum(f.count for f in decision.flags if f.rule.startswith(PII_PREFIX))
+            if masked:
+                await emitter.end_step(block_id, detail=masked_personal_info(masked))
+            elif decision.flags:
+                await emitter.end_step_with(block_id, GUARD_FLAGGED_LABEL, "", "done")
+            else:
+                await emitter.end_step(block_id, detail=GUARD_CLEAR_DETAIL)

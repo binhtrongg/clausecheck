@@ -9,7 +9,6 @@ from adapters.fakes.activity import InMemoryRunLog
 from adapters.fakes.llm import ScriptedLLM
 from adapters.rule_guard.guard import GuardSettings, RuleInputGuard
 from agent.answer import AnswerPipeline
-from app.chat.screening import BLOCKED_STATUS, CLEAR_STATUS
 from app.composition import Container, build_container
 from app.config import Settings
 from events.schema import (
@@ -21,6 +20,7 @@ from events.schema import (
     StatusDelta,
     TextDelta,
 )
+from events.step_labels import GUARD_BLOCKED_LABEL, GUARD_CLEAR_DETAIL
 from tests.slice.support import (
     CALLER,
     ask,
@@ -51,6 +51,14 @@ def _text(events: list[Event]) -> str:
     )
 
 
+def _step_labels(events: list[Event]) -> list[str | None]:
+    return [
+        e.delta.label
+        for e in events
+        if isinstance(e, BlockDelta) and isinstance(e.delta, StatusDelta)
+    ]
+
+
 def _statuses(events: list[Event]) -> list[str]:
     return [
         e.delta.text
@@ -75,7 +83,7 @@ async def test_a_blocked_question_follows_the_contract_and_is_charged() -> None:
     assert (error.code, error.retryable) == ("input_blocked", False)
     (update,) = (e for e in events if isinstance(e, QuotaUpdate))
     assert update.remaining == LIMIT - 1
-    assert _statuses(events) == [BLOCKED_STATUS]
+    assert _step_labels(events) == [GUARD_BLOCKED_LABEL]
     assert llm.requests == []
 
 
@@ -144,7 +152,7 @@ async def test_an_ordinary_question_gets_a_clear_guard_step() -> None:
     container = await _container(ScriptedLLM(["Đúng [Điều 2]."]))
     events = await ask(chat_for(container, quota_service(LIMIT)), "Thử việc tối đa bao lâu?")
     assert [e.type for e in events[:2]] == ["run_start", "quota_update"]
-    assert _statuses(events)[0] == CLEAR_STATUS
+    assert _statuses(events)[0] == GUARD_CLEAR_DETAIL
 
 
 async def test_without_a_guard_nothing_changes() -> None:

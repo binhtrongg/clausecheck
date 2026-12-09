@@ -1188,7 +1188,37 @@
         "type": "object"
       },
       "StatusDelta": {
+        "description": "The detail line of a block. A step also sends its closing label and status here.\n\n`label` and `step_status` are optional so that the older form, `text` alone, stays valid.",
         "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Label"
+          },
+          "step_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "running",
+                  "done",
+                  "error"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Step Status"
+          },
           "text": {
             "title": "Text",
             "type": "string"
@@ -1213,6 +1243,7 @@
               "guard",
               "rewrite_query",
               "plan",
+              "evaluate",
               "search_law",
               "get_article",
               "search_attachment",
@@ -1225,6 +1256,16 @@
           },
           "label": {
             "title": "Label",
+            "type": "string"
+          },
+          "status": {
+            "default": "running",
+            "enum": [
+              "running",
+              "done",
+              "error"
+            ],
+            "title": "Status",
             "type": "string"
           },
           "type": {
@@ -1346,6 +1387,7 @@
               "guard",
               "rewrite_query",
               "plan",
+              "evaluate",
               "search_law",
               "get_article",
               "search_attachment",

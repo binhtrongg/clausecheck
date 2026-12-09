@@ -18,9 +18,9 @@ from agent.prompts import (
 )
 from agent.rewrite import QueryRewriter
 from events.emitter import RunEmitter
-from events.schema import CitationBlock, StatusDelta, StepBlock, TextBlock, TextDelta, Usage
+from events.schema import CitationBlock, TextBlock, TextDelta, Usage
 from ports.llm_client import ChatMessage, LLMClient, StreamingLLMClient
-from retrieval.search import RetrievedArticle, Retriever
+from retrieval.search import RetrievedArticle, Retriever, article_numbers
 
 logger = logging.getLogger(__name__)
 
@@ -152,16 +152,14 @@ class AnswerPipeline:
     async def _rewrite(self, question: str, emitter: RunEmitter) -> str:
         if self.rewriter is None:
             return question
-        step = StepBlock(kind="rewrite_query", label="Đang diễn đạt lại câu hỏi")
-        async with emitter.block(step):
+        async with emitter.step("rewrite"):
             rewrite = await self.rewriter.rewrite(question)
         return self.rewriter.search_query(rewrite)
 
     async def _retrieve(self, question: str, emitter: RunEmitter) -> list[RetrievedArticle]:
-        step = StepBlock(kind="search_law", label="Đang tìm điều luật liên quan")
-        async with emitter.block(step) as block_id:
+        async with emitter.step("search_direct") as block_id:
             articles = await self.retriever.search(question, self.top_k)
-            await emitter.delta(block_id, StatusDelta(text=f"tìm được {len(articles)} điều"))
+            await emitter.end_step(block_id, articles=article_numbers(articles))
         return articles
 
     def _messages(self, turn: _Turn, articles: list[RetrievedArticle]) -> list[ChatMessage]:

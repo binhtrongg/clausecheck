@@ -551,3 +551,7 @@ Báo cáo: `eval/reports/dev-shipping-{default,planner,lowreason}-*.md`. Điều
 - Lượt B chỉ chấm được 23/28 câu vì Cerebras hết hạn mức token trong ngày (5 câu: q036, q056, q201, q306, q312); chấm nốt sau lần chạy test.
 
 **Đóng băng cấu hình.** Kể từ đây `CLAUSECHECK_PROFILE=shipping` không còn đổi prompt, cờ hay tham số nào. `eval.runners.shipping_test_run` kiểm từng cờ (`FROZEN_FLAGS`) và phiên bản prompt trước khi gọi; từ chối nếu cây làm việc có thay đổi chưa commit (SHA ghi vào báo cáo là SHA thật đã chạy), nếu có một lần chạy test trước đó, hoặc nếu thiếu `--run --confirm-once`. Chấm bằng judge-v2 (`shipping_score --split test`), chạy lại bước chấm được nếu judge lỗi, không sinh lại. Trần chi 0,40 USD. Không điều chỉnh gì sau khi thấy kết quả test; nếu tệ thì báo nguyên văn.
+
+## 2026-12-09: PR #49, nhãn bước và payload SSE
+
+PR #49 sau khi chạy test đóng băng, chỉ đổi nhãn/payload, không đổi hành vi. Kiểm bằng `git diff`: không đổi prompt (`answer-v3`, planner, judge), lược đồ công cụ, thứ tự hay số lần gọi LLM, cấu hình shipping, logic eval hay tập test. `shipping_test_run` ở chế độ kiểm cờ (không `--run`) không báo lý do từ chối nào. Ngoài nhãn và payload, PR chỉ thêm hàm `article_numbers` (không đổi hành vi) và để `graph.py` đọc vai trò tin nhắn để chọn nhãn bước đánh giá.

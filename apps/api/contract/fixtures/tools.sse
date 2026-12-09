@@ -20,7 +20,7 @@ data: {"v":1,"run_id":"r_tools","seq":5,"ts":"2026-01-01T00:00:00Z","type":"bloc
 
 id: 6
 event: block_delta
-data: {"v":1,"run_id":"r_tools","seq":6,"ts":"2026-01-01T00:00:00Z","type":"block_delta","id":"b2","delta":{"type":"status","text":"đã đọc Điều 25"}}
+data: {"v":1,"run_id":"r_tools","seq":6,"ts":"2026-01-01T00:00:00Z","type":"block_delta","id":"b2","delta":{"type":"status","text":"đã đọc Điều 25","label":null,"step_status":null}}
 
 id: 7
 event: block_stop
