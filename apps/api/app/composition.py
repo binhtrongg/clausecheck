@@ -88,10 +88,20 @@ def _retriever(
     )
 
 
-def build_container(settings: Settings) -> Container:
+def api_caps(settings: Settings) -> Caps:
+    """A server never resets a session, so it is capped per run and per day."""
+    return Caps(
+        settings.max_run_usd,
+        session_usd=None,
+        daily_neurons=settings.max_daily_neurons,
+        daily_usd=settings.max_daily_usd,
+    )
+
+
+def build_container(settings: Settings, caps: Caps | None = None) -> Container:
     """Build every adapter from settings. Settings are validated by Literal types."""
     clock = SystemClock()
-    caps = Caps(settings.max_run_usd, settings.max_session_usd, settings.max_daily_neurons)
+    caps = caps or Caps(settings.max_run_usd, settings.max_session_usd, settings.max_daily_neurons)
     meter = UsageMeter(clock, caps, settings.usage_ledger_file)
     embedder = build_embedder(settings, meter)
     vector_store = _vector_store(settings)

@@ -1,9 +1,13 @@
 """Counts tokens, money and neurons, and refuses to call once a cap is reached.
 
-The session total and the neurons of the current UTC day are kept on disk, so the caps hold
-across runs. Delete the ledger file to start a new session (the neuron count goes with it).
+The session total and the spend of the current UTC day are kept on disk, so the caps hold
+across restarts. Delete the ledger file to start a new session (the daily counts go with it).
+The run cap applies to the current `run_scope`, or to the whole process outside of one.
 """
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -17,14 +21,16 @@ from ports.errors import BudgetExceededError
 @dataclass(frozen=True)
 class Caps:
     run_usd: float
-    session_usd: float
+    session_usd: float | None  # None for a long-lived server, which uses daily_usd instead
     daily_neurons: float
+    daily_usd: float | None = None
 
 
 class _Ledger(BaseModel):
     session_usd: float = 0.0
-    neuron_day: date | None = None
+    neuron_day: date | None = None  # the day of both daily counts
     neurons: float = 0.0
+    day_usd: float = 0.0
 
 
 @dataclass
@@ -41,7 +47,9 @@ class UsageMeter:
         self._clock = clock
         self.caps = caps
         self._file = ledger_file
-        self.run = RunUsage()
+        self._process_run = RunUsage()
+        # A context variable, so concurrent requests sharing the adapters count separately.
+        self._scoped_run: ContextVar[RunUsage | None] = ContextVar("run_usage", default=None)
         self._ledger = (
             _Ledger.model_validate_json(ledger_file.read_text(encoding="utf-8"))
             if ledger_file and ledger_file.exists()
@@ -49,12 +57,31 @@ class UsageMeter:
         )
 
     @property
+    def run(self) -> RunUsage:
+        return self._scoped_run.get() or self._process_run
+
+    @contextmanager
+    def run_scope(self) -> Iterator[RunUsage]:
+        """Count one run on its own; tasks started inside inherit the same count."""
+        usage = RunUsage()
+        token = self._scoped_run.set(usage)
+        try:
+            yield usage
+        finally:
+            self._scoped_run.reset(token)
+
+    @property
     def session_usd(self) -> float:
         return self._ledger.session_usd
 
     def neurons_today(self) -> float:
-        today = self._clock.now().date()
-        return self._ledger.neurons if self._ledger.neuron_day == today else 0.0
+        return self._ledger.neurons if self._is_today() else 0.0
+
+    def usd_today(self) -> float:
+        return self._ledger.day_usd if self._is_today() else 0.0
+
+    def _is_today(self) -> bool:
+        return self._ledger.neuron_day == self._clock.now().date()
 
     def check(self, *, usd: float = 0.0, neurons: float = 0.0) -> None:
         """Raise if spending this much more would break a cap."""
@@ -62,9 +89,10 @@ class UsageMeter:
             ("run cost (USD)", self.run.cost_usd + usd, self.caps.run_usd),
             ("session cost (USD)", self.session_usd + usd, self.caps.session_usd),
             ("neurons today", self.neurons_today() + neurons, self.caps.daily_neurons),
+            ("cost today (USD)", self.usd_today() + usd, self.caps.daily_usd),
         )
         for name, total, cap in checks:
-            if total > cap:
+            if cap is not None and total > cap:
                 raise BudgetExceededError(f"{name} would reach {total:.4f}, cap {cap}")
 
     def record(
@@ -84,6 +112,7 @@ class UsageMeter:
             session_usd=self.session_usd + cost_usd,
             neuron_day=self._clock.now().date(),
             neurons=self.neurons_today() + neurons,
+            day_usd=self.usd_today() + cost_usd,
         )
         if self._file:
             self._file.parent.mkdir(parents=True, exist_ok=True)

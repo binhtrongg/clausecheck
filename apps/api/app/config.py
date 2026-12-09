@@ -79,6 +79,8 @@ class Settings(BaseSettings):
     max_run_usd: float = 0.5
     max_session_usd: float = 1.5
     max_daily_neurons: float = 10_000
+    # The API's cap per UTC day, in place of the session cap that eval and scripts use.
+    max_daily_usd: float = 1.5
     usage_ledger_file: Path | None = Path("../../data/cache/usage.json")
 
     law_id: str = "lao-dong-2019"
