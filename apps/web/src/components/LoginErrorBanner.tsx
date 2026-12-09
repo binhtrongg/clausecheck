@@ -1,26 +1,21 @@
-import { useEffect, useState } from "react";
-import {
-  clearLoginErrorFromUrl,
-  loginErrorMessage,
-  readLoginError,
-  type LoginError,
-} from "../session/loginError";
+import { XIcon } from "lucide-react";
+import { loginErrorMessage, type LoginError } from "../session/loginError";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 
-export function LoginErrorBanner() {
-  const [error, setError] = useState<LoginError | null>(() =>
-    readLoginError(window.location.search),
-  );
-  useEffect(() => {
-    // Strip the query after reading it, so a reload does not repeat the banner.
-    clearLoginErrorFromUrl();
-  }, []);
+interface Props {
+  error: LoginError | null;
+  onDismiss: () => void;
+}
+
+export function LoginErrorBanner({ error, onDismiss }: Props) {
   if (error === null) return null;
   return (
-    <div role="alert" className="banner banner-error">
+    <Alert variant="destructive" className="flex items-center justify-between rounded-none border-x-0 border-t-0">
       <span>{loginErrorMessage(error)}</span>
-      <button type="button" onClick={() => setError(null)}>
-        Đóng
-      </button>
-    </div>
+      <Button type="button" variant="ghost" size="icon" aria-label="Đóng" onClick={onDismiss}>
+        <XIcon />
+      </Button>
+    </Alert>
   );
 }

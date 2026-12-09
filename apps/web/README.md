@@ -34,5 +34,5 @@ pnpm test:e2e                                 # Playwright; tự chạy server g
 
 - `src/sse`: bộ phân tích SSE và giải mã sự kiện.
 - `src/chat`: reducer dựng cây khối (`reducer.ts`), trạng thái hội thoại (`turns.ts`), thông báo lỗi.
-- `src/components`: giao diện. `src/session`, `src/conversations`, `src/uploads`, `src/feedback`: từng tính năng.
+- `src/components`: giao diện (`ui/` của shadcn, `ai-elements/` của AI Elements; xem `docs/DESIGN-UI.md`). `src/session`, `src/conversations`, `src/uploads`, `src/feedback`: từng tính năng.
 - Không lưu nội dung hội thoại vào localStorage; mọi thứ nằm trong bộ nhớ trang.

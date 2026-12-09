@@ -2,7 +2,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { App } from "../App";
+import { renderApp } from "../testSupport/renderApp";
 import { FeedbackBar } from "./FeedbackBar";
 import { chatStream, jsonResponse, noContent, requestsTo, stubApi } from "../testSupport/mockApi";
 
@@ -11,7 +11,7 @@ async function answered(feedback: ReturnType<typeof jsonResponse>) {
     "POST /api/chat": chatStream("answer"),
     "POST /api/feedback": feedback,
   });
-  render(<App />);
+  await renderApp();
   await userEvent.type(screen.getByLabelText("Câu hỏi về luật lao động"), "hỏi");
   await userEvent.click(screen.getByRole("button", { name: "Gửi" }));
   await screen.findByRole("group", { name: "Đánh giá câu trả lời" });
@@ -48,7 +48,7 @@ describe("feedback", () => {
 
   it("offers no rating for a turn the server did not store", async () => {
     stubApi({ "POST /api/chat": chatStream("quota") });
-    render(<App />);
+    await renderApp();
     await userEvent.type(screen.getByLabelText("Câu hỏi về luật lao động"), "hỏi");
     await userEvent.click(screen.getByRole("button", { name: "Gửi" }));
     await screen.findByText(/chưa được lưu/);

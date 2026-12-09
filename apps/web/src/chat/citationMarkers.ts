@@ -28,3 +28,16 @@ export function splitCitationMarkers(
   if (cursor < text.length) segments.push({ kind: "text", text: text.slice(cursor) });
   return segments;
 }
+
+/** Citations the text does not mark inline; they are listed separately so none is lost. */
+export function citationsWithoutMarker(
+  text: string,
+  citations: readonly Citation[],
+): Citation[] {
+  const marked = new Set(
+    splitCitationMarkers(text, citations).flatMap((segment) =>
+      segment.kind === "citation" ? [segment.citation] : [],
+    ),
+  );
+  return citations.filter((citation) => !marked.has(citation));
+}

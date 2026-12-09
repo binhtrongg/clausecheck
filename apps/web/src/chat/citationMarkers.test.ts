@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { splitCitationMarkers } from "./citationMarkers";
+import { citationsWithoutMarker, splitCitationMarkers } from "./citationMarkers";
 
 const CITED = [{ law_id: "lao-dong-2019", article_no: 25, clause_no: null }];
 
@@ -29,5 +29,17 @@ describe("splitCitationMarkers", () => {
 
   it("returns nothing for empty text", () => {
     expect(splitCitationMarkers("", CITED)).toEqual([]);
+  });
+});
+
+describe("citationsWithoutMarker", () => {
+  const OTHER = { law_id: "lao-dong-2019", article_no: 36, clause_no: null };
+
+  it("keeps only the citations the text does not mention inline", () => {
+    expect(citationsWithoutMarker("Xem [Điều 25].", [...CITED, OTHER])).toEqual([OTHER]);
+  });
+
+  it("returns every citation when the text has no markers", () => {
+    expect(citationsWithoutMarker("Không có dẫn chiếu.", CITED)).toEqual(CITED);
   });
 });

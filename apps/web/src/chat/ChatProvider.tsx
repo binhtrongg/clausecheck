@@ -1,7 +1,11 @@
-import { useCallback, useMemo, useReducer, useRef, type ReactNode } from "react";
-import { getConversation } from "../api/client";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useNavigate, useParams } from "@tanstack/react-router";
+import { CONVERSATIONS_KEY, conversationQuery } from "../api/queries";
 import type { ChatRequest } from "../api/types";
 import { ChatContext, type ChatApi } from "./chatContext";
+import { describeHttpFailure } from "./failureMessages";
+import type { RunAction } from "./reducer";
 import { runChat } from "./runChat";
 import { conversationToTurns } from "./storedTurns";
 import { chatReducer, initialChatState } from "./turns";
@@ -21,12 +25,69 @@ function toDocumentIds(ids: readonly string[]): DocumentIds {
 
 export function ChatProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(chatReducer, initialChatState);
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const { conversationId: routeId = null } = useParams({ strict: false });
+  const [openProblem, setOpenProblem] = useState<string | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
   const turnCounterRef = useRef(0);
   const lastDocumentIdsRef = useRef<readonly string[]>([]);
   const { conversationId } = state;
 
+  // The URL is the source of truth for which conversation is open. The latest id is read from
+  // a ref so this only reacts to URL changes: a new conversation gets its id from the server
+  // before its URL does, and that moment must not look like a navigation away.
+  const openIdRef = useRef(conversationId);
+  useEffect(() => {
+    openIdRef.current = conversationId;
+  });
+  useEffect(() => {
+    if (routeId === openIdRef.current) return;
+    controllerRef.current?.abort();
+    if (routeId === null) {
+      dispatch({ type: "new_conversation" });
+      return;
+    }
+    let current = true;
+    queryClient.fetchQuery(conversationQuery(routeId)).then(
+      (conversation) => {
+        if (!current) return;
+        setOpenProblem(null);
+        dispatch({
+          type: "open_conversation",
+          conversationId: conversation.id,
+          turns: conversationToTurns(conversation),
+        });
+      },
+      (error: unknown) => {
+        if (!current) return;
+        setOpenProblem(
+          error instanceof Error ? describeHttpFailure(error) : "Đã có lỗi xảy ra.",
+        );
+        void navigate({ to: "/", replace: true });
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [routeId, queryClient, navigate]);
+
   const cancel = useCallback(() => controllerRef.current?.abort(), []);
+
+  const onRunAction = useCallback(
+    (action: RunAction) => {
+      dispatch({ type: "run", action });
+      // A new conversation gets its link as soon as the server names it.
+      if (action.type === "run_start" && action.conversation_id) {
+        void navigate({
+          to: "/c/$conversationId",
+          params: { conversationId: action.conversation_id },
+          replace: true,
+        });
+      }
+    },
+    [navigate],
+  );
 
   const send = useCallback(
     async (question: string, documentIds: readonly string[] = []) => {
@@ -42,14 +103,17 @@ export function ChatProvider({ children }: { children: ReactNode }) {
             conversation_id: conversationId,
             document_ids: toDocumentIds(documentIds),
           },
-          { signal: controller.signal, dispatch: (action) => dispatch({ type: "run", action }) },
+          { signal: controller.signal, dispatch: onRunAction },
         );
       } catch (error) {
         const failure = error instanceof Error ? error : new Error(String(error));
         dispatch({ type: "request_failed", error: failure });
+      } finally {
+        // The finished turn may have created or updated a conversation.
+        void queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY });
       }
     },
-    [conversationId],
+    [conversationId, onRunAction, queryClient],
   );
 
   const lastQuestion = state.turns[state.turns.length - 1]?.question;
@@ -59,24 +123,16 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     await send(lastQuestion, lastDocumentIdsRef.current);
   }, [lastQuestion, send]);
 
-  const openConversation = useCallback(async (id: string) => {
-    controllerRef.current?.abort();
-    const conversation = await getConversation(id);
-    dispatch({
-      type: "open_conversation",
-      conversationId: conversation.id,
-      turns: conversationToTurns(conversation),
-    });
-  }, []);
-
   const newConversation = useCallback(() => {
     controllerRef.current?.abort();
     dispatch({ type: "new_conversation" });
-  }, []);
+    setOpenProblem(null);
+    void navigate({ to: "/" });
+  }, [navigate]);
 
   const api = useMemo<ChatApi>(
-    () => ({ state, send, cancel, retry, openConversation, newConversation }),
-    [state, send, cancel, retry, openConversation, newConversation],
+    () => ({ state, send, cancel, retry, openProblem, newConversation }),
+    [state, send, cancel, retry, openProblem, newConversation],
   );
   return <ChatContext.Provider value={api}>{children}</ChatContext.Provider>;
 }

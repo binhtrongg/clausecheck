@@ -26,6 +26,20 @@ describe("chatReducer", () => {
     expect(done.conversationId).toBe("c_answer");
   });
 
+  it("keeps the reported quota after opening or starting a conversation", () => {
+    const answered = play("answer");
+    expect(answered.quotaRemaining).not.toBeNull();
+    const opened = chatReducer(answered, {
+      type: "open_conversation",
+      conversationId: "c_old",
+      turns: [],
+    });
+    expect(opened.quotaRemaining).toBe(answered.quotaRemaining);
+    const fresh = chatReducer(opened, { type: "new_conversation" });
+    expect(fresh.quotaRemaining).toBe(answered.quotaRemaining);
+    expect(fresh.turns).toEqual([]);
+  });
+
   it("keeps the previous conversation id when a later run reports null", () => {
     const state = playInto(submit(play("answer"), "t2"), "quota");
     expect(state.conversationId).toBe("c_answer");

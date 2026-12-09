@@ -11,8 +11,8 @@ describe("MessageMarkdown", () => {
     const { container } = render(<MessageMarkdown text={"**Lưu ý:** [Điều 25] và [Điều 36, khoản 2]"} citations={citations} onOpenCitation={open} streaming />);
     expect(container.textContent).toContain("Lưu ý:");
     expect(screen.getByText(/\[Điều 36, khoản 2\]/)).toBeVisible();
-    await userEvent.click(screen.getByRole("button", { name: "[Điều 25]" }));
-    expect(open).toHaveBeenCalledWith(citations[0]);
+    await userEvent.click(screen.getByRole("button", { name: "Điều 25" }));
+    expect(open).toHaveBeenCalledWith(citations[0], expect.any(String));
   });
   it("does not render raw HTML or images and secures external links", () => {
     const { container } = render(<MessageMarkdown text={'<img src="https://evil.example/pixel"> ![x](https://evil.example/a.png) [link](https://example.com) <script>alert(1)</script>'} citations={[]} onOpenCitation={() => {}} />);

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { App } from "../App";
+import { renderApp } from "../testSupport/renderApp";
 import {
   chatStream,
   jsonResponse,
@@ -13,7 +13,7 @@ import {
 
 async function ask(question: string, routes: Routes) {
   const fetchMock = stubApi(routes);
-  render(<App />);
+  await renderApp();
   await userEvent.type(screen.getByLabelText("Câu hỏi về luật lao động"), question);
   await userEvent.click(screen.getByRole("button", { name: "Gửi" }));
   return fetchMock;
@@ -28,7 +28,7 @@ describe("chat", () => {
     expect(screen.getByText("Thử việc bao lâu?")).toBeVisible();
     expect(screen.getByText("Các bước đã thực hiện (1)")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "[Điều 25]" }));
+    await userEvent.click(screen.getByRole("button", { name: "Điều 25" }));
     expect(await screen.findByText("Điều 25. Thử việc")).toBeVisible();
     expect(screen.getByRole("complementary")).toBeVisible();
   });

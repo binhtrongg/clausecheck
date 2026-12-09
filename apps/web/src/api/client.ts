@@ -1,22 +1,14 @@
+import {
+  parseArticle,
+  parseConversation,
+  parseConversationList,
+  parseDocument,
+  parseMe,
+} from "./contract";
 import { toApiError } from "./errors";
-import type {
-  Article,
-  ConversationList,
-  Conversation,
-  Document,
-  FeedbackRequest,
-  Me,
-} from "./types";
+import type { Document, FeedbackRequest } from "./types";
 
 const API_ROOT = "/api";
-
-/**
- * The single place where a response body is typed. The types are generated from the
- * server's own schema, so this is a statement about the contract, not a guess.
- */
-function asContract<T>(body: unknown): T {
-  return body as T; // Contract types are generated from the server schema (see gen:types).
-}
 
 async function request(path: string, init: RequestInit = {}): Promise<Response> {
   const response = await fetch(`${API_ROOT}${path}`, { credentials: "same-origin", ...init });
@@ -24,9 +16,13 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   return response;
 }
 
-async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+async function getJson<T>(
+  path: string,
+  parse: (body: unknown) => T,
+  signal?: AbortSignal,
+): Promise<T> {
   const response = await request(path, { signal });
-  return asContract<T>(await response.json());
+  return parse(await response.json());
 }
 
 function jsonInit(method: string, body: object, signal?: AbortSignal): RequestInit {
@@ -38,22 +34,22 @@ function jsonInit(method: string, body: object, signal?: AbortSignal): RequestIn
   };
 }
 
-export const getMe = (signal?: AbortSignal) => getJson<Me>("/me", signal);
+export const getMe = (signal?: AbortSignal) => getJson("/me", parseMe, signal);
 
 export async function logout(): Promise<void> {
   await request("/auth/logout", { method: "POST" });
 }
 
 export const getArticle = (lawId: string, articleNo: number, signal?: AbortSignal) =>
-  getJson<Article>(`/laws/${encodeURIComponent(lawId)}/articles/${articleNo}`, signal);
+  getJson(`/laws/${encodeURIComponent(lawId)}/articles/${articleNo}`, parseArticle, signal);
 
 export function listConversations(cursor: string | null, signal?: AbortSignal) {
   const query = cursor === null ? "" : `?cursor=${encodeURIComponent(cursor)}`;
-  return getJson<ConversationList>(`/conversations${query}`, signal);
+  return getJson(`/conversations${query}`, parseConversationList, signal);
 }
 
 export const getConversation = (id: string, signal?: AbortSignal) =>
-  getJson<Conversation>(`/conversations/${encodeURIComponent(id)}`, signal);
+  getJson(`/conversations/${encodeURIComponent(id)}`, parseConversation, signal);
 
 export async function deleteConversation(id: string): Promise<void> {
   await request(`/conversations/${encodeURIComponent(id)}`, { method: "DELETE" });
@@ -67,11 +63,11 @@ export async function uploadDocument(file: File, signal?: AbortSignal): Promise<
   const form = new FormData();
   form.append("file", file);
   const response = await request("/upload", { method: "POST", body: form, signal });
-  return asContract<Document>(await response.json());
+  return parseDocument(await response.json());
 }
 
 export const getDocument = (docId: string, signal?: AbortSignal) =>
-  getJson<Document>(`/docs/${encodeURIComponent(docId)}`, signal);
+  getJson(`/docs/${encodeURIComponent(docId)}`, parseDocument, signal);
 
 /** Opens the chat stream; non-2xx responses throw ApiError before any event is read. */
 export async function openChatStream(

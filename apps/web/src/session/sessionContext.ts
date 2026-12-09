@@ -5,8 +5,8 @@ export interface SessionApi {
   /** Null until the first /api/me answer arrives. */
   me: Me | null;
   loadFailed: boolean;
-  /** Applies the remaining-question count from a quota_update event. */
-  setQuestionsRemaining: (remaining: number) => void;
+  /** Changes on logout; key the signed-in UI on it so no state outlives the session. */
+  sessionId: number;
   logout: () => Promise<void>;
 }
 

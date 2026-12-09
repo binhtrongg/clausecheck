@@ -8,8 +8,9 @@ export interface ChatApi {
   cancel: () => void;
   /** Re-asks the last question after a retryable failure, replacing that turn. */
   retry: () => Promise<void>;
-  /** Loads a stored conversation; rejects with ApiError if it cannot be read. */
-  openConversation: (id: string) => Promise<void>;
+  /** Why the conversation named by the URL could not be opened; null when it could. */
+  openProblem: string | null;
+  /** Leaves the current conversation for an empty one. */
   newConversation: () => void;
 }
 

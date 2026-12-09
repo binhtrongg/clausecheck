@@ -15,9 +15,15 @@ export function readLoginError(search: string): LoginError | null {
   return value === "state" || value === "provider" ? value : null;
 }
 
-/** Removes the query so a reload does not show the same banner again. */
-export function clearLoginErrorFromUrl(): void {
+/**
+ * Reads the callback error and strips it from the URL, so a reload does not show the banner
+ * again. Called once at startup, outside React, so it never runs twice under StrictMode.
+ */
+export function consumeLoginError(): LoginError | null {
+  const error = readLoginError(window.location.search);
+  if (error === null) return null;
   const url = new URL(window.location.href);
   url.searchParams.delete("login_error");
   window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+  return error;
 }

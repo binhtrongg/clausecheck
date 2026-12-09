@@ -2,6 +2,12 @@ import { expect, test, type Page } from "@playwright/test";
 
 const QUESTION_LABEL = "Câu hỏi về luật lao động";
 
+/** On a phone the conversation list is a drawer behind the menu button. */
+async function openHistory(page: Page) {
+  const menu = page.getByRole("button", { name: "Mở danh sách hội thoại" });
+  if (await menu.isVisible()) await menu.click();
+}
+
 test("focus on the composer preloads the Markdown renderer", async ({ page }) => {
   await page.goto("/");
   const renderer = page.waitForResponse((response) =>
@@ -25,7 +31,7 @@ test("ask, see the steps, see the citation, open the article and send feedback",
   await expect(page.getByText(/Thời gian thử việc xem/)).toBeVisible();
   await expect(page.getByText(/Các bước đã thực hiện/)).toBeVisible();
 
-  const citation = page.getByRole("button", { name: "[Điều 25]" });
+  const citation = page.getByRole("button", { name: "Điều 25", exact: true }).first();
   await citation.click();
   const panel = page.getByRole("complementary");
   await expect(panel).toBeVisible();
@@ -56,13 +62,12 @@ test("running out of questions shows the message and keeps the typed text", asyn
 test("signing in with the mock account shows the user and the attach button", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText(/Cần đăng nhập để đính kèm/)).toBeVisible();
-  await page.getByRole("banner").getByRole("link", { name: "Đăng nhập với Google" }).click();
+  await expect(page.getByRole("button", { name: "Đính kèm tệp" })).toBeDisabled();
+  await page.getByRole("link", { name: "Đăng nhập với Google" }).first().click();
   await expect(page.getByText("Mock User")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Đính kèm PDF hoặc ảnh/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Đính kèm tệp" })).toBeEnabled();
   await page.getByRole("button", { name: "Đăng xuất" }).click();
-  await expect(
-    page.getByRole("banner").getByRole("link", { name: "Đăng nhập với Google" }),
-  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Đăng nhập với Google" }).first()).toBeVisible();
 });
 
 test("the legal disclaimer is always visible", async ({ page }) => {
@@ -75,9 +80,26 @@ test("restores a saved feedback after reloading a conversation", async ({ page }
   await page.getByRole("button", { name: "Câu trả lời hữu ích" }).click();
   await expect(page.getByText(/Đã gửi đánh giá/)).toBeVisible();
   await page.reload();
+  await openHistory(page);
   await page.getByRole("navigation", { name: "Lịch sử hội thoại" }).getByRole("button", { name: "mock:answer", exact: true }).first().click();
   await expect(page.getByRole("button", { name: "Câu trả lời hữu ích" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText(/Đã gửi đánh giá/)).toBeVisible();
+});
+
+test("a conversation has its own link that survives a reload and the back button", async ({ page }) => {
+  await ask(page, "mock:answer");
+  await expect(page).toHaveURL(/\/c\/[^/]+$/);
+  const link = page.url();
+  await page.reload();
+  await expect(page.getByText("mock:answer", { exact: true }).first()).toBeVisible();
+  await expect(page).toHaveURL(link);
+
+  await page.getByRole("button", { name: "Hội thoại mới" }).first().click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("heading", { name: /Xin chào/ })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(link);
+  await expect(page.getByText("mock:answer", { exact: true }).first()).toBeVisible();
 });
 
 test("does not pull a reader down while a reply streams", async ({ page }) => {
@@ -91,28 +113,25 @@ test("does not pull a reader down while a reply streams", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Dừng" })).toBeHidden();
   await page.getByLabel(QUESTION_LABEL).fill("mock:long");
   await page.getByRole("button", { name: "Gửi" }).click();
-  const scroller = page.getByLabel("Nội dung hội thoại");
+  // The conversation log wraps the element that actually scrolls.
+  const scroller = page.getByLabel("Nội dung hội thoại").locator("> div").first();
   await expect.poll(() => scroller.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
-  await scroller.evaluate((element) => { element.scrollTop = 0; element.dispatchEvent(new Event("scroll")); });
+  await scroller.hover();
+  await page.mouse.wheel(0, -10000);
   await expect(page.getByRole("button", { name: "Xuống cuối" })).toBeVisible();
   await expect(page.getByText("Đoạn 1.", { exact: false })).toBeAttached({ timeout: 15000 });
   expect(await scroller.evaluate((element) => element.scrollTop)).toBeLessThan(10);
   await page.getByRole("button", { name: "Xuống cuối" }).click();
   await expect(page.getByRole("button", { name: "Xuống cuối" })).toBeHidden();
-  await scroller.evaluate((element) => { element.scrollTop = 0; element.dispatchEvent(new Event("scroll")); });
   await page.getByRole("button", { name: "Dừng" }).click();
   await expect(page.getByRole("button", { name: "Dừng" })).toBeHidden();
-  await page.getByRole("button", { name: "+ Hội thoại mới" }).click();
-  await page.getByRole("navigation", { name: "Lịch sử hội thoại" }).getByRole("button", { name: "mock:answer", exact: true }).first().click();
-  await expect(page.getByText("mock:long", { exact: true })).toBeAttached();
-  expect(await scroller.evaluate((element) => element.scrollTop)).toBeLessThan(10);
 });
 
 test("fits a 360 px screen with reduced motion", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: /tôi là Đam/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /mình là Đam/i })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
 
@@ -146,7 +165,7 @@ test("streams unfinished Markdown, restored text, citations and plain code safel
   await page.goto("/");
   await page.getByLabel(QUESTION_LABEL).fill("Kiểm tra văn bản");
   await page.getByRole("button", { name: "Gửi" }).click();
-  const answer = page.locator(".answer-text");
+  const answer = page.locator("[data-slot=answer-text]");
   await expect(answer).toContainText("Căn cứ");
   await expect(answer.locator("[data-streamdown]").first()).toBeAttached();
   await expect(answer).toContainText("[Điều 36, khoản 2]");

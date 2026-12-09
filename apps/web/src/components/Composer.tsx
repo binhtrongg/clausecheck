@@ -1,30 +1,30 @@
-import { useLayoutEffect, useRef, type FormEvent, type KeyboardEvent } from "react";
+import type { FormEvent, KeyboardEvent } from "react";
+import { ArrowUpIcon, SquareIcon } from "lucide-react";
+import type { Attachments } from "../uploads/useAttachments";
 import { preloadMarkdown } from "./AnswerText";
+import { AttachButton, AttachmentList } from "./Attachments";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupTextarea,
+} from "@/components/ui/input-group";
 
 interface Props {
   draft: string;
   onDraftChange: (draft: string) => void;
   busy: boolean;
-  /** True while an attachment is still being processed. */
-  blocked: boolean;
+  attachments: Attachments;
   onSend: (question: string) => void;
   onCancel: () => void;
 }
 
-export function Composer({ draft, onDraftChange, busy, blocked, onSend, onCancel }: Props) {
-  const canSend = !busy && !blocked && draft.trim() !== "";
-  const inputRef = useRef<HTMLTextAreaElement>(null);
-  useLayoutEffect(() => {
-    const input = inputRef.current;
-    if (!input) return;
-    input.style.height = "auto";
-    input.style.height = `${Math.min(input.scrollHeight, 180)}px`;
-  }, [draft]);
+export function Composer({ draft, onDraftChange, busy, attachments, onSend, onCancel }: Props) {
+  const canSend = !busy && !attachments.hasPending && draft.trim() !== "";
 
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
-    if (!canSend) return;
-    onSend(draft.trim());
+    if (canSend) onSend(draft.trim());
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -36,29 +36,49 @@ export function Composer({ draft, onDraftChange, busy, blocked, onSend, onCancel
   };
 
   return (
-    <form className="composer" onSubmit={submit}>
-      <label htmlFor="question" className="visually-hidden">
-        Câu hỏi về luật lao động
-      </label>
-      <textarea
-        ref={inputRef}
-        id="question"
-        value={draft}
-        rows={2}
-        placeholder="Nhập câu hỏi về luật lao động…"
-        onFocus={() => { void preloadMarkdown().catch(() => {}); }}
-        onChange={(event) => onDraftChange(event.target.value)}
-        onKeyDown={onKeyDown}
-      />
-      {busy ? (
-        <button type="button" onClick={onCancel}>
-          Dừng
-        </button>
-      ) : (
-        <button type="submit" disabled={!canSend}>
-          Gửi
-        </button>
-      )}
+    <form className="w-full" onSubmit={submit}>
+      <InputGroup className="rounded-2xl bg-background shadow-none">
+        <AttachmentList attachments={attachments} />
+        <label htmlFor="question" className="sr-only">
+          Câu hỏi về luật lao động
+        </label>
+        <InputGroupTextarea
+          id="question"
+          className="max-h-44 min-h-0 px-4 pt-3 pb-1 text-base md:text-base"
+          value={draft}
+          rows={1}
+          placeholder="Hỏi về luật lao động"
+          // Preloading is an optimisation; if it fails the renderer loads on first use.
+          onFocus={() => void preloadMarkdown().catch(() => undefined)}
+          onChange={(event) => onDraftChange(event.target.value)}
+          onKeyDown={onKeyDown}
+        />
+        <InputGroupAddon align="block-end" className="justify-between px-2 pb-2">
+          <AttachButton attachments={attachments} />
+          {busy ? (
+            <InputGroupButton
+              aria-label="Dừng"
+              size="icon-sm"
+              variant="default"
+              className="size-9 rounded-full"
+              onClick={onCancel}
+            >
+              <SquareIcon className="fill-current" />
+            </InputGroupButton>
+          ) : (
+            <InputGroupButton
+              type="submit"
+              aria-label="Gửi"
+              size="icon-sm"
+              variant="default"
+              className="size-9 rounded-full"
+              disabled={!canSend}
+            >
+              <ArrowUpIcon />
+            </InputGroupButton>
+          )}
+        </InputGroupAddon>
+      </InputGroup>
     </form>
   );
 }

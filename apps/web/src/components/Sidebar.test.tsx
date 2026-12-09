@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { render, screen, within } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { App } from "../App";
+import { renderApp } from "../testSupport/renderApp";
 import type { Conversation, ConversationSummary } from "../api/types";
 import { jsonResponse, noContent, requestsTo, stubApi } from "../testSupport/mockApi";
 
@@ -55,7 +55,7 @@ describe("Sidebar", () => {
           ? Response.json({ items: [summary("b", "Hội thoại B")], next_cursor: null })
           : Response.json({ items: [summary("a", "Hội thoại A")], next_cursor: "a" }),
     });
-    render(<App />);
+    await renderApp();
     expect(await screen.findByText("Hội thoại A")).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Xem thêm" }));
     expect(await screen.findByText("Hội thoại B")).toBeVisible();
@@ -69,11 +69,10 @@ describe("Sidebar", () => {
       "GET /api/conversations/c1": jsonResponse(STORED),
       "GET /api/conversations": jsonResponse(page([summary("c1", "Thử việc")])),
     });
-    render(<App />);
+    await renderApp();
     await userEvent.click(await screen.findByRole("button", { name: "Thử việc" }));
     expect(await screen.findByText("Thử việc bao lâu?")).toBeVisible();
-    const list = screen.getByRole("list", { name: "Điều luật được trích dẫn" });
-    expect(within(list).getByRole("button", { name: "Điều 25" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Điều 25" })).toBeVisible();
     expect(screen.getByText("Câu trả lời bị gián đoạn giữa chừng.")).toBeVisible();
   });
 
@@ -85,7 +84,7 @@ describe("Sidebar", () => {
         409,
       ),
     });
-    render(<App />);
+    await renderApp();
     const remove = await screen.findByRole("button", { name: /Xóa hội thoại: Đang chạy/ });
     await userEvent.click(remove);
     expect(await screen.findByText(/Hội thoại đang chạy/)).toBeVisible();
@@ -93,11 +92,16 @@ describe("Sidebar", () => {
   });
 
   it("removes a deleted conversation from the list", async () => {
+    let deleted = false;
     stubApi({
-      "GET /api/conversations": jsonResponse(page([summary("c1", "Xóa tôi")])),
-      "DELETE /api/conversations/c1": noContent,
+      "GET /api/conversations": (...args) =>
+        jsonResponse(page(deleted ? [] : [summary("c1", "Xóa tôi")]))(...args),
+      "DELETE /api/conversations/c1": (...args) => {
+        deleted = true;
+        return noContent(...args);
+      },
     });
-    render(<App />);
+    await renderApp();
     const remove = await screen.findByRole("button", { name: /Xóa hội thoại: Xóa tôi/ });
     await userEvent.click(remove);
     await vi.waitFor(() => expect(screen.queryByText("Xóa tôi")).not.toBeInTheDocument());
