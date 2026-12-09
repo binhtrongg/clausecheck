@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { App } from "../App";
+import { renderApp } from "../testSupport/renderApp";
 import type { Document } from "../api/types";
 import { chatStream, jsonResponse, requestsTo, stubApi, USER } from "../testSupport/mockApi";
 
@@ -19,14 +19,14 @@ afterEach(() => {
 describe("attachments", () => {
   it("asks a guest to sign in instead of offering the picker", async () => {
     stubApi({});
-    render(<App />);
+    await renderApp();
     expect(await screen.findByText(/Cần đăng nhập để đính kèm/)).toBeVisible();
     expect(screen.queryByLabelText("Chọn tệp PDF hoặc ảnh")).not.toBeInTheDocument();
   });
 
   it("reminds a signed-in user to mask sensitive data", async () => {
     stubApi({ "GET /api/me": jsonResponse(USER) });
-    render(<App />);
+    await renderApp();
     expect(await screen.findByText(/Hãy che thông tin nhạy cảm/)).toBeVisible();
   });
 
@@ -39,7 +39,7 @@ describe("attachments", () => {
         Response.json({ ...DOC, status: ++polls < 2 ? "pending" : "ready", pages_done: 2 }),
       "POST /api/chat": chatStream("answer"),
     });
-    render(<App />);
+    await renderApp();
     const picker = await screen.findByLabelText("Chọn tệp PDF hoặc ảnh");
     await userEvent.upload(picker, new File(["x"], "hd.pdf", { type: "application/pdf" }));
     const question = screen.getByLabelText("Câu hỏi về luật lao động");
@@ -57,7 +57,7 @@ describe("attachments", () => {
       "POST /api/upload": jsonResponse(DOC, 202),
       "GET /api/docs/d1": jsonResponse(DOC),
     });
-    render(<App />);
+    await renderApp();
     const picker = await screen.findByLabelText("Chọn tệp PDF hoặc ảnh");
     await userEvent.upload(picker, new File(["x"], "hd.pdf", { type: "application/pdf" }));
     await userEvent.type(screen.getByLabelText("Câu hỏi về luật lao động"), "hỏi");
@@ -69,7 +69,7 @@ describe("attachments", () => {
       "GET /api/me": jsonResponse(USER),
       "POST /api/upload": jsonResponse({ ...DOC, status: "failed", error_code: "ocr_failed" }, 202),
     });
-    render(<App />);
+    await renderApp();
     const picker = await screen.findByLabelText("Chọn tệp PDF hoặc ảnh");
     await userEvent.upload(picker, new File(["x"], "hd.pdf", { type: "application/pdf" }));
     expect(await screen.findByText(/Không đọc được chữ trong tệp/)).toBeVisible();
@@ -80,7 +80,7 @@ describe("attachments", () => {
       "GET /api/me": jsonResponse(USER),
       "POST /api/upload": jsonResponse({ code: "payload_too_large", request_id: "r" }, 413),
     });
-    render(<App />);
+    await renderApp();
     const picker = await screen.findByLabelText("Chọn tệp PDF hoặc ảnh");
     await userEvent.upload(picker, new File(["x"], "to.pdf", { type: "application/pdf" }));
     expect(await screen.findByText("Tệp quá lớn.")).toBeVisible();
@@ -91,7 +91,7 @@ describe("attachments", () => {
       "GET /api/me": jsonResponse(USER),
       "POST /api/chat": jsonResponse({ code: "document_not_ready", request_id: "r" }, 409),
     });
-    render(<App />);
+    await renderApp();
     await userEvent.type(await screen.findByLabelText("Câu hỏi về luật lao động"), "hỏi");
     await userEvent.click(screen.getByRole("button", { name: "Gửi" }));
     expect(await screen.findByText(/chưa xử lý xong/)).toBeVisible();

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { App } from "../App";
+import { renderApp } from "../testSupport/renderApp";
 import { GUEST, jsonResponse, noContent, stubApi, USER } from "../testSupport/mockApi";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -17,7 +17,7 @@ describe("logout", () => {
         return noContent(...args);
       },
     });
-    render(<App />);
+    await renderApp();
     await userEvent.type(await screen.findByRole("textbox"), "một câu hỏi dở dang");
     await userEvent.click(await screen.findByRole("button", { name: "Đăng xuất" }));
 

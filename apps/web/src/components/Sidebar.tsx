@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { PlusIcon, XIcon } from "lucide-react";
 import { ApiError } from "../api/errors";
 import { useChat } from "../chat/chatContext";
@@ -27,16 +28,11 @@ type ConversationList = ReturnType<typeof useConversationList>;
 const PREVIEW_FALLBACK = "(không có nội dung)";
 
 function useHistoryActions(list: ConversationList) {
-  const { state, openConversation, newConversation } = useChat();
+  const { state, openProblem, newConversation } = useChat();
   const { setOpenMobile } = useSidebar();
+  const navigate = useNavigate();
   const [problem, setProblem] = useState<string | null>(null);
   const { busy, conversationId } = state;
-  const { reload } = list;
-
-  // A finished turn may have created or updated a conversation.
-  useEffect(() => {
-    if (!busy) reload();
-  }, [busy, conversationId, reload]);
 
   const report = (error: unknown) => {
     setProblem(error instanceof Error ? describeHttpFailure(error) : "Đã có lỗi xảy ra.");
@@ -45,7 +41,7 @@ function useHistoryActions(list: ConversationList) {
   const open = (id: string) => {
     setProblem(null);
     setOpenMobile(false);
-    openConversation(id).catch(report);
+    void navigate({ to: "/c/$conversationId", params: { conversationId: id } });
   };
 
   const startNew = () => {
@@ -68,7 +64,7 @@ function useHistoryActions(list: ConversationList) {
     );
   };
 
-  return { busy, conversationId, problem, open, startNew, remove };
+  return { busy, conversationId, problem: problem ?? openProblem, open, startNew, remove };
 }
 
 type Actions = ReturnType<typeof useHistoryActions>;

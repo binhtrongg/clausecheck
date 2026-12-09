@@ -93,10 +93,12 @@ test("a conversation has its own link that survives a reload and the back button
   await page.reload();
   await expect(page.getByText("mock:answer", { exact: true }).first()).toBeVisible();
   await expect(page).toHaveURL(link);
-  await page.goBack();
+
+  await page.getByRole("button", { name: "Hội thoại mới" }).first().click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { name: /Xin chào/ })).toBeVisible();
-  await page.goForward();
+  await page.goBack();
+  await expect(page).toHaveURL(link);
   await expect(page.getByText("mock:answer", { exact: true }).first()).toBeVisible();
 });
 

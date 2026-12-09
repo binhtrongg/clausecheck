@@ -1,4 +1,5 @@
 import { StrictMode } from "react";
+import { createBrowserHistory } from "@tanstack/react-router";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { consumeLoginError } from "./session/loginError";
@@ -11,6 +12,6 @@ if (!root) {
 
 createRoot(root).render(
   <StrictMode>
-    <App loginError={consumeLoginError()} />
+    <App loginError={consumeLoginError()} history={createBrowserHistory()} />
   </StrictMode>,
 );

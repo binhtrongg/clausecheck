@@ -9,6 +9,12 @@ Giao diện tối giản: nền trắng, thanh bên xám nhạt, một màu nh�
 - Màu cứng chỉ được nằm trong `styles.css` và `components/Mascot.tsx`; `pnpm check:colors` kiểm tra điều này.
 - Font: `@fontsource/be-vietnam-pro` (400, 500, 600), tải tại chỗ, không gọi mạng ngoài.
 
+## Định tuyến và dữ liệu
+
+- TanStack Router (`apps/web/src/router.tsx`): `/` là hội thoại mới, `/c/:conversationId` là hội thoại đã lưu, đường dẫn lạ chuyển về `/`. URL là nguồn sự thật cho hội thoại đang mở; hội thoại mới được thay `/` bằng `/c/<id>` ngay khi server đặt id.
+- TanStack Query (`src/api/queries.ts`): `me`, điều luật và danh sách hội thoại. Không tự thử lại và không refetch khi đổi tab. Danh sách được làm mới khi một lượt hỏi kết thúc hoặc sau khi xóa.
+- Máy chủ phải trả `index.html` cho mọi đường dẫn không phải `/api` (Caddy đã có `try_files`).
+
 ## Bố cục
 
 - Máy tính: thanh bên 260 px (logo, hội thoại mới, lịch sử, số lượt hỏi và đăng nhập), vùng chat tối đa 720 px, panel nguyên văn điều luật 400 px bên phải.

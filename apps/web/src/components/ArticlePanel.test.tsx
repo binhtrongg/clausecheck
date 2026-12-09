@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Article } from "../api/types";
+import { renderWithQuery } from "../testSupport/renderApp";
 import { ArticlePanel } from "./ArticlePanel";
 
 const ARTICLE: Article = {
@@ -25,7 +26,7 @@ describe("ArticlePanel", () => {
   it("loads the article from the laws endpoint and highlights the cited clause", async () => {
     const fetchMock = vi.fn(() => Promise.resolve(Response.json(ARTICLE)));
     vi.stubGlobal("fetch", fetchMock);
-    render(<ArticlePanel citation={CITATION} onClose={() => undefined} />);
+    renderWithQuery(<ArticlePanel citation={CITATION} onClose={() => undefined} />);
     expect(await screen.findByText("Điều 25. Thử việc")).toBeVisible();
     expect(fetchMock.mock.calls[0]).toContain("/api/laws/lao-dong-2019/articles/25");
     const clause = screen.getByText(/Nội dung thử việc/).closest("li");
@@ -36,14 +37,14 @@ describe("ArticlePanel", () => {
   it("says so when the article cannot be loaded", async () => {
     const notFound = Response.json({ code: "not_found" }, { status: 404 });
     vi.stubGlobal("fetch", () => Promise.resolve(notFound));
-    render(<ArticlePanel citation={CITATION} onClose={() => undefined} />);
+    renderWithQuery(<ArticlePanel citation={CITATION} onClose={() => undefined} />);
     expect(await screen.findByRole("alert")).toHaveTextContent("Không tải được nguyên văn");
   });
 
   it("closes with the button and with Escape", async () => {
     vi.stubGlobal("fetch", () => new Promise(() => undefined));
     const onClose = vi.fn();
-    render(<ArticlePanel citation={CITATION} onClose={onClose} />);
+    renderWithQuery(<ArticlePanel citation={CITATION} onClose={onClose} />);
     await userEvent.click(screen.getByRole("button", { name: "Đóng panel điều luật" }));
     await userEvent.keyboard("{Escape}");
     expect(onClose).toHaveBeenCalledTimes(2);

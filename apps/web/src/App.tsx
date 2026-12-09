@@ -1,10 +1,13 @@
 import { useState } from "react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory, RouterProvider, type RouterHistory } from "@tanstack/react-router";
 import { MenuIcon, PlusIcon } from "lucide-react";
 import { ChatProvider } from "./chat/ChatProvider";
 import { useChat } from "./chat/chatContext";
-import { useConversationRoute } from "./chat/useConversationRoute";
 import { AppSidebar } from "./components/Sidebar";
 import { ChatView } from "./components/ChatView";
+import { createQueryClient } from "./api/queries";
+import { createAppRouter } from "./router";
 import { LoginErrorBanner } from "./components/LoginErrorBanner";
 import type { LoginError } from "./session/loginError";
 import { SessionProvider } from "./session/SessionProvider";
@@ -36,19 +39,12 @@ function MobileHeader() {
   );
 }
 
-/** Mounted inside ChatProvider so the route follows that provider's conversation. */
-function ConversationRoute() {
-  useConversationRoute();
-  return null;
-}
-
 function Shell({ loginError }: { loginError: LoginError | null }) {
   const { sessionId } = useSession();
   // Held above the keyed subtree so a logout does not bring a dismissed banner back.
   const [shownError, setShownError] = useState(loginError);
   return (
     <ChatProvider key={sessionId}>
-      <ConversationRoute />
       <SidebarProvider>
         <a
           className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-background focus:p-2"
@@ -67,10 +63,24 @@ function Shell({ loginError }: { loginError: LoginError | null }) {
   );
 }
 
-export function App({ loginError = null }: { loginError?: LoginError | null }) {
+export interface AppProps {
+  loginError?: LoginError | null;
+  /** Browser history in the app, memory history (the default) in tests. */
+  history?: RouterHistory;
+}
+
+export function App({ loginError = null, history }: AppProps) {
+  const [queryClient] = useState(createQueryClient);
+  const [router] = useState(() =>
+    createAppRouter(history ?? createMemoryHistory({ initialEntries: ["/"] }), () => (
+      <SessionProvider>
+        <Shell loginError={loginError} />
+      </SessionProvider>
+    )),
+  );
   return (
-    <SessionProvider>
-      <Shell loginError={loginError} />
-    </SessionProvider>
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
   );
 }

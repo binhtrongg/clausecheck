@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { act } from "react";
+import { createMemoryHistory } from "@tanstack/react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { App } from "../App";
 import type { Conversation } from "../api/types";
 import { jsonResponse, stubApi } from "../testSupport/mockApi";
+import { renderApp } from "../testSupport/renderApp";
 
 const STORED: Conversation = {
   id: "c1",
@@ -28,58 +28,60 @@ const STORED: Conversation = {
   ],
 };
 const SUMMARY = { id: "c1", preview: "Thử việc", created_at: "t", updated_at: "t", expires_at: "t" };
+const LIST = jsonResponse({ items: [SUMMARY], next_cursor: null });
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-  window.history.replaceState(null, "", "/");
-});
+afterEach(() => vi.unstubAllGlobals());
 
 describe("conversation route", () => {
-  it("opens the conversation named by the URL on load and keeps the URL", async () => {
-    window.history.replaceState(null, "", "/c/c1");
+  it("opens the conversation named by the URL on load", async () => {
     stubApi({ "GET /api/conversations/c1": jsonResponse(STORED) });
-    render(<App />);
+    const history = createMemoryHistory({ initialEntries: ["/c/c1"] });
+    await renderApp({ history });
     expect(await screen.findByText("Thử việc bao lâu?")).toBeVisible();
-    expect(window.location.pathname).toBe("/c/c1");
+    expect(history.location.pathname).toBe("/c/c1");
   });
 
   it("falls back to the start page when the conversation cannot be read", async () => {
-    window.history.replaceState(null, "", "/c/gone");
     stubApi({
       "GET /api/conversations/gone": jsonResponse({ code: "not_found", request_id: "r" }, 404),
     });
-    render(<App />);
+    const history = createMemoryHistory({ initialEntries: ["/c/gone"] });
+    await renderApp({ history });
     expect(await screen.findByText(/Xin chào/)).toBeVisible();
-    expect(window.location.pathname).toBe("/");
+    expect(history.location.pathname).toBe("/");
+  });
+
+  it("treats an unknown path as the start page", async () => {
+    stubApi({});
+    const history = createMemoryHistory({ initialEntries: ["/nowhere/at/all"] });
+    await renderApp({ history });
+    expect(history.location.pathname).toBe("/");
   });
 
   it("puts the id in the URL when a conversation is opened and clears it for a new one", async () => {
-    stubApi({
-      "GET /api/conversations/c1": jsonResponse(STORED),
-      "GET /api/conversations": jsonResponse({ items: [SUMMARY], next_cursor: null }),
-    });
-    render(<App />);
+    stubApi({ "GET /api/conversations/c1": jsonResponse(STORED), "GET /api/conversations": LIST });
+    const history = createMemoryHistory({ initialEntries: ["/"] });
+    await renderApp({ history });
     await userEvent.click(await screen.findByRole("button", { name: "Thử việc" }));
     expect(await screen.findByText("Thử việc bao lâu?")).toBeVisible();
-    expect(window.location.pathname).toBe("/c/c1");
+    expect(history.location.pathname).toBe("/c/c1");
 
     await userEvent.click(screen.getByRole("button", { name: /Hội thoại mới/ }));
-    expect(window.location.pathname).toBe("/");
+    expect(history.location.pathname).toBe("/");
+    expect(screen.queryByText("Thử việc bao lâu?")).not.toBeInTheDocument();
   });
 
-  it("follows the back button to the previous conversation", async () => {
-    stubApi({
-      "GET /api/conversations/c1": jsonResponse(STORED),
-      "GET /api/conversations": jsonResponse({ items: [SUMMARY], next_cursor: null }),
-    });
-    render(<App />);
+  it("follows the back button between conversations", async () => {
+    stubApi({ "GET /api/conversations/c1": jsonResponse(STORED), "GET /api/conversations": LIST });
+    const history = createMemoryHistory({ initialEntries: ["/"] });
+    await renderApp({ history });
     await userEvent.click(await screen.findByRole("button", { name: "Thử việc" }));
     expect(await screen.findByText("Thử việc bao lâu?")).toBeVisible();
 
-    await act(async () => {
-      window.history.replaceState(null, "", "/");
-      window.dispatchEvent(new PopStateEvent("popstate"));
-    });
-    expect(screen.queryByText("Thử việc bao lâu?")).not.toBeInTheDocument();
+    history.back();
+    await vi.waitFor(() =>
+      expect(screen.queryByText("Thử việc bao lâu?")).not.toBeInTheDocument(),
+    );
+    expect(history.location.pathname).toBe("/");
   });
 });
