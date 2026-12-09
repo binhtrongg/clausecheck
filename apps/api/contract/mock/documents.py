@@ -7,7 +7,15 @@ from datetime import timedelta
 
 from fastapi import APIRouter, UploadFile
 
-from contract.mock.state import ApiError, State, User, error_responses, new_id, now
+from contract.mock.state import (
+    MOCK_RETRY_AFTER_S,
+    ApiError,
+    State,
+    User,
+    error_responses,
+    new_id,
+    now,
+)
 from contract.models import Document
 
 ALLOWED_TYPES = ("application/pdf", "image/jpeg", "image/png")
@@ -25,7 +33,7 @@ async def upload(file: UploadFile, user: User, state: State) -> Document:
     if (file.size or 0) > MAX_BYTES:
         raise ApiError(413, "payload_too_large")
     if state.uploads_remaining == 0:
-        raise ApiError(429, "quota_exceeded")
+        raise ApiError(429, "quota_exceeded", MOCK_RETRY_AFTER_S)
     state.uploads_remaining -= 1
     document = Document(
         doc_id=new_id("d"),

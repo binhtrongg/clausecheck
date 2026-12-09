@@ -50,8 +50,10 @@ GUEST = Subject("g_test", "guest")
 CALLER = Caller(GUEST, "203.0.113.7")
 
 
-def quota_service(daily_questions: int = 1000) -> QuotaService:
-    limits = QuotaLimits(daily_questions, daily_questions, daily_questions)
+def quota_service(daily_questions: int = 1000, ip_questions: int | None = None) -> QuotaService:
+    limits = QuotaLimits(
+        daily_questions, ip_questions or daily_questions, daily_questions, daily_questions
+    )
     return QuotaService(InMemoryQuotaRepository(), SystemClock(), limits, b"test-key")
 
 

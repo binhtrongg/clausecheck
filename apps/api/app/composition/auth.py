@@ -59,7 +59,10 @@ def build_quota(
     settings: Settings, clock: Clock, repository: QuotaRepository, secret: str
 ) -> QuotaService:
     limits = QuotaLimits(
-        settings.guest_daily_questions, settings.user_daily_questions, settings.user_daily_uploads
+        settings.guest_cookie_daily_limit,
+        settings.guest_ip_daily_limit,
+        settings.user_daily_questions,
+        settings.user_daily_uploads,
     )
     # A separate key, so that the hashed addresses cannot be used to forge a token.
     ip_key = hmac.new(secret.encode(), IP_KEY_LABEL, hashlib.sha256).digest()

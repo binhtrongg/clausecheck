@@ -14,8 +14,8 @@ GUEST_B = Subject("g_b", "guest")
 USER = Subject("u1", "user")
 
 
-def _service(questions: int = 2) -> QuotaService:
-    return quota_service(questions)
+def _service(questions: int = 2, ip_questions: int | None = None) -> QuotaService:
+    return quota_service(questions, ip_questions)
 
 
 async def test_a_guest_runs_out_after_the_limit() -> None:
@@ -28,7 +28,7 @@ async def test_a_guest_runs_out_after_the_limit() -> None:
 
 
 async def test_new_cookies_from_one_address_share_that_address_limit() -> None:
-    service = _service(2)
+    service = _service(5, ip_questions=2)
     await service.consume(GUEST_A, "1.1.1.1", "questions")
     await service.consume(GUEST_B, "1.1.1.1", "questions")
     assert await service.consume(Subject("g_c", "guest"), "1.1.1.1", "questions") is None
@@ -77,9 +77,25 @@ async def test_parallel_requests_cannot_pass_the_limit() -> None:
 
 async def test_the_address_is_not_stored_in_clear() -> None:
     repository = InMemoryQuotaRepository()
-    limits = QuotaLimits(1, 1, 1)
+    limits = QuotaLimits(1, 1, 1, 1)
     service = QuotaService(repository, SystemClock(), limits, b"key")
     await service.consume(GUEST_A, "1.1.1.1", "questions")
     stored = {subject for subject, _ in repository._usage}  # noqa: SLF001  # what the table would hold
     assert stored == {"g_a", next(s for s in stored if s.startswith("ip_"))}
     assert not any("1.1.1.1" in subject for subject in stored)
+
+
+async def test_the_address_limit_is_looser_than_the_cookie_limit() -> None:
+    service = _service(1, ip_questions=3)
+    for index in range(3):
+        assert await service.consume(Subject(f"g_{index}", "guest"), "1.1.1.1", "questions")
+    assert await service.consume(Subject("g_9", "guest"), "1.1.1.1", "questions") is None
+
+
+async def test_a_signed_in_user_is_never_stopped_by_the_address() -> None:
+    service = _service(5, ip_questions=1)
+    await service.consume(GUEST_A, "1.1.1.1", "questions")  # the address is now full
+    ticket = await service.consume(USER, "1.1.1.1", "questions")
+    assert ticket is not None and ticket.keys == ("u1",)
+    assert (await service.remaining(USER, "1.1.1.1")).questions_remaining == 4
+    assert (await service.remaining(GUEST_B, "1.1.1.1")).questions_remaining == 0

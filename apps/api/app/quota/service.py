@@ -39,25 +39,28 @@ class QuotaService:
         digest = hmac.new(self._ip_key, client_ip.encode(), hashlib.sha256).hexdigest()
         return f"{IP_SUBJECT_PREFIX}{digest[:IP_HASH_CHARS]}"
 
-    def _keys(self, subject: Subject, client_ip: str) -> tuple[str, ...]:
+    def _keys(
+        self, subject: Subject, client_ip: str, kind: QuotaKind
+    ) -> tuple[tuple[str, int], ...]:
+        """Each key with its own limit. A user has one; a guest also has the address."""
+        own = (subject.id, self._limits.for_subject(subject, kind))
         if subject.kind == "user":
-            return (subject.id,)
-        return (subject.id, self._ip_subject(client_ip))
+            return (own,)
+        return (own, (self._ip_subject(client_ip), self._limits.for_address(kind)))
 
     async def consume(
         self, subject: Subject, client_ip: str, kind: QuotaKind
     ) -> QuotaTicket | None:
         """Take one use from every key; None, with nothing taken, if any key is at its limit."""
-        limit = self._limits.for_subject(subject, kind)
         day = self._clock.now().date()
+        keys = self._keys(subject, client_ip, kind)
         taken: list[str] = []
-        for key in self._keys(subject, client_ip):
+        for key, limit in keys:
             if not await self._repository.consume(key, day, kind, limit):
                 await self._give_back(taken, day, kind)
                 return None
             taken.append(key)
-        ticket = QuotaTicket(kind, day, tuple(taken), 0)
-        return QuotaTicket(kind, day, ticket.keys, await self._left(ticket.keys, day, kind, limit))
+        return QuotaTicket(kind, day, tuple(taken), await self._left(keys, day, kind))
 
     async def refund(self, ticket: QuotaTicket) -> int:
         """Give the use back and return how many are left."""
@@ -70,19 +73,22 @@ class QuotaService:
         for key in keys:
             await self._repository.refund(key, day, kind)
 
-    async def _left(self, keys: tuple[str, ...], day: date, kind: QuotaKind, limit: int) -> int:
-        counts = []
-        for key in keys:
+    async def _left(self, keys: tuple[tuple[str, int], ...], day: date, kind: QuotaKind) -> int:
+        """The fewest uses left over all keys."""
+        lefts = []
+        for key, limit in keys:
             usage = await self._repository.usage(key, day)
-            counts.append(usage.questions if kind == "questions" else usage.uploads)
-        return max(limit - max(counts), 0)
+            used = usage.questions if kind == "questions" else usage.uploads
+            lefts.append(max(limit - used, 0))
+        return min(lefts)
 
     async def remaining(self, subject: Subject, client_ip: str) -> Quota:
         day = self._clock.now().date()
-        keys = self._keys(subject, client_ip)
-        questions = self._limits.for_subject(subject, "questions")
-        uploads = self._limits.for_subject(subject, "uploads")
         return Quota(
-            questions_remaining=await self._left(keys, day, "questions", questions),
-            uploads_remaining=await self._left(keys[:1], day, "uploads", uploads),
+            questions_remaining=await self._left(
+                self._keys(subject, client_ip, "questions"), day, "questions"
+            ),
+            uploads_remaining=await self._left(
+                self._keys(subject, client_ip, "uploads")[:1], day, "uploads"
+            ),
         )

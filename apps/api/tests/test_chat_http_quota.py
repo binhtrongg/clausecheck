@@ -19,7 +19,7 @@ def _app(**overrides: object) -> FastAPI:
     base: dict[str, object] = {
         "jwt_secret": SECRET,
         "cookie_secure": False,
-        "guest_daily_questions": 2,
+        "guest_cookie_daily_limit": 2,
     }
     return create_app(Settings.model_validate(base | overrides))
 
@@ -49,7 +49,7 @@ async def test_chat_gives_a_new_guest_a_cookie_and_counts_the_question() -> None
 
 
 async def test_a_guest_with_no_uses_is_told_so_in_the_stream() -> None:
-    async with _client(_app(guest_daily_questions=0)) as client:
+    async with _client(_app(guest_cookie_daily_limit=0)) as client:
         reply = await client.post("/api/chat", json={"question": "hỏi"})
         me = (await client.get("/api/me")).json()
     events = _events(reply.text)

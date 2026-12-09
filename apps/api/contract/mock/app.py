@@ -6,17 +6,18 @@ from fastapi.responses import JSONResponse
 
 from contract.mock import auth, chat, conversations, documents, laws
 from contract.mock.state import ApiError, MockState, new_id
-from contract.models import ApiErrorCode, ErrorBody
+from contract.models import RETRY_AFTER_HEADER, ApiErrorCode, ErrorBody
 
 
-def _error(status: int, code: ApiErrorCode) -> JSONResponse:
+def _error(status: int, code: ApiErrorCode, retry_after: int | None = None) -> JSONResponse:
     body = ErrorBody(code=code, request_id=new_id("req"))
-    return JSONResponse(body.model_dump(), status_code=status)
+    headers = {RETRY_AFTER_HEADER: str(retry_after)} if retry_after is not None else None
+    return JSONResponse(body.model_dump(), status_code=status, headers=headers)
 
 
 async def _on_api_error(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, ApiError)  # registered for ApiError only
-    return _error(exc.status, exc.code)
+    return _error(exc.status, exc.code, exc.retry_after)
 
 
 async def _on_invalid_request(request: Request, exc: Exception) -> JSONResponse:

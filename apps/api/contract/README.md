@@ -28,6 +28,7 @@ Chọn bằng nội dung câu hỏi; câu khác bất kỳ chạy như `mock:ans
 | `mock:quota` | hết lượt | không trừ | không lưu | `quota.sse` |
 | `mock:blocked` | guard chặn | trừ | không lưu | `blocked.sse` |
 | `mock:busy` | HTTP 409 `conversation_busy`, không mở stream | | | không có |
+| `mock:ratelimit` | HTTP 429 `rate_limited` kèm `Retry-After: 30`, không mở stream | | | không có |
 
 ## Tài liệu đính kèm
 
@@ -40,3 +41,7 @@ Cần là người đăng nhập. `POST /api/upload` trả `pending`; gọi `GET
 ## Đăng nhập Google: callback lỗi
 
 `GET /api/auth/google/callback` luôn trả 302 (đây là điều hướng của trình duyệt, không phải JSON). Khi thất bại nó chuyển về trang chủ với `?login_error=state` (state hoặc cookie đăng nhập sai, hết hạn) hoặc `?login_error=provider` (Google từ chối). FE xử lý hai giá trị này.
+
+## Retry-After
+
+Mọi phản hồi HTTP 429 (`rate_limited`, và `quota_exceeded` ở upload) mang header `Retry-After`: số giây nguyên, tối thiểu 1, sau đó mới nên gửi lại. OpenAPI khai header này cho từng 429. Với `rate_limited` đó là thời gian còn lại của cửa sổ một phút; `quota_exceeded` trong stream chat không phải HTTP 429 nên không có header (lượt reset lúc 00:00 UTC).

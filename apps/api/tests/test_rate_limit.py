@@ -18,18 +18,23 @@ def _client(**limits: int) -> httpx.AsyncClient:
 def test_a_window_counts_then_resets() -> None:
     clock = [0.0]
     counter = FixedWindowCounter(lambda: clock[0])
-    assert [counter.allow("k", 2) for _ in range(3)] == [True, True, False]
-    assert counter.allow("other", 2)
-    clock[0] = WINDOW_SECONDS
-    assert counter.allow("k", 2)
+    assert [counter.wait_seconds("k", 2) for _ in range(3)] == [0, 0, 60]
+    clock[0] = 12.2
+    assert counter.wait_seconds("k", 2) == 48  # whole seconds until the window ends, rounded up
+    assert counter.wait_seconds("other", 2) == 0
+    clock[0] = WINDOW_SECONDS + 12.2
+    assert counter.wait_seconds("k", 2) == 0
 
 
 async def test_auth_routes_are_limited_per_address_with_a_contract_error() -> None:
     async with _client() as client:
         codes = [(await client.get("/api/auth/google/login")).status_code for _ in range(4)]
         refused = await client.get("/api/auth/google/login")
+        health = await client.get("/health")
     assert codes == [302, 302, 302, 429]
     assert refused.json() == {"code": "rate_limited", "request_id": refused.headers["x-request-id"]}
+    assert 1 <= int(refused.headers["retry-after"]) <= WINDOW_SECONDS
+    assert "retry-after" not in health.headers
 
 
 async def test_routes_outside_the_rules_are_not_limited() -> None:

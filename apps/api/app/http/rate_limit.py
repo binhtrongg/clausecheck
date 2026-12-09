@@ -1,5 +1,6 @@
 """Fixed-window request limits per key, in memory: one API process (docs/BACKEND.md)."""
 
+import math
 import time
 from collections import defaultdict
 from collections.abc import Callable
@@ -33,14 +34,17 @@ class FixedWindowCounter:
         self._now = now
         self._windows: dict[str, tuple[float, int]] = defaultdict(lambda: (0.0, 0))
 
-    def allow(self, key: str, limit: int) -> bool:
+    def wait_seconds(self, key: str, limit: int) -> int:
+        """Count one request; 0 if allowed, else whole seconds until the window ends."""
         now = self._now()
         started, count = self._windows[key]
         if now - started >= WINDOW_SECONDS:
             self._prune(now)
             started, count = now, 0
         self._windows[key] = (started, count + 1)
-        return count < limit
+        if count < limit:
+            return 0
+        return max(math.ceil(started + WINDOW_SECONDS - now), 1)
 
     def _prune(self, now: float) -> None:
         if len(self._windows) < MAX_TRACKED_KEYS:
@@ -62,34 +66,32 @@ class RateLimitMiddleware:
         self._counter = FixedWindowCounter(now)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] == "http" and self._refuses(scope):
-            await error_response(TOO_MANY, "rate_limited")(scope, receive, send)
+        wait = self._wait(scope) if scope["type"] == "http" else 0
+        if wait > 0:
+            await error_response(TOO_MANY, "rate_limited", wait)(scope, receive, send)
             return
         await self._app(scope, receive, send)
 
-    def _refuses(self, scope: Scope) -> bool:
-        for rule in self._rules:
-            if (
-                not scope["path"].startswith(rule.path_prefix)
-                or scope["method"] not in rule.methods
-            ):
-                continue
-            if not self._within(scope, rule):
-                return True
-        return False
+    def _wait(self, scope: Scope) -> int:
+        """Seconds the caller must wait: the longest wait over every rule that applies."""
+        waits = [
+            self._rule_wait(scope, rule)
+            for rule in self._rules
+            if scope["path"].startswith(rule.path_prefix) and scope["method"] in rule.methods
+        ]
+        return max(waits, default=0)
 
-    def _within(self, scope: Scope, rule: RateRule) -> bool:
+    def _rule_wait(self, scope: Scope, rule: RateRule) -> int:
         key = f"{rule.path_prefix}|ip|{client_address(scope)}"
-        allowed = self._counter.allow(key, rule.per_ip)
-        if rule.per_cookie is None:
-            return allowed
-        cookies = _cookies(Headers(scope=scope).get("cookie", ""))
-        for name in rule.cookies:
-            value = cookies.get(name)
-            if value:
-                cookie_key = f"{rule.path_prefix}|{name}|{value}"
-                allowed = self._counter.allow(cookie_key, rule.per_cookie) and allowed
-        return allowed
+        waits = [self._counter.wait_seconds(key, rule.per_ip)]
+        if rule.per_cookie is not None:
+            cookies = _cookies(Headers(scope=scope).get("cookie", ""))
+            for name in rule.cookies:
+                value = cookies.get(name)
+                if value:
+                    cookie_key = f"{rule.path_prefix}|{name}|{value}"
+                    waits.append(self._counter.wait_seconds(cookie_key, rule.per_cookie))
+        return max(waits)
 
 
 def _cookies(header: str) -> dict[str, str]:
