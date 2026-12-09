@@ -65,5 +65,5 @@ test("signing in with the mock account shows the user and the attach button", as
 
 test("the legal disclaimer is always visible", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByText("Đây không phải tư vấn pháp lý.")).toBeVisible();
+  await expect(page.getByRole("note")).toHaveText("Đây không phải tư vấn pháp lý.");
 });
