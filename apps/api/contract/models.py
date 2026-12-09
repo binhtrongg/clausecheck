@@ -1,9 +1,10 @@
 """Request and response bodies of the API (docs/BACKEND.md section 4)."""
 
+import unicodedata
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field
 
 MAX_QUESTION_CHARS = 4000
 MAX_DOCUMENTS = 5
@@ -92,12 +93,31 @@ class FeedbackRequest(BaseModel):
     note: str | None = Field(default=None, max_length=MAX_FEEDBACK_NOTE_CHARS)
 
 
+MAX_TITLE_CHARS = 80
+
+
+def _plain_title(value: object) -> object:
+    """Trim a typed title and drop control characters before the length is checked."""
+    if not isinstance(value, str):
+        return value
+    return "".join(ch for ch in value if not unicodedata.category(ch).startswith("C")).strip()
+
+
 class ConversationSummary(BaseModel):
     id: str
+    # Shown in lists: the start of the first question at first, then a generated name, or
+    # the one the owner typed.
+    title: str
     preview: str  # the start of the first question
     created_at: datetime
     updated_at: datetime
     expires_at: datetime
+
+
+class RenameConversationRequest(BaseModel):
+    title: Annotated[
+        str, BeforeValidator(_plain_title), Field(min_length=1, max_length=MAX_TITLE_CHARS)
+    ]
 
 
 class ConversationList(BaseModel):

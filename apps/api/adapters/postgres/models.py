@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 
-from sqlalchemy import BigInteger, Date, DateTime, ForeignKey, Identity, Index, String, Text
+from sqlalchemy import BigInteger, Date, DateTime, ForeignKey, Identity, Index, String, Text, false
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -44,6 +44,8 @@ class RunRow(Base):
     intent: Mapped[str | None]
     tool_calls: Mapped[int]
     created_at: Mapped[datetime]
+    # What the call was for: "chat" for an answer, "title" for naming a conversation.
+    label: Mapped[str] = mapped_column(server_default="chat")
 
 
 class FeedbackRow(Base):
@@ -81,6 +83,8 @@ class ConversationRow(Base):
     updated_at: Mapped[datetime]
     expires_at: Mapped[datetime] = mapped_column(index=True)
     preview: Mapped[str] = mapped_column(server_default="")
+    title: Mapped[str] = mapped_column(server_default="")
+    title_locked: Mapped[bool] = mapped_column(server_default=false())
 
 
 class MessageRow(Base):

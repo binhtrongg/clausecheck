@@ -464,6 +464,10 @@
             "title": "Running",
             "type": "boolean"
           },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
@@ -472,6 +476,7 @@
         },
         "required": [
           "id",
+          "title",
           "preview",
           "created_at",
           "updated_at",
@@ -530,6 +535,10 @@
             "title": "Preview",
             "type": "string"
           },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
@@ -538,6 +547,7 @@
         },
         "required": [
           "id",
+          "title",
           "preview",
           "created_at",
           "updated_at",
@@ -717,7 +727,8 @@
             "quota_update": "#/components/schemas/QuotaUpdate",
             "run_delta": "#/components/schemas/RunDelta",
             "run_start": "#/components/schemas/RunStart",
-            "run_stop": "#/components/schemas/RunStop"
+            "run_stop": "#/components/schemas/RunStop",
+            "title": "#/components/schemas/TitleEvent"
           },
           "propertyName": "type"
         },
@@ -736,6 +747,9 @@
           },
           {
             "$ref": "#/components/schemas/QuotaUpdate"
+          },
+          {
+            "$ref": "#/components/schemas/TitleEvent"
           },
           {
             "$ref": "#/components/schemas/RunDelta"
@@ -1025,6 +1039,21 @@
         "title": "Ready",
         "type": "object"
       },
+      "RenameConversationRequest": {
+        "properties": {
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "RenameConversationRequest",
+        "type": "object"
+      },
       "RunDelta": {
         "properties": {
           "run_id": {
@@ -1260,6 +1289,54 @@
           "text"
         ],
         "title": "TextDelta",
+        "type": "object"
+      },
+      "TitleEvent": {
+        "description": "The generated name of a new conversation; sent only while the run is still open.",
+        "properties": {
+          "conversation_id": {
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "seq": {
+            "minimum": 1,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "type": {
+            "const": "title",
+            "default": "title",
+            "title": "Type",
+            "type": "string"
+          },
+          "v": {
+            "const": 1,
+            "default": 1,
+            "title": "V",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id",
+          "seq",
+          "ts",
+          "conversation_id",
+          "title"
+        ],
+        "title": "TitleEvent",
         "type": "object"
       },
       "ToolCallBlock": {
@@ -1757,6 +1834,89 @@
           }
         },
         "summary": "Get Conversation"
+      },
+      "patch": {
+        "operationId": "rename_conversation_api_conversations__conversation_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "mock_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Mock Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameConversationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Rename Conversation"
       }
     },
     "/api/docs/{doc_id}": {

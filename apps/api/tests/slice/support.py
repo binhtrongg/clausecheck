@@ -11,7 +11,8 @@ from adapters.fakes.vector_store import InMemoryVectorStore
 from adapters.system_clock import SystemClock
 from agent.answer import AnswerPipeline
 from app.auth.subject import Subject
-from app.chat.service import Caller, ChatService
+from app.chat.service import ChatService
+from app.chat.state import Caller
 from app.composition import Container, chat_service, conversation_service
 from app.config import Settings
 from app.conversation.service import ConversationService

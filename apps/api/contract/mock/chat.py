@@ -62,6 +62,7 @@ def _check(body: ChatRequest, subject: str, state: MockState) -> None:
 def _new_conversation(question: str, subject: str) -> Conversation:
     return Conversation(
         id=new_id("c"),
+        title=question[:40],
         preview=question[:80],
         created_at=now(),
         updated_at=now(),

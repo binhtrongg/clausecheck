@@ -1,6 +1,14 @@
 """Keep what a run says, so that it can be stored even if the run ends early."""
 
-from events.schema import BlockDelta, BlockStart, CitationBlock, Event, TextDelta
+from events.schema import (
+    BlockDelta,
+    BlockStart,
+    CitationBlock,
+    ErrorEvent,
+    Event,
+    RunStop,
+    TextDelta,
+)
 from ports.conversation_repository import CitationRef
 from ports.event_sink import EventSink
 
@@ -12,6 +20,8 @@ class TranscriptSink:
         self._inner = inner
         self._text: list[str] = []
         self.citations: list[CitationRef] = []
+        # True once the run has said its last word; nothing may be sent after that.
+        self.finished = False
 
     @property
     def text(self) -> str:
@@ -23,4 +33,6 @@ class TranscriptSink:
         elif isinstance(event, BlockStart) and isinstance(event.block, CitationBlock):
             block = event.block
             self.citations.append(CitationRef(block.law_id, block.article_no, block.clause_no))
+        elif isinstance(event, RunStop | ErrorEvent):
+            self.finished = True
         await self._inner.emit(event)

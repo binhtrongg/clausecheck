@@ -75,3 +75,13 @@ async def test_a_run_is_stored_when_it_starts_and_replaced_when_it_ends(
     assert await repositories.run_log.get("r2") == started
     await repositories.run_log.record(finished)
     assert await repositories.run_log.get("r2") == finished
+
+
+async def test_a_run_keeps_its_label(repositories: Repositories) -> None:
+    await repositories.run_log.record(RunRecord("r1", "s", "completed", 1, 2, 3, NOW))
+    await repositories.run_log.record(
+        RunRecord("t1", "s", "completed", 1, 2, 3, NOW, label="title")
+    )
+    first, second = await repositories.run_log.get("r1"), await repositories.run_log.get("t1")
+    assert first is not None and second is not None
+    assert (first.label, second.label) == ("chat", "title")

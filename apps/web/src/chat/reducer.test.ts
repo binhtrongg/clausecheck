@@ -197,6 +197,17 @@ describe("stream integrity", () => {
     expect(state.violations).toEqual(["foreign_run:other"]);
   });
 
+  it("lets a title event pass without changing the turn", () => {
+    const before = replay([RUN_START]);
+    const after = replay([
+      RUN_START,
+      { ...META, seq: 2, type: "title", conversation_id: "c1", title: "Thử việc" },
+    ]);
+    // Only the sequence moves: the name is for the conversation list, not for the turn.
+    expect(after).toEqual({ ...before, lastSeq: 2 });
+    expect(after.violations).toEqual([]);
+  });
+
   it("flags events that arrive after the run has ended", () => {
     const state = replay([
       RUN_START,

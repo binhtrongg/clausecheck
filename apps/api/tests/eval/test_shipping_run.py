@@ -66,3 +66,12 @@ def test_fake_adapters_are_refused_so_that_nothing_fake_is_measured() -> None:
     with pytest.raises(SystemExit, match="fake"):
         shipping_settings()
     assert Settings(profile="shipping").agentic  # the profile itself is what the run uses
+
+
+def test_a_measurement_never_makes_the_conversation_naming_call(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("CLAUSECHECK_GENERATOR_PROVIDER", "deepseek")
+    monkeypatch.setenv("CLAUSECHECK_EMBEDDER_PROVIDER", "cloudflare")
+    assert Settings(profile="shipping").auto_title is True
+    assert shipping_settings().auto_title is False

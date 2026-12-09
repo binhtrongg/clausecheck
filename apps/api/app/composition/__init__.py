@@ -7,6 +7,7 @@ from app.composition.services import (
     chat_service,
     conversation_service,
     feedback_service,
+    title_service,
     upload_service,
 )
 
@@ -21,5 +22,6 @@ __all__ = [
     "chat_service",
     "conversation_service",
     "feedback_service",
+    "title_service",
     "upload_service",
 ]

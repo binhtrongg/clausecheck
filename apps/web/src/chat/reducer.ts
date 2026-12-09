@@ -99,6 +99,9 @@ function applyEvent(state: RunState, event: Event): RunState {
       return stopBlock(state, event);
     case "quota_update":
       return { ...state, quotaRemaining: event.remaining };
+    case "title":
+      // The name belongs to the conversation list, which the provider refetches.
+      return state;
     case "run_delta":
       return { ...state, usage: event.usage };
     case "run_stop": {

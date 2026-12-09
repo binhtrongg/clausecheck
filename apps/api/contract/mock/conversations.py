@@ -5,7 +5,13 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from contract.mock.state import ApiError, State, Subject, error_responses, owned_conversation
-from contract.models import Conversation, ConversationList, ConversationSummary, FeedbackRequest
+from contract.models import (
+    Conversation,
+    ConversationList,
+    ConversationSummary,
+    FeedbackRequest,
+    RenameConversationRequest,
+)
 
 DEFAULT_PAGE = 20
 MAX_PAGE = 100
@@ -37,6 +43,17 @@ async def list_conversations(
 @router.get("/api/conversations/{conversation_id}", responses=error_responses(404))
 async def get_conversation(conversation_id: str, subject: Subject, state: State) -> Conversation:
     return owned_conversation(state, subject, conversation_id)
+
+
+@router.patch("/api/conversations/{conversation_id}", responses=error_responses(403, 404, 422))
+async def rename_conversation(
+    conversation_id: str, body: RenameConversationRequest, subject: Subject, state: State
+) -> ConversationSummary:
+    conversation = owned_conversation(state, subject, conversation_id)
+    conversation.title = body.title
+    return ConversationSummary.model_validate(
+        conversation.model_dump(include=set(ConversationSummary.model_fields))
+    )
 
 
 @router.delete(

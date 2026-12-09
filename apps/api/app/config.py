@@ -23,6 +23,7 @@ PROFILES: Mapping[Profile, Mapping[str, bool | str]] = {
         "input_guard": True,
         "pii_masking": True,
         "streaming": True,
+        "auto_title": True,
         "planner": False,
         "planner_supplement": False,
         "reranker_provider": "none",
@@ -149,6 +150,14 @@ class Settings(BaseSettings):
     history_token_budget: int = Field(default=2000, ge=0)
     history_chars_per_token: float = Field(default=3.0, gt=0)
     conversation_preview_chars: int = Field(default=80, gt=0)
+    # Names a new conversation with one small call to the generator's model, after the first
+    # question and apart from the answer. Off by default and for the eval, which must not make
+    # the call; the shipping profile turns it on. A name that fails keeps the temporary one.
+    auto_title: bool = False
+    title_temp_chars: int = Field(default=40, gt=0)  # temporary name: start of the question
+    title_max_chars: int = Field(default=60, gt=0)
+    title_max_output_tokens: int = Field(default=24, gt=0)
+    title_timeout_s: float = Field(default=4.0, gt=0)
     # A run is stopped after this long, and its conversation lock lapses a little later, so
     # that a run which vanished (client gone, process killed) cannot block a conversation.
     # Each readiness probe (Postgres, Qdrant) must answer within this time.

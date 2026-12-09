@@ -7,7 +7,7 @@ import type { Conversation, ConversationSummary } from "../api/types";
 import { jsonResponse, noContent, requestsTo, stubApi } from "../testSupport/mockApi";
 
 function summary(id: string, preview: string): ConversationSummary {
-  return { id, preview, created_at: "t", updated_at: "t", expires_at: "t" };
+  return { id, title: preview, preview, created_at: "t", updated_at: "t", expires_at: "t" };
 }
 
 function page(items: ConversationSummary[]) {
@@ -16,6 +16,7 @@ function page(items: ConversationSummary[]) {
 
 const STORED: Conversation = {
   id: "c1",
+  title: "Thử việc",
   preview: "Thử việc",
   running: false,
   created_at: "t",

@@ -59,6 +59,24 @@ class ToolLLMClient(LLMClient, Protocol):
 
 
 @dataclass(frozen=True)
+class CompletionLimits:
+    """Per-call limits for a small side task, such as naming a conversation."""
+
+    max_output_tokens: int
+    # "none" asks the provider not to reason before it answers.
+    reasoning_effort: Literal["none"] | None = None
+
+
+@runtime_checkable
+class LimitedLLMClient(LLMClient, Protocol):
+    async def complete_limited(
+        self, messages: Sequence[ChatMessage], limits: CompletionLimits
+    ) -> LLMResponse:
+        """Like `complete`, with its own output cap and reasoning effort."""
+        ...
+
+
+@dataclass(frozen=True)
 class TextChunk:
     """A piece of the answer, in order."""
 

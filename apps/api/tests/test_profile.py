@@ -25,6 +25,7 @@ def test_the_shipping_profile_turns_on_what_is_delivered_and_leaves_the_rest_off
     assert (settings.planner, settings.planner_supplement) == (False, False)
     assert (settings.reranker_provider, settings.retrieval_mode) == ("none", "dense")
     assert settings.rewrite_mode == "off"
+    assert settings.auto_title is True
 
 
 def test_choosing_no_profile_changes_no_default() -> None:
@@ -32,6 +33,7 @@ def test_choosing_no_profile_changes_no_default() -> None:
     assert Settings().model_dump() == plain.model_dump()
     assert (plain.agentic, plain.calc_tools, plain.pending_amendments) == (False,) * 3
     assert plain.planner is False
+    assert plain.auto_title is False
 
 
 def test_the_profile_can_be_chosen_with_one_variable(monkeypatch: pytest.MonkeyPatch) -> None:

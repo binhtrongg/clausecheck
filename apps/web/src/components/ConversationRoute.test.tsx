@@ -9,6 +9,7 @@ import { renderApp } from "../testSupport/renderApp";
 
 const STORED: Conversation = {
   id: "c1",
+  title: "Thử việc",
   preview: "Thử việc",
   running: false,
   created_at: "t",
@@ -27,7 +28,7 @@ const STORED: Conversation = {
     },
   ],
 };
-const SUMMARY = { id: "c1", preview: "Thử việc", created_at: "t", updated_at: "t", expires_at: "t" };
+const SUMMARY = { id: "c1", title: "Thử việc", preview: "Thử việc", created_at: "t", updated_at: "t", expires_at: "t" };
 const LIST = jsonResponse({ items: [SUMMARY], next_cursor: null });
 
 afterEach(() => vi.unstubAllGlobals());

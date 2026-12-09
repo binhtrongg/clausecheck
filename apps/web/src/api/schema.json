@@ -401,6 +401,9 @@
         "running": {
           "type": "boolean"
         },
+        "title": {
+          "type": "string"
+        },
         "updated_at": {
           "format": "date-time",
           "type": "string"
@@ -408,6 +411,7 @@
       },
       "required": [
         "id",
+        "title",
         "preview",
         "created_at",
         "updated_at",
@@ -460,6 +464,9 @@
         "preview": {
           "type": "string"
         },
+        "title": {
+          "type": "string"
+        },
         "updated_at": {
           "format": "date-time",
           "type": "string"
@@ -467,6 +474,7 @@
       },
       "required": [
         "id",
+        "title",
         "preview",
         "created_at",
         "updated_at",
@@ -637,6 +645,9 @@
         },
         {
           "$ref": "#/$defs/QuotaUpdate"
+        },
+        {
+          "$ref": "#/$defs/TitleEvent"
         },
         {
           "$ref": "#/$defs/RunDelta"
@@ -889,6 +900,20 @@
       "title": "Ready",
       "type": "object"
     },
+    "RenameConversationRequest": {
+      "properties": {
+        "title": {
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "title": "RenameConversationRequest",
+      "type": "object"
+    },
     "RunDelta": {
       "properties": {
         "run_id": {
@@ -1110,6 +1135,49 @@
         "type"
       ],
       "title": "TextDelta",
+      "type": "object"
+    },
+    "TitleEvent": {
+      "description": "The generated name of a new conversation; sent only while the run is still open.",
+      "properties": {
+        "conversation_id": {
+          "type": "string"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "seq": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "title": {
+          "type": "string"
+        },
+        "ts": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "type": {
+          "const": "title",
+          "default": "title",
+          "type": "string"
+        },
+        "v": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "run_id",
+        "seq",
+        "ts",
+        "conversation_id",
+        "title",
+        "v",
+        "type"
+      ],
+      "title": "TitleEvent",
       "type": "object"
     },
     "ToolCallBlock": {

@@ -14,6 +14,7 @@ RunStatus = Literal[
     "input_blocked",
     "running",
 ]
+RunLabel = Literal["chat", "title"]
 
 
 @dataclass(frozen=True)
@@ -28,6 +29,8 @@ class RunRecord:
     # Of the plan, only these two are kept: never its queries.
     intent: str | None = None
     tool_calls: int = 0
+    # "chat" for an answer; "title" for the call that names a conversation.
+    label: RunLabel = "chat"
 
 
 class RunLog(Protocol):

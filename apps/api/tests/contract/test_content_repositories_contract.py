@@ -144,3 +144,42 @@ async def test_a_lock_that_lapsed_can_be_taken_over_and_stops_blocking_delete(
     await conversations.release("c1", "r1")
     later = after + timedelta(minutes=6)
     assert await conversations.delete("c1", "u1", later) is True
+
+
+async def test_a_generated_title_is_stored_until_the_owner_renames(
+    repositories: Repositories,
+) -> None:
+    conversations = repositories.conversations
+    await conversations.create(_conversation("c1"))
+    assert await conversations.set_generated_title("c1", "Tên máy đặt") is True
+    stored = await conversations.get("c1", "u1")
+    assert stored is not None and (stored.title, stored.title_locked) == ("Tên máy đặt", False)
+
+    assert await conversations.rename("c1", "u1", "Tên của chủ") is True
+    # Once renamed by hand, a generated title is refused and nothing changes.
+    assert await conversations.set_generated_title("c1", "Tên máy khác") is False
+    renamed = await conversations.get("c1", "u1")
+    assert renamed is not None and (renamed.title, renamed.title_locked) == ("Tên của chủ", True)
+
+
+async def test_only_the_owner_can_rename_and_a_missing_conversation_is_refused(
+    repositories: Repositories,
+) -> None:
+    conversations = repositories.conversations
+    await conversations.create(_conversation("c1"))
+    assert await conversations.rename("c1", "u2", "Của người khác") is False
+    assert await conversations.rename("missing", "u1", "x") is False
+    assert await conversations.set_generated_title("missing", "x") is False
+    untouched = await conversations.get("c1", "u1")
+    assert untouched is not None and untouched.title == "" and not untouched.title_locked
+
+
+async def test_renaming_does_not_move_the_conversation_in_the_list(
+    repositories: Repositories,
+) -> None:
+    conversations = repositories.conversations
+    await conversations.create(_conversation("old", minutes=0))
+    await conversations.create(_conversation("new", minutes=10))
+    await conversations.rename("old", "u1", "Đổi tên")
+    page = await conversations.list_for("u1", 10)
+    assert [c.id for c in page.items] == ["new", "old"]

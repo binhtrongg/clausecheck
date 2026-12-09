@@ -4,7 +4,8 @@
  * This interface was referenced by `ApiContract`'s JSON-Schema
  * via the `definition` "Event".
  */
-export type Event = RunStart | BlockStart | BlockDelta | BlockStop | QuotaUpdate | RunDelta | RunStop | ErrorEvent;
+export type Event =
+  RunStart | BlockStart | BlockDelta | BlockStop | QuotaUpdate | TitleEvent | RunDelta | RunStop | ErrorEvent;
 
 export interface ApiContract {}
 /**
@@ -218,6 +219,7 @@ export interface Conversation {
   messages: Message[];
   preview: string;
   running: boolean;
+  title: string;
   updated_at: string;
 }
 /**
@@ -251,6 +253,7 @@ export interface ConversationSummary {
   expires_at: string;
   id: string;
   preview: string;
+  title: string;
   updated_at: string;
 }
 /**
@@ -326,6 +329,21 @@ export interface QuotaUpdate {
   v: 1;
 }
 /**
+ * The generated name of a new conversation; sent only while the run is still open.
+ *
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "TitleEvent".
+ */
+export interface TitleEvent {
+  conversation_id: string;
+  run_id: string;
+  seq: number;
+  title: string;
+  ts: string;
+  type: "title";
+  v: 1;
+}
+/**
  * This interface was referenced by `ApiContract`'s JSON-Schema
  * via the `definition` "RunDelta".
  */
@@ -395,4 +413,11 @@ export interface Ready {
     [k: string]: "ok" | "failed" | "timeout";
   };
   status: "ok" | "unavailable";
+}
+/**
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "RenameConversationRequest".
+ */
+export interface RenameConversationRequest {
+  title: string;
 }
