@@ -18,14 +18,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => controller.abort();
   }, []);
 
-  const setQuestionsRemaining = useCallback((remaining: number) => {
-    setMe((current) =>
-      current === null
-        ? current
-        : { ...current, quota: { ...current.quota, questions_remaining: remaining } },
-    );
-  }, []);
-
   const logout = useCallback(async () => {
     await requestLogout();
     // A full reload drops every in-memory conversation of the signed-out user.
@@ -33,8 +25,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const api = useMemo<SessionApi>(
-    () => ({ me, loadFailed, setQuestionsRemaining, logout }),
-    [me, loadFailed, setQuestionsRemaining, logout],
+    () => ({ me, loadFailed, logout }),
+    [me, loadFailed, logout],
   );
   return <SessionContext.Provider value={api}>{children}</SessionContext.Provider>;
 }

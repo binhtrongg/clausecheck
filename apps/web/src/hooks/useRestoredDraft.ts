@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { isSaved, type Turn } from "../chat/turns";
 
 /**
@@ -7,15 +7,19 @@ import { isSaved, type Turn } from "../chat/turns";
  */
 export function useRestoredDraft(turns: readonly Turn[], busy: boolean) {
   const [draft, setDraft] = useState("");
-  const restoredTurnId = useRef<string | null>(null);
+  const [restoredTurnId, setRestoredTurnId] = useState<string | null>(null);
   const lastTurn = turns[turns.length - 1];
 
-  useEffect(() => {
-    if (busy || lastTurn === undefined || isSaved(lastTurn)) return;
-    if (restoredTurnId.current === lastTurn.id) return;
-    restoredTurnId.current = lastTurn.id;
-    setDraft((current) => (current === "" ? lastTurn.question : current));
-  }, [busy, lastTurn]);
+  // Adjusting state while rendering (instead of in an effect) avoids a frame with the old draft.
+  if (
+    !busy &&
+    lastTurn !== undefined &&
+    !isSaved(lastTurn) &&
+    restoredTurnId !== lastTurn.id
+  ) {
+    setRestoredTurnId(lastTurn.id);
+    if (draft === "") setDraft(lastTurn.question);
+  }
 
   return [draft, setDraft] as const;
 }

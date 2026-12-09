@@ -3,7 +3,6 @@ import { useChat } from "../chat/chatContext";
 import { useIsMobile } from "../hooks/use-mobile";
 import { useCitationPanel } from "../hooks/useCitationPanel";
 import { useRestoredDraft } from "../hooks/useRestoredDraft";
-import { useSession } from "../session/sessionContext";
 import { useAttachments } from "../uploads/useAttachments";
 import { brand } from "../brand";
 import { ArticlePanel } from "./ArticlePanel";
@@ -21,18 +20,12 @@ import {
 
 export function ChatView() {
   const { state, send, cancel, retry } = useChat();
-  const { setQuestionsRemaining } = useSession();
   const attachments = useAttachments();
   const panel = useCitationPanel();
   const isMobile = useIsMobile();
   const { turns, busy, conversationId } = state;
   const [draft, setDraft] = useRestoredDraft(turns, busy);
-  const quota = turns[turns.length - 1]?.run.quotaRemaining ?? null;
   const { clear: clearAttachments } = attachments;
-
-  useEffect(() => {
-    if (quota !== null) setQuestionsRemaining(quota);
-  }, [quota, setQuestionsRemaining]);
 
   useEffect(() => {
     if (conversationId === null && turns.length === 0) clearAttachments();

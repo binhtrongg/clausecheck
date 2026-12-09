@@ -19,6 +19,8 @@ export interface ChatState {
   conversationId: string | null;
   /** True from submit until the turn ends. */
   busy: boolean;
+  /** Last remaining-question count the server reported; survives switching conversations. */
+  quotaRemaining: number | null;
 }
 
 export type ChatAction =
@@ -29,7 +31,12 @@ export type ChatAction =
   | { type: "open_conversation"; conversationId: string | null; turns: readonly Turn[] }
   | { type: "new_conversation" };
 
-export const initialChatState: ChatState = { turns: [], conversationId: null, busy: false };
+export const initialChatState: ChatState = {
+  turns: [],
+  conversationId: null,
+  busy: false,
+  quotaRemaining: null,
+};
 
 /** Error codes after which the server stores nothing (DESIGN: quota and guard). */
 const UNSAVED_CODES: ReadonlySet<string> = new Set(["quota_exceeded", "input_blocked"]);
@@ -62,6 +69,7 @@ function applyRun(state: ChatState, action: RunAction): ChatState {
     ...next,
     conversationId: run.conversationId ?? next.conversationId,
     busy: !ended,
+    quotaRemaining: run.quotaRemaining ?? next.quotaRemaining,
   };
 }
 
@@ -84,8 +92,8 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
     case "drop_last_turn":
       return { ...state, turns: state.turns.slice(0, -1), busy: false };
     case "open_conversation":
-      return { turns: action.turns, conversationId: action.conversationId, busy: false };
+      return { ...state, turns: action.turns, conversationId: action.conversationId, busy: false };
     case "new_conversation":
-      return initialChatState;
+      return { ...initialChatState, quotaRemaining: state.quotaRemaining };
   }
 }
