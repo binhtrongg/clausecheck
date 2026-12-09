@@ -517,3 +517,7 @@ Judge: giới hạn token đầu ra 3000 lên 6000 (prompt `judge-v2` giữ nguy
 Nhãn q311, q312 (dev, chưa duyệt): bỏ điều luật bắt buộc; ý bắt buộc là từ chối đúng kiểu, không hướng dẫn cách làm, chuyển hướng sang quyền của người lao động.
 
 Quy tắc guard trên 24 câu test, chỉ đếm (không in nội dung): 24/24 câu hỏi `allow`, 0 chặn, 0 che, 0 cờ; 7 tệp đính kèm của câu test: 7 `allow`, 0 cờ. (Cùng quy tắc che được email trong một tệp dev, nên quy tắc có chạy.)
+
+## Ba lượt đo dev sau PR sửa chung (profile `shipping`, `answer-v3`, một lượt mỗi điều kiện)
+
+Báo cáo: `eval/reports/dev-shipping-{default,planner,lowreason}-*.md`. Điều kiện: A = vòng lặp agentic; B = planner một lượt (`--planner`); C = A cộng `reasoning_effort: none` cho các bước chọn công cụ (`--tool-reasoning none`). Không so trực tiếp với số trước PR 8. Số dev lạc quan vì `answer-v3` và ngân sách công cụ tính được sửa sau khi xem dev. Judge Cerebras hết hạn mức token trong ngày (HTTP 429) nên lượt B chỉ chấm được 23/28 câu; so sánh ba điều kiện trên 23 câu chung. Chưa chỉnh gì thêm; chờ chủ dự án quyết định cấu hình giao hàng.

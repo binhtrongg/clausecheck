@@ -24,13 +24,14 @@ logger = logging.getLogger("eval.shipping_score")
 
 REPORTS = EVAL_DIR / "reports"
 JUDGE_DIR = REPORTS / "shipping-judge"
-LEDGER = EVAL_DIR.parent / "data/cache/judge_shipping_usage.json"
-# Its own ledger and cap, so that grading cannot eat the generator's session budget.
+LEDGER_DIR = EVAL_DIR.parent / "data/cache"
+# One ledger and cap per graded report, apart from the generator's session budget.
 MAX_JUDGE_USD = 0.15
 
 
 async def run(name: str, estimated_usd: float | None) -> str:
-    settings = Settings(max_judge_usd=MAX_JUDGE_USD, judge_ledger_file=LEDGER)
+    ledger = LEDGER_DIR / f"judge_{name.removesuffix('.json')}.json"
+    settings = Settings(max_judge_usd=MAX_JUDGE_USD, judge_ledger_file=ledger)
     llm, meter = build_judge_llm(settings)
     source = CaseSource(REPORTS / name)
     cases = {i: source.case(i) for i, r in source.results.items() if r.answer}
