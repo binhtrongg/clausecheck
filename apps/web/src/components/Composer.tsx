@@ -1,4 +1,5 @@
 import type { FormEvent, KeyboardEvent } from "react";
+import { preloadMarkdown } from "./AnswerText";
 
 interface Props {
   draft: string;
@@ -37,6 +38,7 @@ export function Composer({ draft, onDraftChange, busy, blocked, onSend, onCancel
         value={draft}
         rows={2}
         placeholder="Nhập câu hỏi về luật lao động…"
+        onFocus={() => { void preloadMarkdown().catch(() => {}); }}
         onChange={(event) => onDraftChange(event.target.value)}
         onKeyDown={onKeyDown}
       />
