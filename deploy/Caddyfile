@@ -1,13 +1,24 @@
-# Set SITE_ADDRESS to a domain in production (Caddy then issues HTTPS automatically).
+# SITE_ADDRESS is a domain in production (Caddy then gets an HTTPS certificate by itself),
+# "localhost" for a local run, or ":80" for plain HTTP.
 {$SITE_ADDRESS:localhost} {
-	# SSE: flush every chunk immediately, and never compress the API stream here.
+	# The API. Caddy does not compress responses unless told to with `encode`, and it is not
+	# told to here, so a stream is never held back to be compressed.
 	handle /api/* {
 		reverse_proxy api:8000 {
+			# Send every chunk to the client the moment it arrives (needed for SSE).
 			flush_interval -1
+			# Caddy replaces any X-Forwarded-For sent by the client with the address it saw
+			# (it trusts no proxy in front of it), so the API can use the header.
 		}
 	}
 
+	handle /health {
+		reverse_proxy api:8000
+	}
+
+	# The built web app. Compression is only for these static files.
 	handle {
+		encode zstd gzip
 		root * /srv
 		try_files {path} /index.html
 		file_server
