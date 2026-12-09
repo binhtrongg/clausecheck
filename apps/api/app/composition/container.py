@@ -88,7 +88,7 @@ def build_container(
         file_store=InMemoryFileStore(),
         catalog=catalog,
         collection=collection,
-        pipeline=build_pipeline(settings, llm, parts),
+        pipeline=build_pipeline(settings, llm, parts, clock),
         meter=meter,
         repositories=build_repositories(settings),
         identity=build_identity_provider(settings, clock),

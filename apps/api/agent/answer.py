@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 from agent.agentic import AgenticSearch, SearchOutcome
+from agent.amendments import AmendmentNotice, PendingAmendments
 from agent.citations import Citation, find_citations
 from agent.prompts import CITATION_REMINDER, REFUSAL_PREFIX, SYSTEM_PROMPT, user_prompt
 from agent.rewrite import QueryRewriter
@@ -31,6 +32,8 @@ class Answer:
     rejected_text: str | None = None
     # What agentic search did; `usage` and `llm_calls` include its planner calls.
     search: SearchOutcome | None = None
+    # Ids of the pending amendments whose notices were put in the prompt.
+    amendment_ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -63,10 +66,12 @@ class AnswerPipeline:
         top_k: int,
         rewriter: QueryRewriter | None = None,
         agent: AgenticSearch | None = None,
+        amendments: PendingAmendments | None = None,
     ) -> None:
         self.retriever = retriever
         self.rewriter = rewriter
         self.agent = agent
+        self.amendments = amendments
         self._llm = llm
         self.top_k = top_k
 
@@ -121,10 +126,11 @@ class AnswerPipeline:
         self, question: str, articles: list[RetrievedArticle], history: Sequence[ChatMessage]
     ) -> Answer:
         # Earlier turns only give context to the wording; the laws come from this turn's search.
+        notices = self._notices(articles)
         messages = [
             ChatMessage(role="system", content=SYSTEM_PROMPT),
             *history,
-            ChatMessage(role="user", content=user_prompt(question, articles)),
+            ChatMessage(role="user", content=user_prompt(question, articles, notices)),
         ]
         response = await self._llm.complete(messages)
         draft = _draft(response.text, articles)
@@ -149,7 +155,13 @@ class AnswerPipeline:
             llm_calls=calls,
             ungrounded=draft.ungrounded,
             rejected_text=None if draft.acceptable else draft.text,
+            amendment_ids=tuple(notice.amendment_id for notice in notices),
         )
+
+    def _notices(self, articles: Sequence[RetrievedArticle]) -> tuple[AmendmentNotice, ...]:
+        if self.amendments is None:
+            return ()
+        return self.amendments.notices_for(article.article_no for article in articles)
 
     async def _publish(self, answer: Answer, emitter: RunEmitter) -> None:
         # The text is checked for citations first, so it is sent as one delta, not token by token.

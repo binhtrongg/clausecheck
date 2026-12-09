@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 
+from agent.amendments import AmendmentNotice
 from retrieval.search import RetrievedArticle
 
 PROMPT_VERSION = "answer-v1"
@@ -24,6 +25,22 @@ CITATION_REMINDER = (
 )
 
 
-def user_prompt(question: str, articles: Sequence[RetrievedArticle]) -> str:
+AMENDMENT_HEADER = (
+    "Sửa đổi sắp có hiệu lực hoặc chưa được cập nhật vào căn cứ trên. Đây là thông tin bổ sung, "
+    "không phải điều luật hiện hành nên không trích dẫn bằng [Điều N]. Nếu liên quan đến câu hỏi, "
+    "nói rõ quy định có thể thay đổi, nêu số hiệu luật và ngày hiệu lực, và giữ nguyên lời "
+    "cảnh báo về độ tin cậy của thông tin."
+)
+
+
+def user_prompt(
+    question: str,
+    articles: Sequence[RetrievedArticle],
+    notices: Sequence[AmendmentNotice] = (),
+) -> str:
     context = "\n\n".join(chunk.text for article in articles for chunk in article.chunks)
-    return f"Căn cứ:\n{context}\n\nCâu hỏi: {question}"
+    prompt = f"Căn cứ:\n{context}"
+    if notices:
+        lines = "\n".join(f"- {notice.text}" for notice in notices)
+        prompt += f"\n\n{AMENDMENT_HEADER}\n{lines}"
+    return f"{prompt}\n\nCâu hỏi: {question}"

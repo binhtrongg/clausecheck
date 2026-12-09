@@ -89,7 +89,8 @@ Quy tắc thực thi, kiểm bằng code chứ không tin vào planner:
 
 **Trạng thái đến 09/12/2026:**
 - Đã làm: dense baseline; judge `judge-v2`; agentic search sau cờ `agentic`, **mặc định tắt**, cấu hình mặc định `plan-v0` trần 3: `plan` <-> `search_law`/`get_article` (tool calling, tối đa 3 lần gọi), có ngân sách token và thời gian, hết thời gian mà chưa tìm được gì thì tìm dense bằng câu gốc, rồi trả lời như cũ.
-- Chưa làm: planner structured output và thực thi song song ở trên, router theo `intent`, guards (`guard_input`, `guard_output`, che PII), công cụ tính, `check_contract`, `search_attachment`, `pending_amendments`, chế độ `direct` cho file đính kèm.
+- Đã làm (12/2026): `pending_amendments` (`agent/amendments.py`, cờ `pending_amendments`, mặc định tắt): đưa ghi chú "sửa đổi chờ hiệu lực" vào vùng riêng của prompt trả lời khi điều được tìm thấy nằm trong danh sách; chưa đo trên nhóm D.
+- Chưa làm: planner structured output và thực thi song song ở trên, router theo `intent`, guards (`guard_input`, `guard_output`, che PII), công cụ tính, `check_contract`, `search_attachment`, chế độ `direct` cho file đính kèm.
 
 ### 3.4 Ingestion
 - Luật: script chạy một lần (offline), không phải tác vụ nền. Lấy chữ, parse Chương/Mục/Điều/Khoản/Điểm, kiểm tra đủ 220 điều, chunk, nhúng, ghi Qdrant.

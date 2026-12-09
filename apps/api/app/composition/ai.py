@@ -5,11 +5,13 @@ from dataclasses import dataclass
 from adapters.bm25 import BM25Index, syllables
 from adapters.fakes.sparse_index import InMemorySparseIndex
 from agent.agentic import AgenticSearch
+from agent.amendments import PendingAmendments, load_pending
 from agent.answer import AnswerPipeline
 from agent.graph import SearchLimits
 from agent.rewrite import QueryRewriter
 from agent.tools import GetArticleTool, SearchLawTool, Tool
 from app.config import Settings
+from ports.clock import Clock
 from ports.llm_client import ToolLLMClient
 from ports.reranker import Reranker
 from ports.sparse_index import SparseIndex
@@ -92,7 +94,12 @@ class RetrievalParts:
     reranker: Reranker
 
 
-def build_pipeline(settings: Settings, llm: ToolLLMClient, parts: RetrievalParts) -> AnswerPipeline:
+def build_pipeline(
+    settings: Settings, llm: ToolLLMClient, parts: RetrievalParts, clock: Clock
+) -> AnswerPipeline:
+    amendments = None
+    if settings.pending_amendments:
+        amendments = PendingAmendments(load_pending(settings.pending_amendments_file), clock)
     rewriter = None
     if settings.rewrite_mode != "off":
         rewriter = QueryRewriter(llm, settings.rewrite_mode, settings.rewrite_cache_dir)
@@ -102,4 +109,5 @@ def build_pipeline(settings: Settings, llm: ToolLLMClient, parts: RetrievalParts
         top_k=settings.top_k,
         rewriter=rewriter,
         agent=build_agent(settings, llm, parts.dense, parts.catalog),
+        amendments=amendments,
     )
