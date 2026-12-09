@@ -144,4 +144,5 @@ def build_pipeline(
         rewriter=rewriter,
         agent=build_agent(settings, llm, parts.dense, parts.catalog),
         amendments=amendments,
+        stream=settings.streaming,
     )

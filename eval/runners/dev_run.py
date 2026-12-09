@@ -203,7 +203,7 @@ def main() -> None:
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    settings = Settings(rewrite_cache_dir=REWRITE_CACHE_DIR)
+    settings = Settings(rewrite_cache_dir=REWRITE_CACHE_DIR, streaming=False)
     if "fake" in (settings.embedder_provider, settings.generator_provider):
         raise SystemExit("refusing to measure fake adapters: set the real providers")
 

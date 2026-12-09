@@ -155,7 +155,7 @@ async def run_all(settings: Settings) -> None:
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    settings = Settings()
+    settings = Settings(streaming=False)  # eval measures the checked, whole answer
     if settings.generator_provider == "fake":
         raise SystemExit("refusing to measure a fake generator")
     asyncio.run(run_all(settings))

@@ -1,12 +1,37 @@
 """Scripted fake LLM: returns canned replies in order. No network calls."""
 
-from collections.abc import Sequence
+import asyncio
+from collections.abc import AsyncIterator, Sequence
+from dataclasses import dataclass
 
 from ports.errors import PortError
-from ports.llm_client import ChatMessage, LLMResponse, ToolCall, ToolSpec
+from ports.llm_client import (
+    ChatMessage,
+    LLMResponse,
+    StreamEnd,
+    StreamPiece,
+    TextChunk,
+    ToolCall,
+    ToolSpec,
+)
 
-# A reply is a text, or the tool calls the model asks for.
-Reply = str | tuple[ToolCall, ...]
+# Without a script, a text is streamed in pieces this long, so that tests meet cut words.
+DEFAULT_PIECE_CHARS = 5
+
+
+@dataclass(frozen=True)
+class StreamScript:
+    """A reply that streams exactly these pieces, then ends, fails or never ends."""
+
+    chunks: tuple[str, ...]
+    # Raised after the last piece instead of ending the stream.
+    error: PortError | None = None
+    # Awaited after the last piece; a test that never sets it holds the stream open.
+    hold: asyncio.Event | None = None
+
+
+# A reply is a text, or the tool calls the model asks for, or a scripted stream.
+Reply = str | tuple[ToolCall, ...] | StreamScript
 
 
 class ScriptedLLM:
@@ -27,15 +52,44 @@ class ScriptedLLM:
     ) -> LLMResponse:
         return self._next(messages)
 
-    def _next(self, messages: Sequence[ChatMessage]) -> LLMResponse:
+    async def stream(self, messages: Sequence[ChatMessage]) -> AsyncIterator[StreamPiece]:
+        reply = self._pop(messages)
+        if isinstance(reply, tuple):
+            raise PortError("ScriptedLLM: a tool call was scripted where text was expected")
+        script = reply if isinstance(reply, StreamScript) else _pieces(reply)
+        for chunk in script.chunks:
+            yield TextChunk(chunk)
+        if script.hold is not None:
+            await script.hold.wait()
+        if script.error is not None:
+            raise script.error
+        text = "".join(script.chunks)
+        yield StreamEnd(sum(len(m.content.split()) for m in messages), len(text.split()))
+
+    def _pop(self, messages: Sequence[ChatMessage]) -> Reply:
         if not self._replies:
             raise PortError("ScriptedLLM has no replies left")
-        reply = self._replies.pop(0)
         self.requests.append(list(messages))
-        text = reply if isinstance(reply, str) else ""
+        return self._replies.pop(0)
+
+    def _next(self, messages: Sequence[ChatMessage]) -> LLMResponse:
+        reply = self._pop(messages)
+        text = ""
+        calls: tuple[ToolCall, ...] = ()
+        if isinstance(reply, str):
+            text = reply
+        elif isinstance(reply, StreamScript):
+            text = "".join(reply.chunks)
+        else:
+            calls = reply
         return LLMResponse(
             text=text,
-            tool_calls=() if isinstance(reply, str) else reply,
+            tool_calls=calls,
             input_tokens=sum(len(m.content.split()) for m in messages),
             output_tokens=len(text.split()),
         )
+
+
+def _pieces(text: str) -> StreamScript:
+    size = DEFAULT_PIECE_CHARS
+    return StreamScript(tuple(text[i : i + size] for i in range(0, len(text), size)))

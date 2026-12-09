@@ -240,7 +240,7 @@ def main() -> None:
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    settings = Settings()
+    settings = Settings(streaming=False)  # eval measures the checked, whole answer
     if "fake" in (settings.embedder_provider, settings.generator_provider):
         raise SystemExit("refusing to measure fake adapters: set the real providers")
     asyncio.run(run(_build(settings, args), args.run))

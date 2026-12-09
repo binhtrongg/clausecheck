@@ -1,6 +1,7 @@
 """Shared HTTP client of the providers: timeout and bounded retry."""
 
 import asyncio
+from collections.abc import AsyncIterator
 
 import httpx
 from pydantic import BaseModel, ValidationError
@@ -47,3 +48,20 @@ class ProviderHttp:
             if response.status_code not in RETRYABLE_STATUS:
                 break
         raise PortError(f"provider request failed: {failure}")
+
+    async def stream_lines(self, url: str, body: BaseModel) -> AsyncIterator[str]:
+        """The lines of a streamed reply. Not retried: once text has gone out, a retry would
+        repeat it, so a break is reported and the caller decides."""
+        payload = body.model_dump(exclude_none=True)
+        try:
+            async with self._client.stream("POST", url, json=payload) as response:
+                if not response.is_success:
+                    detail = (await response.aread()).decode("utf-8", errors="replace")
+                    raise PortError(
+                        f"provider request failed: HTTP {response.status_code}: "
+                        f"{detail[:ERROR_BODY_CHARS]}"
+                    )
+                async for line in response.aiter_lines():
+                    yield line
+        except httpx.TransportError as exc:
+            raise PortError(f"provider stream broke: {type(exc).__name__}") from exc
