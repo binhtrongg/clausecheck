@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import get_args
 
 from pydantic import TypeAdapter
-from sqlalchemy import delete, select, tuple_, update
+from sqlalchemy import ColumnElement, delete, or_, select, tuple_, update
 
 from adapters.postgres.engine import Sessions
 from adapters.postgres.models import ConversationRow, MessageRow
@@ -32,6 +32,7 @@ def _conversation(row: ConversationRow) -> ConversationRecord:
         expires_at=row.expires_at,
         preview=row.preview,
         active_run_id=row.active_run_id,
+        locked_until=row.locked_until,
     )
 
 
@@ -48,6 +49,11 @@ def _message(row: MessageRow) -> MessageRecord:
     )
 
 
+def _free(now: datetime) -> ColumnElement[bool]:
+    """No run holds the conversation, or the hold has lapsed."""
+    return or_(ConversationRow.active_run_id.is_(None), ConversationRow.locked_until <= now)
+
+
 class PostgresConversationRepository:
     def __init__(self, sessions: Sessions) -> None:
         self._sessions = sessions
@@ -57,6 +63,7 @@ class PostgresConversationRepository:
             id=conversation.id,
             subject_id=conversation.subject_id,
             active_run_id=conversation.active_run_id,
+            locked_until=conversation.locked_until,
             created_at=conversation.created_at,
             updated_at=conversation.updated_at,
             expires_at=conversation.expires_at,
@@ -119,11 +126,13 @@ class PostgresConversationRepository:
         async with self._sessions() as session:
             return [_message(row) for row in (await session.execute(query)).scalars()]
 
-    async def claim(self, conversation_id: str, run_id: str) -> bool:
+    async def claim(
+        self, conversation_id: str, run_id: str, now: datetime, until: datetime
+    ) -> bool:
         statement = (
             update(ConversationRow)
-            .where(ConversationRow.id == conversation_id, ConversationRow.active_run_id.is_(None))
-            .values(active_run_id=run_id)
+            .where(ConversationRow.id == conversation_id, _free(now))
+            .values(active_run_id=run_id, locked_until=until)
             .returning(ConversationRow.id)
         )
         async with self._sessions.begin() as session:
@@ -133,22 +142,24 @@ class PostgresConversationRepository:
         statement = (
             update(ConversationRow)
             .where(ConversationRow.id == conversation_id, ConversationRow.active_run_id == run_id)
-            .values(active_run_id=None)
+            .values(active_run_id=None, locked_until=None)
         )
         async with self._sessions.begin() as session:
             await session.execute(statement)
 
     async def release_all(self) -> None:
         async with self._sessions.begin() as session:
-            await session.execute(update(ConversationRow).values(active_run_id=None))
+            await session.execute(
+                update(ConversationRow).values(active_run_id=None, locked_until=None)
+            )
 
-    async def delete(self, conversation_id: str, subject_id: str) -> bool:
+    async def delete(self, conversation_id: str, subject_id: str, now: datetime) -> bool:
         statement = (
             delete(ConversationRow)
             .where(
                 ConversationRow.id == conversation_id,
                 ConversationRow.subject_id == subject_id,
-                ConversationRow.active_run_id.is_(None),
+                _free(now),
             )
             .returning(ConversationRow.id)
         )

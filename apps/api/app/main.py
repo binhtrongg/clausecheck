@@ -23,6 +23,8 @@ from app.config import Settings
 from app.conversation.cleanup import run_cleanup
 from app.conversation.router import conversation_router
 from app.feedback.router import feedback_router
+from app.health.router import health_router
+from app.health.service import HealthService
 from app.http.errors import register_error_handlers
 from app.http.logging import configure_logging
 from app.http.origin import OriginMiddleware
@@ -78,20 +80,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     parts = (container.repositories.users, quota, secret)
     auth = build_auth(settings, container.clock, container.identity, parts)
     app.include_router(auth.router)
-    chat = chat_service(container, quota, conversations)
+    chat = chat_service(container, quota, conversations, settings.run_max_seconds)
     app.include_router(chat_router(chat, auth.current_subject))
     app.include_router(conversation_router(conversations, auth.current_subject))
     app.include_router(feedback_router(feedback_service(container), auth.current_subject))
+    health = HealthService(container.readiness, settings.ready_timeout_s)
+    app.include_router(health_router(health))
     register_error_handlers(app)
     # The last one added is the outermost: ids and logs cover refused requests too.
     app.add_middleware(RateLimitMiddleware, rules=_rate_rules(settings))
     app.add_middleware(OriginMiddleware, allowed_origins=settings.allowed_origins)
     app.add_middleware(RequestContextMiddleware)
-
-    @app.get("/health")
-    async def health() -> dict[str, str]:
-        # Dependency checks (Qdrant, Postgres, LLM) are added with their adapters.
-        return {"status": "ok"}
 
     return app
 

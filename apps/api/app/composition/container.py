@@ -20,6 +20,7 @@ from ports.event_sink import StreamingEventSink
 from ports.file_store import FileStore
 from ports.identity_provider import IdentityProvider
 from ports.llm_client import ToolLLMClient
+from ports.readiness import ReadinessProbe
 from ports.reranker import Reranker
 from ports.sparse_index import SparseIndex
 from ports.vector_store import VectorStore
@@ -45,6 +46,7 @@ class Container:
     meter: UsageMeter
     repositories: Repositories
     identity: IdentityProvider
+    readiness: tuple[ReadinessProbe, ...]
 
 
 def api_caps(settings: Settings) -> Caps:
@@ -66,7 +68,8 @@ def build_container(
     # A server keeps its daily totals in the database, so it passes persist_ledger=False.
     meter = UsageMeter(clock, caps, settings.usage_ledger_file if persist_ledger else None)
     embedder = build_embedder(settings, meter)
-    vector_store = build_vector_store(settings)
+    vector_store, vector_probes = build_vector_store(settings)
+    repositories = build_repositories(settings)
     llm = build_llm(settings, meter, clock)
     catalog = ChunkCatalog.load(settings.chunks_file)
     collection = collection_name(settings.collection_prefix, embedder)
@@ -90,6 +93,7 @@ def build_container(
         collection=collection,
         pipeline=build_pipeline(settings, llm, parts),
         meter=meter,
-        repositories=build_repositories(settings),
+        repositories=repositories,
+        readiness=(*repositories.probes, *vector_probes),
         identity=build_identity_provider(settings, clock),
     )

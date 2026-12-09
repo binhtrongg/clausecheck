@@ -44,6 +44,8 @@ class ConversationRecord:
     # The start of the first question, shown in lists.
     preview: str = ""
     active_run_id: str | None = None
+    # The lock lapses by itself at this time, so a run that vanished cannot block for ever.
+    locked_until: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -73,8 +75,10 @@ class ConversationRepository(Protocol):
         """In the order they were added."""
         ...
 
-    async def claim(self, conversation_id: str, run_id: str) -> bool:
-        """Take the run lock; False if another run holds it."""
+    async def claim(
+        self, conversation_id: str, run_id: str, now: datetime, until: datetime
+    ) -> bool:
+        """Take the run lock until `until`; False if another run holds it and it has not lapsed."""
         ...
 
     async def release(self, conversation_id: str, run_id: str) -> None: ...
@@ -83,8 +87,8 @@ class ConversationRepository(Protocol):
         """Drop every lock, at startup."""
         ...
 
-    async def delete(self, conversation_id: str, subject_id: str) -> bool:
-        """False if it is missing, someone else's, or has a run in progress."""
+    async def delete(self, conversation_id: str, subject_id: str, now: datetime) -> bool:
+        """False if it is missing, someone else's, or has a run whose lock has not lapsed."""
         ...
 
     async def delete_expired(self, now: datetime) -> int: ...

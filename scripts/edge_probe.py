@@ -4,6 +4,7 @@ Standard library only, so that it runs in the API image. Usage (stdin is this fi
     python - health URL
     python - login URL FORWARDED_FOR     (prints the status of GET /api/auth/google/login)
     python - stream URL                  (prints when each event of a slow SSE run arrived)
+    python - ready URL                   (prints the status and body of GET /health/ready)
     python - page URL                    (prints the status and whether the web app is served)
 """
 
@@ -42,6 +43,14 @@ def login(url: str, forwarded_for: str) -> None:
     print(_status(request))
 
 
+def ready(url: str) -> None:
+    try:
+        with urllib.request.urlopen(url, timeout=TIMEOUT_S) as response:  # noqa: S310
+            print(response.status, response.read().decode())
+    except urllib.error.HTTPError as error:
+        print(error.code, error.read().decode())
+
+
 def page(url: str) -> None:
     with urllib.request.urlopen(url, timeout=TIMEOUT_S) as response:  # noqa: S310  # fixed http URL
         print(response.status, 'id="root"' in response.read().decode())
@@ -61,4 +70,11 @@ def stream(url: str) -> None:
 
 if __name__ == "__main__":
     command, *arguments = sys.argv[1:]
-    {"health": health, "login": login, "stream": stream, "page": page}[command](*arguments)
+    commands = {
+        "health": health,
+        "login": login,
+        "stream": stream,
+        "page": page,
+        "ready": ready,
+    }
+    commands[command](*arguments)

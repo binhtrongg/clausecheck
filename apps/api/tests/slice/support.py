@@ -51,6 +51,7 @@ async def build_pipeline(
     return AnswerPipeline(retriever, ScriptedLLM(replies), top_k=2)
 
 
+RUN_MAX_SECONDS = 30.0
 GUEST = Subject("g_test", "guest")
 CALLER = Caller(GUEST, "203.0.113.7")
 
@@ -67,7 +68,9 @@ def conversations_for(container: Container) -> ConversationService:
 
 
 def chat_for(container: Container, quota: QuotaService | None = None) -> ChatService:
-    return chat_service(container, quota or quota_service(), conversations_for(container))
+    return chat_service(
+        container, quota or quota_service(), conversations_for(container), RUN_MAX_SECONDS
+    )
 
 
 async def open_stream(

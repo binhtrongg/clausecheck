@@ -9,6 +9,23 @@ MAX_QUESTION_CHARS = 4000
 MAX_DOCUMENTS = 5
 MAX_FEEDBACK_NOTE_CHARS = 500
 
+CheckResult = Literal["ok", "failed", "timeout"]
+
+
+class Alive(BaseModel):
+    """GET /health: the process is running. Nothing else is checked."""
+
+    status: Literal["ok"]
+
+
+class Ready(BaseModel):
+    """GET /health/ready: 200 when every dependency answered, else 503 with the same body."""
+
+    status: Literal["ok", "unavailable"]
+    # One entry per dependency (postgres, qdrant), never the LLM or any paid service.
+    checks: dict[str, CheckResult]
+
+
 RETRY_AFTER_HEADER = "Retry-After"
 # Every 429 carries this header: whole seconds after which the same request may succeed.
 RETRY_AFTER_DESCRIPTION = "Seconds to wait before trying again"

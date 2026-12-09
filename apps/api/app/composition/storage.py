@@ -18,6 +18,8 @@ from adapters.postgres.conversations import PostgresConversationRepository
 from adapters.postgres.daily_cost import PostgresDailyCostRepository
 from adapters.postgres.documents import PostgresDocumentRepository
 from adapters.postgres.engine import create_engine, create_sessions, database_url
+from adapters.postgres.readiness import PostgresProbe
+from adapters.qdrant_readiness import QdrantProbe
 from adapters.qdrant_store import QdrantVectorStore
 from app.config import Settings
 from ports.conversation_repository import ConversationRepository
@@ -25,6 +27,7 @@ from ports.daily_cost import DailyCostRepository
 from ports.document_repository import DocumentRepository
 from ports.feedback_repository import FeedbackRepository
 from ports.quota_repository import QuotaRepository
+from ports.readiness import ReadinessProbe
 from ports.run_log import RunLog
 from ports.user_repository import UserRepository
 from ports.vector_store import VectorStore
@@ -39,6 +42,7 @@ class Repositories:
     documents: DocumentRepository
     conversations: ConversationRepository
     daily_cost: DailyCostRepository
+    probes: tuple[ReadinessProbe, ...]
     close: Callable[[], Awaitable[None]]
 
 
@@ -46,10 +50,12 @@ async def _nothing_to_close() -> None:
     return None
 
 
-def build_vector_store(settings: Settings) -> VectorStore:
+def build_vector_store(settings: Settings) -> tuple[VectorStore, tuple[ReadinessProbe, ...]]:
+    """The store, and what to ask to know that it is reachable (nothing for the memory one)."""
     if settings.vector_store == "memory":
-        return InMemoryVectorStore()
-    return QdrantVectorStore(AsyncQdrantClient(url=settings.qdrant_url))
+        return InMemoryVectorStore(), ()
+    client = AsyncQdrantClient(url=settings.qdrant_url)
+    return QdrantVectorStore(client), (QdrantProbe(client),)
 
 
 def postgres_url(settings: Settings) -> URL:
@@ -75,6 +81,7 @@ def build_repositories(settings: Settings) -> Repositories:
             documents=InMemoryDocumentRepository(),
             conversations=InMemoryConversationRepository(),
             daily_cost=InMemoryDailyCostRepository(),
+            probes=(),
             close=_nothing_to_close,
         )
     engine = create_engine(postgres_url(settings))
@@ -87,5 +94,6 @@ def build_repositories(settings: Settings) -> Repositories:
         documents=PostgresDocumentRepository(sessions),
         conversations=PostgresConversationRepository(sessions),
         daily_cost=PostgresDailyCostRepository(sessions),
+        probes=(PostgresProbe(sessions),),
         close=engine.dispose,
     )
