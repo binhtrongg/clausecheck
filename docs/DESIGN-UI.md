@@ -1,14 +1,18 @@
 # Hướng giao diện Đam — bản nền đang chuẩn bị
 
-Giao diện tra cứu lấy cảm hứng từ giấy và mực: nền ấm, xanh mòng két trầm và vàng đánh dấu điều luật. Ưu tiên vùng đọc, chữ rõ ràng, điều khiển dễ chạm và thông tin trạng thái có chữ đi kèm. Bảng màu và thang đo nằm trong `apps/web/src/design-tokens.css`; giao diện chính chưa được chuyển sang hệ token.
+Giao diện tra cứu lấy cảm hứng từ giấy và mực: nền ấm, xanh mòng két trầm và vàng đánh dấu điều luật. Ưu tiên vùng đọc, chữ rõ ràng, điều khiển dễ chạm và thông tin trạng thái có chữ đi kèm. Bảng màu và thang đo nằm trong `apps/web/src/design-tokens.css`; việc chuyển toàn bộ giao diện sang token còn được hoàn tất ở PR 2.
 
-- Font: Noto Sans Variable (gói tại chỗ `@fontsource-variable/noto-sans` 5.3.1), hiện dùng trong trang xem trước.
+- Font: Noto Sans Variable (gói tại chỗ `@fontsource-variable/noto-sans` 5.3.1), cùng một họ chữ cho hai tập con Latin (35.820 byte, preload) và tiếng Việt (14.456 byte), phân biệt bằng `unicode-range`. Không tải font từ mạng ngoài.
 - Cỡ chữ: 14, 16, 20, 32 px; nội dung dài 16 px, dòng cao 1,65, rộng tối đa 70 ký tự.
 - Khoảng cách: 4, 8, 12, 16, 24, 32 px. Bo góc: 6, 12, 16 px.
 - Chuyển động: 120 ms và 220 ms; đường cong `cubic-bezier(0.2, 0, 0, 1)`.
 - `border` là đường trang trí nhạt; `border-strong` và `input` dùng cho viền điều khiển. Trang `/dev/tokens` chỉ tồn tại trong dev.
 - Citation giữ vàng kiểu bút đánh dấu; warning dùng hổ phách riêng, thêm biểu tượng và viền trái. Bước đang chạy có chấm và viền `primary` để phân biệt với các bề mặt secondary/accent gần màu. Bước đã xong và success cố ý dùng cùng cặp màu, nhưng giữ tên ngữ nghĩa riêng để có thể thay đổi độc lập khi dùng trong các ngữ cảnh khác nhau; cả hai đều cần nhãn hoặc biểu tượng.
 - Nút xóa dùng cặp `destructive` / `destructive-foreground` ở cả hai chế độ; foreground là màu chữ trên nền destructive, kể cả ở chế độ tối.
+
+Kích thước build tham khảo (gzip): `main` JS 78,31 kB, CSS 1,57 kB; sau khi tích hợp Message và Streamdown: JS khởi đầu 79,87 kB, CSS 4,83 kB, chunk Markdown tải lười 168,54 kB (các chunk nhỏ khác khoảng 0,45 kB). Tổng JS khi tải hết khoảng 248,86 kB; font không tính trong các số này.
+
+Tiêu chí PR 2: đổi riêng `design-tokens.css`, chụp màn hình chat thật ở hai chế độ và xác nhận không còn vùng nào giữ màu cũ; sau đó khôi phục token. Việc kiểm tra trang preview không thay thế kiểm tra này.
 
 Đối chiếu các cặp token bằng `node apps/web/scripts/check-contrast.mjs`. Ngưỡng là 4,5:1 cho chữ và 3:1 cho thành phần giao diện. Bảng này chỉ kiểm tra các cặp được khai báo, không thay thế kiểm tra toàn bộ giao diện sau khi triển khai.
 

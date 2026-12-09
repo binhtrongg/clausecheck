@@ -6,6 +6,7 @@ import { CitationList } from "./CitationList";
 import { FeedbackBar } from "./FeedbackBar";
 import { Timeline } from "./Timeline";
 import { TurnProblem } from "./TurnProblem";
+import { Message, MessageContent } from "./ui/message";
 
 interface Props {
   turn: Turn;
@@ -36,15 +37,15 @@ export function TurnView({ turn, isLast, canRetry, onRetry, onOpenCitation }: Pr
         {run.status === "running" ? "Đang trả lời…" : ""}
         {run.status === "complete" ? "Đã trả lời xong." : ""}
       </p>
-      <div className="bubble bubble-assistant" aria-busy={run.status === "running"}>
+      <Message><MessageContent className="bubble bubble-assistant" aria-busy={run.status === "running"}>
         <Timeline run={run} />
         {text !== "" && (
-          <AnswerText text={text} citations={cited} onOpenCitation={onOpenCitation} />
+          <AnswerText text={text} citations={cited} onOpenCitation={onOpenCitation} streaming={run.status === "running"} />
         )}
         <CitationList citations={cited} onOpenCitation={onOpenCitation} />
         <TurnProblem turn={turn} isLast={isLast} canRetry={canRetry} onRetry={onRetry} />
         {runId !== null && canRate(turn) && <FeedbackBar runId={runId} />}
-      </div>
+      </MessageContent></Message>
     </article>
   );
 }
