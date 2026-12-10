@@ -22,7 +22,7 @@ export function answerText(state: RunState): string {
 
 /**
  * Citation blocks in order, without repeats of the same article and clause. A citation the
- * server could not verify is left out, so its marker stays plain text.
+ * server could not verify is left out; `unverifiedArticles` lists those.
  */
 export function citations(state: RunState): Citation[] {
   const seen = new Set<string>();
@@ -36,6 +36,14 @@ export function citations(state: RunState): Citation[] {
     result.push({ law_id, article_no, clause_no });
   }
   return result;
+}
+
+/** Articles the answer cites that the server says it never looked up. */
+export function unverifiedArticles(state: RunState): Set<number> {
+  const numbers = orderedBlocks(state).flatMap((block) =>
+    block.spec.type === "citation" && block.spec.unverified === true ? [block.spec.article_no] : [],
+  );
+  return new Set(numbers);
 }
 
 /** Mirrors Message.status so a live run and a stored message are shown alike. */

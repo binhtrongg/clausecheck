@@ -1,38 +1,31 @@
-import { Children, createContext, useContext, useMemo, type ComponentProps } from "react";
+import { createContext, useContext, useMemo } from "react";
 import { Streamdown, defaultRehypePlugins, type Components, type ExtraProps } from "streamdown";
-import type { Citation } from "../api/types";
+import type { CitationSources } from "../chat/citationSources";
 import { CitedText, type OpenCitation } from "./Citation";
+import { MARKER_TAG, rehypeCitations } from "./rehypeCitations";
 
-const safePlugins = [defaultRehypePlugins.sanitize, defaultRehypePlugins.harden];
+// Citations go last: their element is ours and would not survive the sanitizer.
+const plugins = [defaultRehypePlugins.sanitize, defaultRehypePlugins.harden, rehypeCitations];
 const isSafeUrl = (url: string) => /^(https?:|mailto:)/i.test(url);
 
 interface Props {
   text: string;
   streaming?: boolean;
-  citations: readonly Citation[];
+  sources: CitationSources;
   onOpenCitation: OpenCitation;
 }
 
-type CitationSource = Pick<Props, "citations" | "onOpenCitation">;
+type CitationSource = Pick<Props, "sources" | "onOpenCitation">;
 
 const CitationContext = createContext<CitationSource>({
-  citations: [],
+  sources: { citations: [], unverified: new Set(), phase: "stopped" },
   onOpenCitation: () => undefined,
 });
 
-function CitedParagraph({ children }: ComponentProps<"p"> & ExtraProps) {
-  const { citations, onOpenCitation } = useContext(CitationContext);
-  return (
-    <p>
-      {Children.map(children, (child) =>
-        typeof child === "string" ? (
-          <CitedText text={child} citations={citations} onOpenCitation={onOpenCitation} />
-        ) : (
-          child
-        ),
-      )}
-    </p>
-  );
+// The element holds exactly one text child: the marker as written.
+function MarkdownMarker({ children }: Record<string, unknown> & ExtraProps) {
+  const { sources, onOpenCitation } = useContext(CitationContext);
+  return <CitedText text={String(children)} sources={sources} onOpenCitation={onOpenCitation} />;
 }
 
 // Must stay one constant object: React remounts everything under a component whose identity
@@ -48,18 +41,18 @@ const components: Components = {
       {children}
     </a>
   ),
-  p: CitedParagraph,
+  [MARKER_TAG]: MarkdownMarker,
 };
 
 /** Presentation only; never allow answer HTML or remote images into the document. */
-export function MessageMarkdown({ text, streaming = false, citations, onOpenCitation }: Props) {
-  const source = useMemo(() => ({ citations, onOpenCitation }), [citations, onOpenCitation]);
+export function MessageMarkdown({ text, streaming = false, sources, onOpenCitation }: Props) {
+  const source = useMemo(() => ({ sources, onOpenCitation }), [sources, onOpenCitation]);
 
   return (
     <CitationContext value={source}>
       <Streamdown
         skipHtml
-        rehypePlugins={safePlugins}
+        rehypePlugins={plugins}
         disallowedElements={["img"]}
         components={components}
         isAnimating={streaming}

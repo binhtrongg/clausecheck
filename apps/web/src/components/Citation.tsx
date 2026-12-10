@@ -1,6 +1,8 @@
 import { useContext } from "react";
+import { TriangleAlertIcon } from "lucide-react";
 import type { Citation } from "../api/types";
-import { splitCitationMarkers } from "../chat/citationMarkers";
+import { splitCitationMarkers, type MarkerRef } from "../chat/citationMarkers";
+import { refLabel, resolveRef, type CitationSources, type RefState } from "../chat/citationSources";
 import { CitationScope } from "./citationScope";
 import { Button } from "@/components/ui/button";
 
@@ -9,51 +11,111 @@ export function citationLabel(citation: Citation): string {
   return `Điều ${citation.article_no}${clause}`;
 }
 
-export type OpenCitation = (citation: Citation, origin?: string) => void;
+export interface ChipOrigin {
+  /** The chip that was used. */
+  element: HTMLElement;
+  /** Finds a stand-in when that element has been replaced, e.g. once Markdown has loaded. */
+  key: string;
+}
+
+export type OpenCitation = (citation: Citation, origin?: ChipOrigin) => void;
+
+const CHIP_SHAPE = "mx-0.5 h-6 rounded-full px-2 text-[13px] font-medium";
+const UNVERIFIED_HINT = "Điều này chưa được tra cứu";
 
 interface ChipProps {
   citation: Citation;
   onOpen: OpenCitation;
+  label?: string;
 }
 
 /** A tappable reference to one article; opens its original wording. */
-export function CitationChip({ citation, onOpen }: ChipProps) {
+export function CitationChip({ citation, onOpen, label = citationLabel(citation) }: ChipProps) {
   const { turnId, registerChip } = useContext(CitationScope);
-  const key = `${turnId}/${citationLabel(citation)}`;
+  const key = `${turnId}/${label}`;
   return (
     <Button
       ref={(element) => registerChip(key, element)}
       type="button"
       variant="ghost"
-      className="mx-1 h-6 rounded-full bg-primary/10 px-2 text-[13px] font-medium text-primary hover:bg-primary/15 hover:text-primary"
-      onClick={() => onOpen(citation, key)}
+      className={`${CHIP_SHAPE} bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary`}
+      onClick={(event) => onOpen(citation, { element: event.currentTarget, key })}
     >
-      {citationLabel(citation)}
+      {label}
     </Button>
   );
 }
 
-interface TextProps {
-  text: string;
-  citations: readonly Citation[];
+function Reference({
+  state,
+  label,
+  onOpen,
+}: {
+  state: RefState;
+  label: string;
+  onOpen: OpenCitation;
+}) {
+  switch (state.kind) {
+    case "verified":
+      return <CitationChip citation={state.citation} label={label} onOpen={onOpen} />;
+    case "pending":
+      // The same shape as a chip, so nothing jumps when the citation block arrives.
+      return (
+        <span
+          data-citation="pending"
+          className={`${CHIP_SHAPE} inline-flex items-center bg-muted text-muted-foreground`}
+        >
+          {label}
+        </span>
+      );
+    case "unverified":
+      return (
+        <span data-citation="unverified" title={UNVERIFIED_HINT} className="mx-0.5">
+          {label}
+          <TriangleAlertIcon aria-hidden className="ml-0.5 inline size-3.5 text-amber-600" />
+          <span className="sr-only"> ({UNVERIFIED_HINT.toLowerCase()})</span>
+        </span>
+      );
+    case "unchecked":
+      return <span data-citation="unchecked">{label}</span>;
+  }
+}
+
+interface MarkerProps {
+  refs: readonly MarkerRef[];
+  sources: CitationSources;
   onOpenCitation: OpenCitation;
 }
 
-/** Plain text in which every "[Điều N]" marker of a known citation becomes a chip. */
-export function CitedText({ text, citations, onOpenCitation }: TextProps) {
-  // The same article can be cited twice in one text, so the key counts occurrences.
-  const seen = new Map<string, number>();
-  return splitCitationMarkers(text, citations).map((segment) => {
-    if (segment.kind === "text") return segment.text;
-    const label = citationLabel(segment.citation);
-    const occurrence = (seen.get(label) ?? 0) + 1;
-    seen.set(label, occurrence);
-    return (
-      <CitationChip
-        key={`${label}#${occurrence}`}
-        citation={segment.citation}
-        onOpen={onOpenCitation}
+function CitationMarker({ refs, sources, onOpenCitation }: MarkerProps) {
+  return refs.map((ref, index) => (
+    <Reference
+      key={`${index}/${refLabel(ref)}`}
+      state={resolveRef(ref, refs.length === 1, sources)}
+      label={refLabel(ref)}
+      onOpen={onOpenCitation}
+    />
+  ));
+}
+
+interface TextProps {
+  text: string;
+  sources: CitationSources;
+  onOpenCitation: OpenCitation;
+}
+
+/** Plain text in which every "[Điều …]" marker is shown as a citation. */
+export function CitedText({ text, sources, onOpenCitation }: TextProps) {
+  return splitCitationMarkers(text).map((segment, index) =>
+    segment.kind === "text" ? (
+      segment.text
+    ) : (
+      <CitationMarker
+        key={index}
+        refs={segment.refs}
+        sources={sources}
+        onOpenCitation={onOpenCitation}
       />
-    );
-  });
+    ),
+  );
 }
