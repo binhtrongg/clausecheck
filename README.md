@@ -47,7 +47,7 @@ Rồi chạy lại hai lệnh `up` và `index` ở trên. Bước `index` là b�
 
 Đăng nhập lúc này vẫn là giả. Để dùng đăng nhập thật, đặt `CLAUSECHECK_AUTH_PROVIDER=google` cùng các biến Google và JWT trong `.env.example`. **Đừng mở bản đăng nhập giả ra internet.** Nếu chạy trên máy chủ, đặt `SITE_ADDRESS` là tên miền của bạn.
 
-`shipping_v2` là `shipping` thêm ba flag: đặt tên cho trợ lý, không tra cứu với câu xã giao hoặc lạc đề, và đưa ngữ cảnh hội thoại vào câu hỏi nối tiếp. Nếu bạn không đặt gì, Compose dùng profile này. Có điều **`shipping_v2` chưa được đo**, các số bên dưới là của `shipping`.
+`shipping_v2` là `shipping` thêm vài thay đổi, mỗi cái sau một flag: đặt tên cho trợ lý, không tra cứu với câu xã giao hoặc lạc đề, đưa ngữ cảnh hội thoại vào câu hỏi nối tiếp, lấy thêm điều được dẫn tới, tối đa 4 lần tìm thay vì 3, nói rõ khi hết lượt tìm, và đánh dấu trích dẫn chưa được xác minh. Nếu bạn không đặt gì, Compose dùng profile này. Có điều **`shipping_v2` chưa được đo**, các số bên dưới là của `shipping`.
 
 ## Kết quả đo
 
@@ -121,6 +121,7 @@ Các số dưới đây đo trên dev. Nhãn dev chưa được duyệt và mẫ
 | Planner một lượt | soft score 0.759, `behavior_ok` 27/28, 2.17 USD/1000 câu; agentic loop: 0.868, 28/28, 3.81 | 28 câu, một lượt; planner không gọi tool tính toán ở 6 câu nhóm B | đã thử, chưa bật |
 | Tắt reasoning ở bước chọn tool | `behavior_ok` 26/28 so với 28/28; chữ đầu tiên p50 7.6 so với 9.7 giây | 28 câu, một lượt | đã thử, chưa bật |
 | `offtopic_skip`, `followup_context` | mới thử tay | dev không có câu nào có lịch sử hội thoại | bật trong `shipping_v2`, chưa đo đầy đủ |
+| `xref_expand`, `max_search_calls=4`, `limit_notice`, `flag_unverified`, persona bổ sung | chưa đo | chỉ kiểm bằng test với model giả, chưa chạy với model thật | bật trong `shipping_v2` |
 
 Một số phần đã thiết kế nhưng chưa xây, và chưa chốt sẽ làm hay bỏ: `check_contract` (đối chiếu hợp đồng với luật), `search_attachment` và chế độ `rag` cho file dài, `guard_output`, web search, Langfuse.
 

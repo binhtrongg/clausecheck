@@ -13,7 +13,7 @@ cd apps/web && pnpm install && pnpm typecheck && pnpm lint && pnpm test
 
 ## Profile và flag
 
-`CLAUSECHECK_PROFILE=shipping` bật: agentic loop (`plan-v0`, tối đa 3 lần tìm, 2 lần tính), tool tính toán, ghi chú luật chờ hiệu lực, guard đầu vào, che PII, streaming, đặt tên hội thoại. Tắt: planner, rerank, hybrid, rewrite. `shipping_v2` xem [DESIGN](DESIGN.md) mục 3.3. Không chọn profile thì các tầng agentic đều tắt. Docker Compose dùng `shipping_v2` khi không đặt gì; chạy ngoài Docker thì tự đặt biến này.
+`CLAUSECHECK_PROFILE=shipping` bật: agentic loop (`plan-v0`, tối đa 3 lần tìm, 2 lần tính), tool tính toán, ghi chú luật chờ hiệu lực, guard đầu vào, che PII, streaming, đặt tên hội thoại. Tắt: planner, rerank, hybrid, rewrite. `shipping_v2` xem [DESIGN](DESIGN.md) mục 3.3. Đồ thị dẫn chiếu giữa các điều kiểm bằng `uv run python -m ingestion.check.xref` (trong `apps/api`, chạy offline). Không chọn profile thì các tầng agentic đều tắt. Docker Compose dùng `shipping_v2` khi không đặt gì; chạy ngoài Docker thì tự đặt biến này.
 
 Mỗi flag đặt riêng bằng `CLAUSECHECK_<TÊN>` và luôn thắng profile, ví dụ `CLAUSECHECK_PLANNER=true` hoặc `CLAUSECHECK_AUTO_TITLE=false`. Nhà cung cấp chọn theo từng thành phần trong `.env` (xem `.env.example`).
 
