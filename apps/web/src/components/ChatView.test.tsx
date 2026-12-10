@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderApp } from "../testSupport/renderApp";
@@ -10,6 +10,7 @@ import {
   stubApi,
   type Routes,
 } from "../testSupport/mockApi";
+import { fixtureText } from "../testSupport/fixtures";
 
 async function ask(question: string, routes: Routes) {
   const fetchMock = stubApi(routes);
@@ -31,6 +32,32 @@ describe("chat", () => {
     await userEvent.click(screen.getByRole("button", { name: "Điều 25" }));
     expect(await screen.findByText("Điều 25. Thử việc")).toBeVisible();
     expect(screen.getByRole("complementary")).toBeVisible();
+  });
+
+  it("keeps focus on the citation when the reply ends after the panel closed", async () => {
+    // Everything but the last event arrives; the test decides when the stream ends.
+    const text = fixtureText("answer");
+    const cut = text.lastIndexOf("data:");
+    const encoder = new TextEncoder();
+    let finish = () => {};
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode(text.slice(0, cut)));
+        finish = () => {
+          controller.enqueue(encoder.encode(text.slice(cut)));
+          controller.close();
+        };
+      },
+    });
+    await ask("Thử việc bao lâu?", { "POST /api/chat": () => new Response(body) });
+    await userEvent.click(await screen.findByRole("button", { name: "Điều 25" }));
+    await userEvent.click(screen.getByRole("button", { name: "Đóng panel điều luật" }));
+    expect(screen.getByRole("button", { name: "Điều 25" })).toHaveFocus();
+
+    await act(async () => finish());
+
+    expect(await screen.findByText("Đã trả lời xong.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Điều 25" })).toHaveFocus();
   });
 
   it("sends the conversation id on the next question", async () => {
