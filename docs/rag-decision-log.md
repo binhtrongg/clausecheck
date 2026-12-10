@@ -579,3 +579,5 @@ Theo nhóm (behavior_ok, điểm mềm): A 6/6, 0,778; B 4/4, 0,906; C 7/7, 0,75
 
 - Test thấp hơn dev (điểm mềm 0,745 so với 0,868 của điều kiện A). Số dev đã được báo trước là lạc quan.
 - **Hạn chế đã biết:** `pending_amendments` 0/3 ở nhóm D test, so với 2/2 trên dev. Không sửa trước khi báo cáo. Nếu sửa về sau thì số test này không còn đo cấu hình mới, và không được dùng tập test để chỉnh.
+
+Bổ sung (sau lần chạy test): đã chấm nốt 5 câu còn lại của lượt B (planner), đủ 28/28: điểm mềm 0,759, `behavior_ok` 27/28, đạt tổng thể 15/28. Điều kiện A trên 28 câu: điểm mềm 0,868, `behavior_ok` 28/28. Quyết định chọn A không đổi.
