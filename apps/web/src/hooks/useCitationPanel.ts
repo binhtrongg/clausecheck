@@ -1,20 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Citation } from "../api/types";
+import type { ChipOrigin } from "../components/Citation";
 
 interface OpenPanel {
   citation: Citation;
-  /** Key of the chip that opened the panel; focus goes back to it on close. */
-  origin: string | undefined;
+  /** The chip that opened the panel; focus goes back to it on close. */
+  origin: ChipOrigin | undefined;
 }
 
 /** Which cited article is open, and returning focus to the chip that opened it. */
 export function useCitationPanel() {
   const [panel, setPanel] = useState<OpenPanel | null>(null);
-  const returnTo = useRef<string | undefined>(undefined);
+  const returnTo = useRef<ChipOrigin | undefined>(undefined);
   // Chips register themselves, so a chip that re-rendered is found by key, not by DOM search.
   const chips = useRef(new Map<string, HTMLElement>());
 
-  const open = useCallback((citation: Citation, origin?: string) => {
+  const open = useCallback((citation: Citation, origin?: ChipOrigin) => {
     setPanel({ citation, origin });
   }, []);
 
@@ -30,7 +31,9 @@ export function useCitationPanel() {
 
   useEffect(() => {
     if (panel !== null || returnTo.current === undefined) return;
-    chips.current.get(returnTo.current)?.focus();
+    const { element, key } = returnTo.current;
+    // The same article can be cited many times, so the used chip wins over the key.
+    (element.isConnected ? element : chips.current.get(key))?.focus();
     returnTo.current = undefined;
   }, [panel]);
 

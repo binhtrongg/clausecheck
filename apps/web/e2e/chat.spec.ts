@@ -170,7 +170,7 @@ test("streams unfinished Markdown, restored text, citations and plain code safel
   const answer = page.locator("[data-slot=answer-text]");
   await expect(answer).toContainText("Căn cứ");
   await expect(answer.locator("[data-streamdown]").first()).toBeAttached();
-  await expect(answer).toContainText("[Điều 36, khoản 2]");
+  await expect(answer).toContainText("Điều 36 · khoản 2");
   await expect(answer).toContainText("0912 345 678");
   await expect(answer).toContainText("const x = 1;");
   await expect(answer).toContainText("graph TD; A-->B");

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
-import { citationsWithoutMarker } from "../chat/citationMarkers";
+import { articlesWithoutMarker, sourcesOf } from "../chat/citationSources";
 import { stepIds } from "../chat/steps";
-import { answerText, citations, outcome } from "../chat/selectors";
+import { answerText, outcome } from "../chat/selectors";
 import { isSaved, turnRunId, type Turn } from "../chat/turns";
 import { useBriefFlag } from "../hooks/useBriefFlag";
 import { AnswerText } from "./AnswerText";
@@ -39,7 +39,7 @@ const DONE_FACE_MS = 4000;
 export function TurnView({ turn, isLast, canRetry, onRetry, onOpenCitation, registerChip }: Props) {
   const { run, stored } = turn;
   const text = stored?.content ?? answerText(run);
-  const cited = stored?.citations ?? citations(run);
+  const sources = sourcesOf(turn);
   const runId = turnRunId(turn);
   const scope = useMemo(() => ({ turnId: turn.id, registerChip }), [turn.id, registerChip]);
   const waiting = run.status === "running" && text === "" && run.rootIds.length === 0;
@@ -77,13 +77,12 @@ export function TurnView({ turn, isLast, canRetry, onRetry, onOpenCitation, regi
           {text !== "" && (
             <AnswerText
               text={text}
-              citations={cited}
+              sources={sources}
               onOpenCitation={onOpenCitation}
-              streaming={run.status === "running"}
             />
           )}
           <CitationList
-            citations={citationsWithoutMarker(text, cited)}
+            articles={articlesWithoutMarker(text, sources.citations)}
             onOpenCitation={onOpenCitation}
           />
           <TurnProblem turn={turn} isLast={isLast} canRetry={canRetry} onRetry={onRetry} />
