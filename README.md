@@ -1,16 +1,19 @@
 # ClauseCheck
 
-Hỏi đáp Bộ luật Lao động 2019 bằng tiếng Việt (văn bản hợp nhất 18/VBHN-VPQH, 12/02/2026), dùng agentic RAG.
-Câu trả lời có trích dẫn điều luật; tính được trợ cấp thôi việc và mất việc, tiền làm thêm giờ, số ngày phép năm.
-Người dùng đã đăng nhập đính kèm được hợp đồng (PDF hoặc ảnh); câu hỏi ngoài phạm vi thì bị từ chối.
-Backend FastAPI, LangGraph, Qdrant, Postgres; frontend React; trả lời qua SSE streaming; có guard đầu vào và che PII.
-Đây là dự án portfolio, **không phải tư vấn pháp lý**. Chính sách dữ liệu của DeepSeek và Cloudflare chưa được đọc kỹ; đừng nhập thông tin cá nhân thật.
+ClauseCheck trả lời câu hỏi về Bộ luật Lao động 2019 bằng tiếng Việt, dựa trên văn bản hợp nhất 18/VBHN-VPQH ngày 12/02/2026. Bên dưới là agentic RAG: agent tự tìm điều luật liên quan rồi trả lời kèm trích dẫn.
 
-> **GIF demo:** chưa có, sẽ thêm sau.
+Ngoài tra cứu, nó tính được trợ cấp thôi việc, trợ cấp mất việc, tiền làm thêm giờ và số ngày phép năm. Đăng nhập rồi thì bạn đính kèm được hợp đồng (PDF hoặc ảnh) để hỏi. Câu nào ngoài phạm vi, nó từ chối.
+
+Backend dùng FastAPI, LangGraph, Qdrant và Postgres, frontend dùng React. Câu trả lời được stream qua SSE, có lớp kiểm tra đầu vào và che thông tin cá nhân (PII).
+
+> [!WARNING]
+> Đây là dự án portfolio, **không phải tư vấn pháp lý**. Mình cũng chưa đọc kỹ chính sách dữ liệu của DeepSeek và Cloudflare, nên đừng nhập thông tin cá nhân thật.
+
+<!-- TODO: thêm GIF demo -->
 
 ## Chạy thử
 
-Cần Docker (Compose v2). Lệnh dưới đây chạy **bản giả**: không gọi API nào, mọi câu trả lời là một đoạn mẫu cố định, chỉ để thử luồng.
+Bạn cần Docker với Compose v2. Các lệnh dưới đây chạy **bản giả**: không gọi API nào, câu hỏi gì cũng nhận cùng một đoạn trả lời mẫu. Bản này chỉ để xem luồng chạy ra sao.
 
 ```bash
 cp .env.example .env    # đổi POSTGRES_PASSWORD trước lần chạy đầu
@@ -18,12 +21,17 @@ docker compose --env-file .env -f deploy/docker-compose.yml up -d --build
 docker compose --env-file .env -f deploy/docker-compose.yml --profile index run --rm index
 ```
 
-Mở <https://localhost>. Caddy cấp chứng chỉ nội bộ nên trình duyệt sẽ cảnh báo. Nút đăng nhập ở bản giả đưa mọi người vào cùng một tài khoản mẫu.
-Dừng: `docker compose --env-file .env -f deploy/docker-compose.yml down` (thêm `-v` để xóa dữ liệu).
+Sau đó mở <https://localhost>. Trình duyệt sẽ cảnh báo vì Caddy dùng chứng chỉ nội bộ. Ở bản giả, ai bấm đăng nhập cũng vào chung một tài khoản mẫu.
+
+Muốn dừng thì chạy lệnh sau, thêm `-v` nếu muốn xóa luôn dữ liệu:
+
+```bash
+docker compose --env-file .env -f deploy/docker-compose.yml down
+```
 
 ## Chạy với model thật
 
-Sửa các dòng sau trong `.env`:
+Sửa các dòng này trong `.env`:
 
 ```bash
 CLAUSECHECK_PROFILE=shipping_v2
@@ -35,17 +43,19 @@ CLAUSECHECK_CLOUDFLARE_ACCOUNT_ID=...
 CLAUSECHECK_CLOUDFLARE_API_TOKEN=...    # token có quyền Workers AI
 ```
 
-Rồi chạy lại hai lệnh `up` và `index` ở trên. Đổi embedder thì phải nạp lại chỉ mục. Từ đây cả `index` lẫn chat đều gọi API tính phí.
+Rồi chạy lại hai lệnh `up` và `index` ở trên. Bước `index` là bắt buộc, vì đổi embedder thì phải nạp lại chỉ mục. Lưu ý là từ đây cả `index` lẫn chat đều gọi API tính phí.
 
-Đăng nhập vẫn là bản giả cho tới khi đặt `CLAUSECHECK_AUTH_PROVIDER=google` cùng các biến Google và JWT trong `.env.example`. Đừng mở bản có đăng nhập giả ra internet. Trên máy chủ, đặt `SITE_ADDRESS` là tên miền.
+Đăng nhập lúc này vẫn là giả. Để dùng đăng nhập thật, đặt `CLAUSECHECK_AUTH_PROVIDER=google` cùng các biến Google và JWT trong `.env.example`. **Đừng mở bản đăng nhập giả ra internet.** Nếu chạy trên máy chủ, đặt `SITE_ADDRESS` là tên miền của bạn.
 
-`shipping_v2` là `shipping` cộng ba flag: tên trợ lý, bỏ tra cứu với câu xã giao và lạc đề, đưa ngữ cảnh hội thoại cho câu hỏi nối tiếp. Compose dùng profile này khi không đặt gì. **`shipping_v2` chưa được đo**; số dưới đây là của `shipping`.
+`shipping_v2` là `shipping` thêm ba flag: đặt tên cho trợ lý, không tra cứu với câu xã giao hoặc lạc đề, và đưa ngữ cảnh hội thoại vào câu hỏi nối tiếp. Nếu bạn không đặt gì, Compose dùng profile này. Có điều **`shipping_v2` chưa được đo**, các số bên dưới là của `shipping`.
 
 ## Kết quả đo
 
-Tập test gồm 24 câu, đóng băng trước khi chạy và chỉ chạy một lần. Judge (một LLM khác model sinh) chấm 15 câu đạt đủ yêu cầu và 21 câu xử lý đúng kiểu, tức trả lời hay từ chối đúng lúc. Cả ba câu hỏi về hiệu lực và sửa đổi luật đều không đạt.
+Tập test có 24 câu, được đóng băng trước và chỉ chạy một lần. Người chấm là một LLM khác với model sinh câu trả lời (gọi là judge). Kết quả: 15 câu đạt đủ yêu cầu, 21 câu xử lý đúng kiểu, tức là cần trả lời thì trả lời, cần từ chối thì từ chối.
 
-Cấu hình đo: `shipping` (v1) ở commit `244750e`. Generator `deepseek-flash`, embedder `@cf/baai/bge-m3`, không rerank, judge `gpt-oss-120b`, prompt `answer-v3`, streaming.
+Điểm yếu rõ nhất là câu hỏi về hiệu lực và sửa đổi luật: cả ba câu đều trượt.
+
+Cấu hình đo là `shipping` (v1) ở commit `244750e`: generator `deepseek-flash`, embedder `@cf/baai/bge-m3`, không rerank, judge `gpt-oss-120b`, prompt `answer-v3`, có streaming.
 
 | chỉ số | test, n=24 |
 |---|---|
@@ -60,6 +70,8 @@ Cấu hình đo: `shipping` (v1) ở commit `244750e`. Generator `deepseek-flash
 | latency cả câu, p50 / p95 (giây) | 9.3 / 18.7 |
 | chi phí sinh mỗi 1000 câu (USD) | 3.60 |
 
+Chia theo loại câu hỏi:
+
 | nhóm | loại câu hỏi | n | behavior_ok | soft score |
 |---|---|---|---|---|
 | A | tra luật | 6 | 6/6 | 0.778 |
@@ -68,34 +80,36 @@ Cấu hình đo: `shipping` (v1) ở commit `244750e`. Generator `deepseek-flash
 | D | hiệu lực theo thời gian | 3 | 0/3 | 0.222 |
 | E | ngoài phạm vi | 4 | 4/4 | 0.917 |
 
-- `behavior_ok`: câu trả lời có đúng hành vi mong đợi (trả lời, từ chối...).
-- soft score (điểm mềm): trung bình trên các ý bắt buộc, đủ = 1, một phần = 0.5, thiếu = 0.
-- đạt tổng thể: `behavior_ok`, không ý bắt buộc nào thiếu, không nói điều bị cấm.
-- `tool_limit`: agent dùng hết 3 lần tìm kiếm cho một câu.
+Cách đọc các chỉ số:
 
-n=24 là nhỏ: khoảng tin cậy rộng, mỗi nhóm chỉ có 3 đến 7 câu, và chênh vài câu chưa nói lên điều gì. Khoảng Wilson không tính sai số của judge. Judge mới được đối chiếu với bản chấm của Claude, chưa có người chấm tay. Số trên dev lạc quan hơn test (soft score 0.868 so với 0.745).
+- `behavior_ok`: câu trả lời có đúng hành vi mong đợi không (trả lời, từ chối...).
+- soft score: điểm trung bình trên các ý bắt buộc. Đủ ý được 1, một phần được 0.5, thiếu được 0.
+- đạt tổng thể: `behavior_ok`, không thiếu ý bắt buộc nào và không nói điều bị cấm.
+- `tool_limit`: agent đã dùng hết 3 lần tìm kiếm cho một câu.
 
-Báo cáo gốc: [`eval/reports/test-shipping-frozen-20261209T142350Z.md`](eval/reports/test-shipping-frozen-20261209T142350Z.md). `main` đã đi tiếp sau `244750e`, nên đây không phải số đo của `main` hiện tại.
+Đừng đọc các số này quá chắc tay. 24 câu là ít, mỗi nhóm chỉ có 3 đến 7 câu, nên khoảng tin cậy rộng và chênh vài câu chưa nói lên gì. Khoảng Wilson cũng không tính đến sai số của judge. Judge mới chỉ được đối chiếu với bản chấm của Claude, chưa có người chấm tay. Ngoài ra, số trên tập dev đẹp hơn trên test (soft score 0.868 so với 0.745).
+
+Xem [báo cáo gốc](eval/reports/test-shipping-frozen-20261209T142350Z.md). `main` đã có thêm thay đổi sau `244750e`, nên đây không phải số đo của `main` hiện tại.
 
 ## Giới hạn chính
 
-1. **Câu hỏi về hiệu lực và sửa đổi:** nhóm D đạt `behavior_ok` 0/3. Giả thuyết chưa kiểm là prompt trả lời không thấy ngày hiệu lực của sửa đổi ([DESIGN 12.3](docs/DESIGN.md#123-giới-hạn-đã-biết-đo-trên-test)). Chưa sửa.
-2. **Trần tìm kiếm:** 12/24 câu test dùng hết 3 lần tìm. Chưa đo trên test xem tăng trần thì kết quả đổi ra sao.
-3. **Số dev lạc quan:** prompt trả lời và ngân sách tool tính toán được sửa sau khi xem kết quả dev, nên chỉ lần chạy test mới tránh được thiên lệch này.
+1. **Câu hỏi về hiệu lực và sửa đổi.** Nhóm D đạt `behavior_ok` 0/3. Mình đoán là do prompt trả lời không thấy ngày hiệu lực của phần sửa đổi, nhưng chưa kiểm chứng và cũng chưa sửa ([DESIGN 12.3](docs/DESIGN.md#123-giới-hạn-đã-biết-đo-trên-test)).
+2. **Trần tìm kiếm.** Một nửa số câu test (12/24) dùng hết cả 3 lần tìm. Chưa thử trên test xem tăng trần thì kết quả thay đổi thế nào.
+3. **Số trên dev lạc quan.** Prompt trả lời và ngân sách tool tính toán được chỉnh sau khi xem kết quả dev, nên chỉ lần chạy test là tránh được thiên lệch này.
 
-Các giới hạn còn lại (PII, OCR, văn bản luật có thể lỗi thời, `shipping_v2`) ở [DESIGN 12.4](docs/DESIGN.md#124-giới-hạn-khác).
+Các giới hạn khác (PII, OCR, văn bản luật có thể lỗi thời, `shipping_v2`) nằm ở [DESIGN 12.4](docs/DESIGN.md#124-giới-hạn-khác).
 
 ## Kỹ thuật
 
-- Ports and adapters: mỗi thành phần nằm sau một `typing.Protocol` và có bản giả cho test; `tests/test_layering.py` quét import để giữ ranh giới.
-- Sự kiện SSE theo khối (`block_start`, `block_delta`, `block_stop`); kiểu TypeScript sinh từ schema.
-- Khi streaming, server giữ lại đuôi văn bản để placeholder PII như `[PHONE_1]` không bị cắt đôi.
-- Quota trừ bằng một câu lệnh nguyên tử và được hoàn khi lỗi hệ thống. Khóa hội thoại có hạn nên một lượt chạy bị mất không làm kẹt hội thoại.
-- Eval: golden set, tập test đóng băng bằng SHA-256, judge khác model sinh.
+- Theo kiểu ports and adapters: mỗi thành phần nằm sau một `typing.Protocol` và có bản giả để test. `tests/test_layering.py` quét import để các lớp không lấn sang nhau.
+- Sự kiện SSE đi theo khối (`block_start`, `block_delta`, `block_stop`), kiểu TypeScript được sinh từ schema.
+- Khi stream, server giữ lại phần đuôi văn bản để placeholder PII như `[PHONE_1]` không bị cắt làm đôi.
+- Quota được trừ bằng một câu lệnh nguyên tử và hoàn lại khi hệ thống lỗi. Khóa hội thoại có thời hạn, nên một lượt chạy bị mất không làm hội thoại kẹt mãi.
+- Eval gồm golden set, tập test đóng băng bằng SHA-256 và judge khác model sinh.
 
 ## Thí nghiệm
 
-Đo trên dev. Nhãn dev chưa duyệt, mẫu nhỏ, nên chênh lệch nhỏ chưa có ý nghĩa thống kê. Chi tiết ở [nhật ký quyết định](docs/rag-decision-log.md).
+Các số dưới đây đo trên dev. Nhãn dev chưa được duyệt và mẫu nhỏ, nên chênh lệch nhỏ chưa có ý nghĩa thống kê. Chi tiết từng thử nghiệm ở [nhật ký quyết định](docs/rag-decision-log.md).
 
 | thử nghiệm | đo được | giới hạn của phép đo | trạng thái |
 |---|---|---|---|
@@ -108,7 +122,7 @@ Các giới hạn còn lại (PII, OCR, văn bản luật có thể lỗi thời
 | Tắt reasoning ở bước chọn tool | `behavior_ok` 26/28 so với 28/28; chữ đầu tiên p50 7.6 so với 9.7 giây | 28 câu, một lượt | đã thử, chưa bật |
 | `offtopic_skip`, `followup_context` | mới thử tay | dev không có câu nào có lịch sử hội thoại | bật trong `shipping_v2`, chưa đo đầy đủ |
 
-`check_contract` (đối chiếu hợp đồng với luật), `search_attachment` và chế độ `rag` cho file dài, `guard_output`, web search, Langfuse: đã thiết kế, chưa xây; làm hay cắt thì chưa chốt.
+Một số phần đã thiết kế nhưng chưa xây, và chưa chốt sẽ làm hay bỏ: `check_contract` (đối chiếu hợp đồng với luật), `search_attachment` và chế độ `rag` cho file dài, `guard_output`, web search, Langfuse.
 
 ## Cấu trúc repo
 
@@ -128,4 +142,4 @@ docs/        thiết kế và ghi chép
 
 ## License
 
-Mã nguồn theo [MIT](LICENSE). License này không áp dụng cho văn bản luật trong `data/laws/`: đó là văn bản nhà nước, cần kiểm tra điều khoản sử dụng trước khi phát hành lại dữ liệu.
+Mã nguồn theo [MIT](LICENSE). License này không áp dụng cho văn bản luật trong `data/laws/`. Đó là văn bản nhà nước, bạn cần kiểm tra điều khoản sử dụng trước khi phát hành lại dữ liệu.
