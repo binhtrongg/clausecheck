@@ -5,6 +5,43 @@ Hỏi đáp về Bộ luật Lao động, câu trả lời có trích dẫn đi�
 Thiết kế nằm ở [`docs/DESIGN.md`](docs/DESIGN.md) và [`docs/BACKEND.md`](docs/BACKEND.md);
 quy tắc làm việc ở [`.claude/CLAUDE.md`](.claude/CLAUDE.md).
 
+## Kết quả đo
+
+| chỉ số (test đóng băng, n=24) | kết quả |
+|---|---|
+| đạt tổng thể | 15/24 = 62,5% (Wilson 95%: 42,7% đến 78,8%) |
+| behavior_ok | 21/24 = 87,5% (Wilson 95%: 69,0% đến 95,7%) |
+| điểm mềm | 0.745 |
+| Recall@5 của xếp hạng dense | 0.576 |
+| recall của ngữ cảnh đưa vào câu trả lời | 0.844 |
+| số lần gọi LLM mỗi câu (trung bình) | 3.33 |
+| đến chữ đầu tiên, p50 / p95 (giây) | 7.9 / 16.6 |
+| tổng thời gian một câu, p50 / p95 (giây) | 9.3 / 18.7 |
+| chi phí sinh mỗi 1000 câu (USD) | 3.60 |
+| câu chạm trần tool_limit | 12/24 |
+
+| nhóm | n | behavior_ok | điểm mềm |
+|---|---|---|---|
+| A | 6 | 6/6 | 0.778 |
+| B | 4 | 4/4 | 0.906 |
+| C | 7 | 7/7 | 0.750 |
+| D | 3 | 0/3 | 0.222 |
+| E | 4 | 4/4 | 0.917 |
+
+**n=24 là nhỏ:** khoảng tin cậy rất rộng, chênh lệch vài câu chưa nói lên điều gì, và mỗi nhóm chỉ có 3 đến 7 câu. Khoảng Wilson coi các câu là độc lập và không tính sai số của judge.
+
+Sinh: `deepseek-flash`; embedder `@cf/baai/bge-m3`; không rerank; judge `gpt-oss-120b`; prompt `answer-v3`; streaming. Chạy bằng `pipeline.run`, không qua lớp guard của chat. Báo cáo gốc: `eval/reports/test-shipping-frozen-20261209T142350Z.md`.
+
+Số đo ở commit `244750e`. Báo cáo ghi `244750e-dirty` chỉ do file chưa theo dõi; file được theo dõi không đổi. `main` đã đi tiếp sau đó (thêm đặt tên hội thoại, nhãn bước và payload SSE, giao diện), nên số này không phải số đo của `main` hiện tại.
+
+## Giới hạn đã biết
+
+- **Nhóm D (hiệu lực và sửa đổi) là điểm yếu đã đo:** `behavior_ok` 0/3 trên test. Ghi chú `pending_amendments` được gắn ở 0/3 câu, so với 2/2 trên dev; hai tỷ lệ này không so sánh được vì ba câu test hỏi về điều không nằm trong danh sách sửa đổi chờ hiệu lực. Chưa sửa, vì tập test chỉ dùng một lần.
+- **Số dev lạc quan:** điểm mềm dev 0,868 so với test 0.745. Prompt trả lời và ngân sách công cụ tính được sửa sau khi xem kết quả dev.
+- **12/24 câu test chạm trần 3 lần tìm kiếm.** Giữ nguyên trần.
+
+Phân tích nguyên nhân có thể ở nhóm D (giả thuyết) nằm ở [`docs/DESIGN.md`](docs/DESIGN.md) mục 12.3.
+
 ## Chạy bằng một lệnh
 
 Cần Docker (Compose v2). Từ thư mục gốc:

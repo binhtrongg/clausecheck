@@ -1,6 +1,6 @@
 # DESIGN: Trợ lý hỏi đáp luật lao động
 
-Trạng thái: bản nháp 7 (09/12/2026). Bản 7 cập nhật phần backend API (chi tiết ở `docs/BACKEND.md`): lưu hội thoại (khách 7 ngày, người đăng nhập 30 ngày), cổng mới, bỏ nối lại SSE, thứ tự việc. Bản 6 cập nhật theo thực tế: nhà cung cấp (Cloudflare Workers AI, DeepSeek, Cerebras), kết quả đo truy xuất và oracle, golden set và judge, thứ tự việc còn lại; planner một lượt gọi thay cho rewrite/decompose riêng, thiết kế `guard_input`/`guard_output` và che PII, trạng thái triển khai, rủi ro dữ liệu. Bản 5 thêm chế độ xử lý file đính kèm theo ngưỡng (nhồi thẳng hoặc RAG) và chiến lược test (mục 10A). Bản 3 thêm: thành phần RAG và nhật ký quyết định, đối chiếu hợp đồng với luật, bộ nhà cung cấp rẻ qua OpenRouter, adapter riêng cho từng thành phần, nguyên tắc eval khác model. Mục đích: tài liệu thiết kế để làm theo và để ôn phỏng vấn.
+Trạng thái: bản nháp 8 (10/12/2026). Bản 8 chỉ thêm kết quả tập test đóng băng (mục 9.3) và giới hạn đã đo (mục 12.3); các chỗ lỗi thời khác liệt kê ở `docs/BACKLOG.md` mục D6 chưa cập nhật. Bản 7 cập nhật phần backend API (chi tiết ở `docs/BACKEND.md`): lưu hội thoại (khách 7 ngày, người đăng nhập 30 ngày), cổng mới, bỏ nối lại SSE, thứ tự việc. Bản 6 cập nhật theo thực tế: nhà cung cấp (Cloudflare Workers AI, DeepSeek, Cerebras), kết quả đo truy xuất và oracle, golden set và judge, thứ tự việc còn lại; planner một lượt gọi thay cho rewrite/decompose riêng, thiết kế `guard_input`/`guard_output` và che PII, trạng thái triển khai, rủi ro dữ liệu. Bản 5 thêm chế độ xử lý file đính kèm theo ngưỡng (nhồi thẳng hoặc RAG) và chiến lược test (mục 10A). Bản 3 thêm: thành phần RAG và nhật ký quyết định, đối chiếu hợp đồng với luật, bộ nhà cung cấp rẻ qua OpenRouter, adapter riêng cho từng thành phần, nguyên tắc eval khác model. Mục đích: tài liệu thiết kế để làm theo và để ôn phỏng vấn.
 Chỗ nào ghi **[kiểm tra]** là chưa xác minh, cần mở tài liệu hoặc thử thật trước khi dựa vào.
 
 ## 1. Mục tiêu và phạm vi
@@ -376,6 +376,35 @@ Nguyên tắc:
 
 Đưa đúng nguyên văn các điều nhãn vào ngữ cảnh, giữ nguyên generator và prompt, 17 câu dev (bỏ câu đính kèm và nhóm D): điểm mềm **0,90 so với 0,63** của dense-only; nhóm A 0,91 so với 0,45. Kết luận: lỗi chính nằm ở truy hồi. Oracle là cận trên (không có điều gây nhiễu).
 
+### 9.3 Kết quả tập test đóng băng (một lần)
+
+| chỉ số (test đóng băng, n=24) | kết quả |
+|---|---|
+| đạt tổng thể | 15/24 = 62,5% (Wilson 95%: 42,7% đến 78,8%) |
+| behavior_ok | 21/24 = 87,5% (Wilson 95%: 69,0% đến 95,7%) |
+| điểm mềm | 0.745 |
+| Recall@5 của xếp hạng dense | 0.576 |
+| recall của ngữ cảnh đưa vào câu trả lời | 0.844 |
+| số lần gọi LLM mỗi câu (trung bình) | 3.33 |
+| đến chữ đầu tiên, p50 / p95 (giây) | 7.9 / 16.6 |
+| tổng thời gian một câu, p50 / p95 (giây) | 9.3 / 18.7 |
+| chi phí sinh mỗi 1000 câu (USD) | 3.60 |
+| câu chạm trần tool_limit | 12/24 |
+
+| nhóm | n | behavior_ok | điểm mềm |
+|---|---|---|---|
+| A | 6 | 6/6 | 0.778 |
+| B | 4 | 4/4 | 0.906 |
+| C | 7 | 7/7 | 0.750 |
+| D | 3 | 0/3 | 0.222 |
+| E | 4 | 4/4 | 0.917 |
+
+**n=24 là nhỏ:** khoảng tin cậy rất rộng, chênh lệch vài câu chưa nói lên điều gì, và mỗi nhóm chỉ có 3 đến 7 câu. Khoảng Wilson coi các câu là độc lập và không tính sai số của judge.
+
+Sinh: `deepseek-flash`; embedder `@cf/baai/bge-m3`; không rerank; judge `gpt-oss-120b`; prompt `answer-v3`; streaming. Chạy bằng `pipeline.run`, không qua lớp guard của chat. Báo cáo gốc: `../eval/reports/test-shipping-frozen-20261209T142350Z.md`.
+
+Số đo ở commit `244750e`. Báo cáo ghi `244750e-dirty` chỉ do file chưa theo dõi; file được theo dõi không đổi. `main` đã đi tiếp sau đó (thêm đặt tên hội thoại, nhãn bước và payload SSE, giao diện), nên số này không phải số đo của `main` hiện tại.
+
 ## 10. Bảo mật và riêng tư
 
 - Nội dung file đính kèm là **không đáng tin**: coi là dữ liệu, không phải chỉ thị (mục 10.2); `guard_input` và `guard_output` kiểm tra, có test prompt injection qua tài liệu.
@@ -560,6 +589,18 @@ CI: lint, kiểu, tầng 1-3-4 mỗi lần đẩy; tầng 2 thật và tầng 5 
 - Hợp đồng chứa PII và được gửi tới nhà cung cấp bên thứ ba (DeepSeek, Cloudflare), nên cần che PII trước khi gửi (mục 10.1e). Che chưa được xây.
 - OCR bằng DeepSeek nhận ảnh gốc nên PII đã tới nhà cung cấp trước khi che; che chỉ áp dụng cho văn bản sau OCR và các lượt gọi LLM sau đó.
 - Chính sách lưu và dùng dữ liệu của DeepSeek và Cloudflare: **TBD [kiểm tra]**. Phải đọc xong trước khi có người dùng thật.
+
+### 12.3 Giới hạn đã biết (đo trên test)
+
+- **Nhóm D (hiệu lực và sửa đổi) là điểm yếu đã đo:** `behavior_ok` 0/3 trên test. Ghi chú `pending_amendments` được gắn ở 0/3 câu, so với 2/2 trên dev; hai tỷ lệ này không so sánh được vì ba câu test hỏi về điều không nằm trong danh sách sửa đổi chờ hiệu lực. Chưa sửa, vì tập test chỉ dùng một lần.
+- **Số dev lạc quan:** điểm mềm dev 0,868 so với test 0.745. Prompt trả lời và ngân sách công cụ tính được sửa sau khi xem kết quả dev.
+- **12/24 câu test chạm trần 3 lần tìm kiếm.** Giữ nguyên trần.
+
+**Nguyên nhân có thể ở nhóm D (giả thuyết từ log của q211, q212, q216; chưa thử sửa nên chưa kiểm chứng).**
+
+- `pending_amendments` không phải công cụ để agent hay planner gọi. Ghi chú được gắn tự động khi điều tìm được nằm trong `data/laws/notes/pending_amendments.json`. File đó có luật chờ hiệu lực 52/2026/QH16 (các Điều 52 đến 58, 73, 112, 151, 202), không có Điều 139. Cả ba câu test hỏi về Điều 139, và nhãn của chúng không trông đợi ghi chú nào. Vì vậy con số 0/3 so với 2/2 không so sánh được (hai câu dev hỏi đúng điều có trong file) và không phải nguyên nhân làm ba câu này trượt.
+- Sửa đổi của Điều 139 (hiệu lực 01/07/2026) đã nằm trong văn bản hợp nhất và được lưu ở metadata `amended_by` của chunk (chú thích 44). Prompt trả lời chỉ nhận `chunk.text`, nên model không thấy ngày hiệu lực của sửa đổi. Đây là nguyên nhân khả dĩ nhất.
+- Log phù hợp với giả thuyết này. q211: agent nhận ra câu hỏi về hiệu lực và tìm "hiệu lực thi hành", gặp Điều 220 rồi trả lời mốc 01/01/2021. q212: hai truy vấn đều về số tháng nghỉ, không có truy vấn nào về hiệu lực, và câu trả lời khẳng định 07 tháng dù ngày sinh trước mốc. q216: agent đọc Điều 139 rồi dừng, câu trả lời nói thẳng là không có thông tin về lịch sử sửa đổi.
 
 ## 13. Câu hỏi mở cần kiểm tra
 
