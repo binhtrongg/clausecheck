@@ -157,3 +157,4 @@ Nếu `check_contract` hoặc `rag` bị cắt, ghi trong DESIGN và README là 
 - Thử parent-child chunking: tìm trên khoản, đưa cả điều vào ngữ cảnh.
 - Đo `xref_expand` và trần 4 theo kế hoạch trong [nhật ký quyết định](rag-decision-log.md).
 
+- `citations.py` không tách dạng nhóm thành từng citation, FE chỉ hiện chip khi điều đó cũng được trích dạng đơn. Làm khi smoke test cho thấy dạng nhóm xuất hiện thường xuyên.
