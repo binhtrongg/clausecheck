@@ -583,3 +583,5 @@ Theo nhóm (behavior_ok, điểm mềm): A 6/6, 0,778; B 4/4, 0,906; C 7/7, 0,75
 Bổ sung (sau lần chạy test): đã chấm nốt 5 câu còn lại của lượt B (planner), đủ 28/28: điểm mềm 0,759, `behavior_ok` 27/28, đạt tổng thể 15/28. Điều kiện A trên 28 câu: điểm mềm 0,868, `behavior_ok` 28/28. Quyết định chọn A không đổi.
 
 Đính chính (10/12) cho dòng `pending_amendments` ở trên: 0/3 (test) và 2/2 (dev) không so sánh được. Ba câu nhóm D của test hỏi về Điều 139, không nằm trong `pending_amendments.json` (sửa đổi này đã hiệu lực và đã hợp nhất), và nhãn không trông đợi ghi chú nào. Nguyên nhân khả dĩ (giả thuyết): prompt trả lời không nhận metadata `amended_by`. Xem `docs/DESIGN.md` mục 12.3. Chưa sửa gì.
+
+Ghi thêm (10/12): sau lần chạy test, PR #45 thêm `auto_title=true` vào profile `shipping`. Cờ này không đổi câu trả lời (runner eval tắt nó) nhưng thêm một lần gọi model cho mỗi hội thoại mới, và `FROZEN_FLAGS` không kiểm nó. Vì vậy profile hiện tại không còn đúng nguyên bản đã đóng băng; số test vẫn là của commit `244750e`.

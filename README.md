@@ -34,11 +34,50 @@ Sinh: `deepseek-flash`; embedder `@cf/baai/bge-m3`; không rerank; judge `gpt-os
 
 Số đo ở commit `244750e`. Báo cáo ghi `244750e-dirty` chỉ do file chưa theo dõi; file được theo dõi không đổi. `main` đã đi tiếp sau đó (thêm đặt tên hội thoại, nhãn bước và payload SSE, giao diện), nên số này không phải số đo của `main` hiện tại.
 
+## Cấu hình giao hàng và cách đổi
+
+`CLAUSECHECK_PROFILE=shipping` bật: vòng agentic (`plan-v0`, tối đa 3 lần tìm, 2 lần tính), công cụ tính, ghi chú luật chờ hiệu lực, guard đầu vào, che PII, streaming, đặt tên hội thoại. Tắt: planner, rerank, hybrid, rewrite. Không chọn profile thì các tầng agentic đều tắt.
+
+Mỗi cờ đặt riêng bằng biến môi trường `CLAUSECHECK_<TÊN>` và luôn thắng profile, ví dụ `CLAUSECHECK_PLANNER=true` hoặc `CLAUSECHECK_AUTO_TITLE=false`. Nhà cung cấp chọn theo từng thành phần trong `.env` (xem `.env.example`).
+
+Cấu hình đo trên test là `shipping` tại commit `244750e`, khi chưa có `auto_title` (cờ này không đổi câu trả lời).
+
+## Đã thử và không bật
+
+Đo trên tập dev, số lạc quan, chênh lệch nhỏ chưa có ý nghĩa thống kê. Chi tiết ở [`docs/rag-decision-log.md`](docs/rag-decision-log.md).
+
+| thử nghiệm | kết quả trong thiết lập đã đo | quyết định |
+|---|---|---|
+| Rerank `bge-reranker-base` (câu hỏi gốc, 22 câu) | recall@5 0,580 so với 0,595 của dense | tắt; chưa thử trên truy vấn do agent sinh |
+| Hybrid BM25 + RRF (câu hỏi gốc, 22 câu) | recall@5 0,617 (âm tiết), 0,580 (từ) | giữ dense; chưa thử trên truy vấn do agent sinh |
+| Viết lại câu hỏi `rewrite-v1` | recall@5 0,633 / 0,625 | tắt, giúp quá nhẹ |
+| Planner một lượt (28 câu) | điểm mềm 0,759 so với 0,868 của vòng agentic; 2,17 so với 3,81 USD/1000 câu | không chọn |
+| Tắt suy luận ở bước chọn công cụ | `behavior_ok` 26/28 so với 28/28 | không chọn |
+
+Điều đã giúp: oracle context (điểm mềm 0,90 so với 0,63 của dense, 17 câu) cho thấy truy hồi là nút thắt, và vòng agentic (`plan-v1`) có recall ngữ cảnh 0,883 so với 0,674 của dense lấy cùng số điều.
+
+## Kỹ thuật đáng chú ý
+
+- **Ports and adapters:** mỗi thành phần sau một `typing.Protocol`, bản giả cho test; `tests/test_layering.py` quét import để giữ ranh giới.
+- **SSE theo khối:** `block_start` / `delta` / `stop`, kiểu TypeScript sinh từ schema, test hợp đồng chạy cả với server thật.
+- **Stream và che PII:** giữ lại đuôi văn bản để placeholder như `[PHONE_1]` không bị cắt đôi.
+- **Quota:** trừ lượt bằng một câu lệnh nguyên tử, hoàn lượt khi lỗi hệ thống.
+- **Khóa hội thoại có hạn:** lượt chạy biến mất không làm kẹt hội thoại.
+- **Eval:** judge khác model sinh; tập test đóng băng bằng SHA-256 và chạy đúng một lần.
+
 ## Giới hạn đã biết
 
 - **Nhóm D (hiệu lực và sửa đổi) là điểm yếu đã đo:** `behavior_ok` 0/3 trên test. Ghi chú `pending_amendments` được gắn ở 0/3 câu, so với 2/2 trên dev; hai tỷ lệ này không so sánh được vì ba câu test hỏi về điều không nằm trong danh sách sửa đổi chờ hiệu lực. Chưa sửa, vì tập test chỉ dùng một lần.
 - **Số dev lạc quan:** điểm mềm dev 0,868 so với test 0.745. Prompt trả lời và ngân sách công cụ tính được sửa sau khi xem kết quả dev.
 - **12/24 câu test chạm trần 3 lần tìm kiếm.** Giữ nguyên trần.
+- Tên người trong câu văn không bị che; số không có nhãn (CCCD, mã số thuế) cũng vậy.
+- Ảnh và PDF scan gửi nguyên cho DeepSeek để đọc chữ, trước khi có chữ để che.
+- Chính sách lưu và dùng dữ liệu của DeepSeek và Cloudflare chưa được đọc; phải đọc trước khi có người dùng thật.
+- Câu trả lời đang stream chưa được quét PII rò rỉ hay lộ prompt.
+- Judge đối chiếu với bản chấm của Claude, chưa có người chấm tay; nhãn dev chưa duyệt.
+- File đính kèm dài quá ngưỡng bị từ chối (422); chưa đo OCR trên ảnh chụp thật.
+- Rate limit nằm trong bộ nhớ, chỉ đúng cho một tiến trình API.
+- Kho luật là văn bản hợp nhất chốt ngày 12/02/2026; câu trả lời có thể sai hoặc lỗi thời.
 
 Phân tích nguyên nhân có thể ở nhóm D (giả thuyết) nằm ở [`docs/DESIGN.md`](docs/DESIGN.md) mục 12.3.
 
