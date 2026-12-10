@@ -32,6 +32,8 @@ class MessageRecord:
     status: MessageStatus
     created_at: datetime
     citations: tuple[CitationRef, ...] = ()
+    # Numbers of the articles the run's searches found, cited or not.
+    article_ids: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)

@@ -37,7 +37,7 @@ Số đo ở commit `244750e`. Báo cáo ghi `244750e-dirty` chỉ do file chưa
 ## Cấu hình giao hàng và cách đổi
 
 `CLAUSECHECK_PROFILE=shipping` bật: vòng agentic (`plan-v0`, tối đa 3 lần tìm, 2 lần tính), công cụ tính, ghi chú luật chờ hiệu lực, guard đầu vào, che PII, streaming, đặt tên hội thoại. Tắt: planner, rerank, hybrid, rewrite. Không chọn profile thì các tầng agentic đều tắt.
-Docker Compose chạy `shipping_v2` (`shipping` cộng tên trợ lý và bỏ tra cứu với câu xã giao, chưa đo): xem [Hai cấu hình](#hai-cấu-hình).
+Docker Compose chạy `shipping_v2` (`shipping` cộng tên trợ lý, bỏ tra cứu với câu xã giao và ngữ cảnh cho câu nối tiếp, chưa đo): xem [Hai cấu hình](#hai-cấu-hình).
 
 Mỗi cờ đặt riêng bằng biến môi trường `CLAUSECHECK_<TÊN>` và luôn thắng profile, ví dụ `CLAUSECHECK_PLANNER=true` hoặc `CLAUSECHECK_AUTO_TITLE=false`. Nhà cung cấp chọn theo từng thành phần trong `.env` (xem `.env.example`).
 
@@ -119,13 +119,21 @@ Dừng: `docker compose --env-file .env -f deploy/docker-compose.yml down` (thê
 | `shipping_v2` | bản chạy thật và demo | **chưa đo lại** (kể cả chi phí), sẽ đo khi có kinh phí |
 
 `shipping_v2` = `shipping` + `persona_dam` (trợ lý xưng là Mr. Đam) + `offtopic_skip` (chào hỏi,
-câu lạc đề được trả lời ngay, không tra cứu). Docker Compose dùng `shipping_v2` trừ khi đặt
+câu lạc đề được trả lời ngay, không tra cứu) + `followup_context` (bước lập kế hoạch được biết các câu
+hỏi trước, nên câu nối tiếp được tra cứu). Docker Compose dùng `shipping_v2` trừ khi đặt
 `CLAUSECHECK_PROFILE` trong `.env`. Chạy ngoài Docker thì tự đặt biến này.
 
 **Giới hạn:**
 - Câu lạc đề do agent tự quyết, chưa có số đo độ chính xác.
 - Trong hội thoại, chỉ câu cảm ơn, tạm biệt, chào thuần túy mới được bỏ tra cứu.
-- Bước lập kế hoạch không đọc lịch sử, nên câu nối tiếp ngắn ("ví dụ đi", "vậy thì sao?") thường không tìm được điều nào và bị trả lời "không đủ căn cứ". `shipping` (v1) cũng vậy.
+- Ở `shipping` (v1), bước lập kế hoạch không đọc lịch sử, nên câu nối tiếp ngắn ("ví dụ đi", "vậy thì sao?") thường không tìm được điều nào và bị trả lời "không đủ căn cứ".
+- `followup_context` **chưa đo trên dev** (bộ câu dev không có câu nào có lịch sử), mới thử tay. Lượt nối tiếp có tra cứu nên tốn hơn.
+- Bước trả lời chỉ tin căn cứ của lượt hiện tại: hỏi "giải thích thêm" mà lượt này không tìm lại đúng điều cũ thì câu trả lời có thể rút lại ý đã nêu trước đó.
+
+### Có thể làm tiếp
+
+- Hội thoại rất dài: bước lập kế hoạch chỉ nhớ 4 tin người dùng gần nhất. Cần một công cụ tra lại phần lịch sử cũ hơn cửa sổ, chưa làm.
+- Đo `followup_context` bằng một bộ câu nhiều lượt có nhãn.
 
 ## Kiểm tra lối vào (Caddy -> API)
 

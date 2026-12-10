@@ -78,7 +78,7 @@ def _text(events: Sequence[Event]) -> str:
 
 
 def test_v2_is_the_frozen_profile_plus_the_two_new_flags() -> None:
-    added = {"persona_dam": True, "offtopic_skip": True}
+    added = {"persona_dam": True, "offtopic_skip": True, "followup_context": True}
     assert PROFILES["shipping_v2"] == {**PROFILES["shipping"], **added}
     assert not set(added) & set(PROFILES["shipping"])
 

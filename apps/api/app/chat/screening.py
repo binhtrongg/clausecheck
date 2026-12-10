@@ -4,6 +4,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 
 from agent.attachments import AttachmentText
+from agent.context import Recall
 from events.emitter import RunEmitter
 from events.step_labels import (
     GUARD_BLOCKED_LABEL,
@@ -16,6 +17,7 @@ from ports.llm_client import ChatMessage
 from ports.vision_ocr import PageText
 
 PII_PREFIX = "pii_"
+NOTHING_RECALLED = Recall()
 
 
 def _identity(text: str) -> str:
@@ -35,6 +37,8 @@ class Screened:
     attachments: tuple[AttachmentText, ...] = ()
     # Rules that fired on the attachments' text. Only flagged: a real contract may look odd.
     file_flags: tuple[str, ...] = ()
+    # Masked like the history.
+    recall: Recall = Recall()
 
     @property
     def blocked(self) -> bool:
@@ -56,19 +60,33 @@ class Screener:
         question: str,
         history: Sequence[ChatMessage],
         attachments: Sequence[AttachmentText] = (),
+        recall: Recall = NOTHING_RECALLED,
     ) -> Screened:
         if self._guard is None:
-            return Screened(None, question, tuple(history), attachments=tuple(attachments))
+            return Screened(
+                None, question, tuple(history), attachments=tuple(attachments), recall=recall
+            )
         # History first, in order, so that a value gets the same placeholder in every turn.
         session = PlaceholderMap()
         masked_history = tuple(
             replace(message, content=self._guard.mask(message.content, session))
             for message in history
         )
+        masked_recall = Recall(
+            tuple(self._guard.mask(text, session) for text in recall.questions),
+            recall.articles,
+            self._guard.mask(recall.last_answer, session),
+        )
         decision = await self._guard.check(question, "question", session)
         masked, file_flags = await self._screen_files(self._guard, attachments, session)
         return Screened(
-            decision, decision.masked_text, masked_history, session.restore, masked, file_flags
+            decision,
+            decision.masked_text,
+            masked_history,
+            session.restore,
+            masked,
+            file_flags,
+            masked_recall,
         )
 
     @staticmethod

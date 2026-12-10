@@ -78,6 +78,7 @@ def shipping_settings(
         # Given outright, so that a .env cannot add them to the measured configuration.
         persona_dam=newer,
         offtopic_skip=newer,
+        followup_context=newer,
         # The server's call that names conversations must not be made, or billed, by a measurement.
         auto_title=False,
         vector_store="memory",

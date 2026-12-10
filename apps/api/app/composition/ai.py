@@ -68,6 +68,8 @@ def build_agent(
         raise ValueError("planner_supplement needs both planner and agentic")
     if settings.offtopic_skip and (settings.planner or not settings.agentic):
         raise ValueError("offtopic_skip needs agentic search without the planner")
+    if settings.followup_context and (settings.planner or not settings.agentic):
+        raise ValueError("followup_context needs agentic search without the planner")
     if not (settings.agentic or settings.planner):
         return None
     plain = settings.retrieval_mode == "dense" and settings.reranker_provider == "none"
@@ -100,7 +102,9 @@ def build_agent(
             prompt_version=settings.agent_prompt_version,
             with_calc=settings.calc_tools,
             extras=PromptExtras(
-                PERSONA_DAM if settings.persona_dam else None, settings.offtopic_skip
+                PERSONA_DAM if settings.persona_dam else None,
+                settings.offtopic_skip,
+                settings.followup_context,
             ),
         )
         if settings.agentic

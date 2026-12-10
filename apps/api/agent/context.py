@@ -8,6 +8,17 @@ from ports.llm_client import ChatMessage
 
 
 @dataclass(frozen=True)
+class Recall:
+    """Of the whole conversation, only what a follow-up may refer to."""
+
+    # The user's latest messages before this one, oldest first.
+    questions: tuple[str, ...] = ()
+    # Numbers of the articles found or cited in any turn, from the stored data.
+    articles: tuple[int, ...] = ()
+    last_answer: str = ""
+
+
+@dataclass(frozen=True)
 class RunContext:
     # Undoes the masking in the answer; None when nothing was masked.
     restore: Callable[[str], str] | None = None
@@ -17,6 +28,8 @@ class RunContext:
     flags: tuple[str, ...] = ()
     # Awaited, before the run ends, when the turn needed no search.
     on_no_search: Callable[[], Awaitable[None]] | None = None
+    # What is remembered of the conversation, for the planner.
+    recall: Recall = Recall()
 
 
 @dataclass(frozen=True)
@@ -32,6 +45,7 @@ class SearchContext:
     history: Sequence[ChatMessage]
     attachments: tuple[AttachmentMeta, ...]
     flags: tuple[str, ...]
+    recall: Recall = Recall()
 
 
 def attachment_meta(attachments: Sequence[AttachmentText]) -> tuple[AttachmentMeta, ...]:
