@@ -11,7 +11,12 @@ class InMemoryDailyCostRepository:
 
     async def add(self, day: date, cost: DailyCost) -> DailyCost:
         before = await self.get(day)
-        total = DailyCost(before.usd + cost.usd, before.neurons + cost.neurons)
+        total = DailyCost(
+            before.usd + cost.usd,
+            before.neurons + cost.neurons,
+            before.cache_hit_tokens + cost.cache_hit_tokens,
+            before.cache_miss_tokens + cost.cache_miss_tokens,
+        )
         self._totals[day] = total
         return total
 

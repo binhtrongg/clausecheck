@@ -121,7 +121,7 @@ class ConversationTitler:
             try:
                 await self._store_and_announce(conversation_id, title, announce)
                 await self._book(subject, started, status, usage)
-                await self._daily_cost.add(started.date(), DailyCost(usage.cost_usd, usage.neurons))
+                await self._daily_cost.add(started.date(), DailyCost.of(usage))
             except Exception as exc:
                 logger.error("title: not stored or booked: %s", type(exc).__name__)
 
@@ -166,5 +166,8 @@ class ConversationTitler:
                 tokens_out=usage.output_tokens,
                 created_at=started_at,
                 label="title",
+                cache_hit_tokens=usage.cache_hit_tokens,
+                cache_miss_tokens=usage.cache_miss_tokens,
+                llm_calls=tuple(usage.llm_calls),
             )
         )

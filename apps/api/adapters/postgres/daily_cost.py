@@ -14,19 +14,31 @@ class PostgresDailyCostRepository:
         self._sessions = sessions
 
     async def add(self, day: date, cost: DailyCost) -> DailyCost:
-        added = insert(DailyCostRow).values(day=day, usd=cost.usd, neurons=cost.neurons)
+        added = insert(DailyCostRow).values(
+            day=day,
+            usd=cost.usd,
+            neurons=cost.neurons,
+            cache_hit_tokens=cost.cache_hit_tokens,
+            cache_miss_tokens=cost.cache_miss_tokens,
+        )
         statement = added.on_conflict_do_update(
             index_elements=["day"],
             set_={
                 "usd": DailyCostRow.usd + cost.usd,
                 "neurons": DailyCostRow.neurons + cost.neurons,
+                "cache_hit_tokens": DailyCostRow.cache_hit_tokens + cost.cache_hit_tokens,
+                "cache_miss_tokens": DailyCostRow.cache_miss_tokens + cost.cache_miss_tokens,
             },
-        ).returning(DailyCostRow.usd, DailyCostRow.neurons)
+        ).returning(DailyCostRow)
         async with self._sessions.begin() as session:
-            usd, neurons = (await session.execute(statement)).one()
-        return DailyCost(usd, neurons)
+            total = _cost((await session.execute(statement)).scalar_one())
+        return total
 
     async def get(self, day: date) -> DailyCost:
         async with self._sessions() as session:
             row = await session.get(DailyCostRow, day)
-            return DailyCost(row.usd, row.neurons) if row else DailyCost()
+            return _cost(row) if row else DailyCost()
+
+
+def _cost(row: DailyCostRow) -> DailyCost:
+    return DailyCost(row.usd, row.neurons, row.cache_hit_tokens, row.cache_miss_tokens)

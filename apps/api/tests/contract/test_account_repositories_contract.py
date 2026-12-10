@@ -7,7 +7,8 @@ from app.composition.storage import Repositories
 from ports.daily_cost import DailyCost
 from ports.feedback_repository import Feedback
 from ports.quota_repository import QuotaUsage
-from ports.run_log import RunRecord
+from ports.run_log import PlanRound, RunRecord, RunTimings
+from ports.usage_meter import LlmCall
 from tests.contract.repositories import repositories
 
 __all__ = ["repositories"]  # the shared fixture
@@ -75,6 +76,33 @@ async def test_a_run_is_stored_when_it_starts_and_replaced_when_it_ends(
     assert await repositories.run_log.get("r2") == started
     await repositories.run_log.record(finished)
     assert await repositories.run_log.get("r2") == finished
+
+
+async def test_cache_tokens_add_up_per_day(repositories: Repositories) -> None:
+    costs = repositories.daily_cost
+    await costs.add(DAY, DailyCost(cache_hit_tokens=3, cache_miss_tokens=5))
+    total = await costs.add(DAY, DailyCost(cache_hit_tokens=1, cache_miss_tokens=2))
+    assert total == await costs.get(DAY) == DailyCost(cache_hit_tokens=4, cache_miss_tokens=7)
+
+
+async def test_a_run_keeps_its_calls_and_timings(repositories: Repositories) -> None:
+    timings = RunTimings(40, 5, (PlanRound(10, 2), PlanRound(8)), 7, 30)
+    calls = (LlmCall(100, 5, 64), LlmCall(10, 1))
+    run = RunRecord(
+        "r3",
+        "s",
+        "completed",
+        40,
+        110,
+        6,
+        NOW,
+        cache_hit_tokens=64,
+        cache_miss_tokens=46,
+        llm_calls=calls,
+        timings=timings,
+    )
+    await repositories.run_log.record(run)
+    assert await repositories.run_log.get("r3") == run
 
 
 async def test_a_run_keeps_its_label(repositories: Repositories) -> None:

@@ -1,11 +1,12 @@
 """What a chat run is made of: who asks, what it may use, and the state it carries."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
 from agent.answer import Answer, AnswerPipeline
 from agent.context import Recall
+from agent.timings import StageTimings
 from app.auth.subject import Subject
 from app.chat.screening import Screener
 from app.chat.transcript import TranscriptSink
@@ -66,6 +67,8 @@ class OpenedChat:
     # Ready documents of the caller, already checked before the stream opens.
     attachments: tuple[Attachment, ...] = ()
     recall: Recall = Recall()
+    # When the question was taken in, before the history and documents were loaded.
+    opened_at: datetime | None = None
 
 
 @dataclass
@@ -81,3 +84,4 @@ class Run:
     conversation: ConversationRecord | None = None
     # True once the question is stored; before that the lock is only released.
     admitted: bool = False
+    timings: StageTimings = field(default_factory=StageTimings)

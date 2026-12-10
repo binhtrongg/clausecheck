@@ -12,6 +12,7 @@ from agent.progress import (
     ToolFinished,
     ToolStarted,
 )
+from agent.timings import StageTimings
 from agent.tools import READ_NAME, step_name
 from events.emitter import RunEmitter
 from events.step_labels import OUT_OF_SEARCHES_DETAIL, StepName, evaluate_detail, plan_detail
@@ -38,6 +39,9 @@ class SearchRun:
     open_block: str | None = None
     # Calculator calls asked for in the round kept for them; None when there was no such round.
     calc_round_calls: int | None = None
+    # Tokens of that round, which the planner's token budget does not cover.
+    calc_round_tokens: int = 0
+    timings: StageTimings = field(default_factory=StageTimings)
 
     @property
     def search_count(self) -> int:
@@ -74,6 +78,7 @@ class SearchRun:
                 self.input_tokens += progress.input_tokens
                 self.output_tokens += progress.output_tokens
                 self.calc_round_calls = progress.calls
+                self.calc_round_tokens = progress.input_tokens + progress.output_tokens
             case Expanded(articles=extra):
                 self.expanded.extend(extra)
                 numbers = article_numbers(extra)

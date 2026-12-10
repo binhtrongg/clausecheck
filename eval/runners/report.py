@@ -57,6 +57,8 @@ class SearchRecord(BaseModel):
     output_tokens: int
     stop_reason: str
     used_fallback: bool
+    # Absent from reports saved before the flag existed.
+    search_limit_reached: bool = False
 
 
 class TokenCheck(BaseModel):

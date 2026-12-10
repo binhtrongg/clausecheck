@@ -70,7 +70,7 @@ class Ingestor:
 
     async def _book(self, day: date, usage: RunUsage, doc_id: str) -> None:
         try:
-            await self._costs.daily_cost.add(day, DailyCost(usage.cost_usd, usage.neurons))
+            await self._costs.daily_cost.add(day, DailyCost.of(usage))
         except Exception as exc:
             logger.error("document %s: cost not booked: %s", doc_id, type(exc).__name__)
 

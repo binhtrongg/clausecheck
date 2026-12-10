@@ -195,8 +195,8 @@ Chỉ dùng khi file ở chế độ `rag` (trên ngưỡng). Mọi truy vấn *
 - `users(id, google_sub, created_at)`
 - `quota_usage(subject_id, day, questions, uploads)` (subject là user hoặc guest cookie)
 - `feedback(run_id, subject_id, value, created_at)` (khách cũng đánh giá được lượt của mình)
-- `runs(run_id, subject_id, status, latency_ms, tokens_in, tokens_out, intent, tool_calls, label, created_at)` (`label`: `chat` hoặc `title`; của kế hoạch tìm chỉ lưu `intent` và số lượt gọi công cụ)
-- `daily_cost`: chi phí và neurons theo ngày
+- `runs(run_id, subject_id, status, latency_ms, tokens_in, tokens_out, intent, tool_calls, label, created_at, cache_hit_tokens, cache_miss_tokens, llm_calls, timings)` (`label`: `chat` hoặc `title`; của kế hoạch tìm chỉ lưu `intent` và số lượt gọi công cụ)
+- `daily_cost`: chi phí, neurons và token trúng/trượt cache theo ngày
 - `documents(doc_id, user_id, status, error_code, filename, pages, pages_done, tokens, sha256, created_at, expires_at)`
 - `conversations(id, subject_id, active_run_id, locked_until, created_at, updated_at, expires_at, preview, title, title_locked)` (`preview` là phần đầu câu hỏi đầu tiên, tối đa 80 ký tự; `title_locked` khi chủ đã tự đổi tên)
 - `messages(id, conversation_id, run_id, role, content, status, citations, article_ids, created_at)`; `status`: `complete`, `partial`, `cancelled`, `error`; `citations` chỉ là tham chiếu `{law_id, article_no, clause_no}`, không lưu nguyên văn; `article_ids` là số các điều mà lượt đó tìm được

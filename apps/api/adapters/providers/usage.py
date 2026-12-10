@@ -16,7 +16,7 @@ from pydantic import BaseModel
 
 from ports.clock import Clock
 from ports.errors import BudgetExceededError
-from ports.usage_meter import RunUsage
+from ports.usage_meter import LlmCall, RunUsage
 
 
 @dataclass(frozen=True)
@@ -32,6 +32,9 @@ class _Ledger(BaseModel):
     neuron_day: date | None = None  # the day of both daily counts
     neurons: float = 0.0
     day_usd: float = 0.0
+    # Prompt tokens of the day by cache outcome; absent from older ledger files.
+    cache_hit_tokens: int = 0
+    cache_miss_tokens: int = 0
 
 
 class UsageMeter:
@@ -108,12 +111,31 @@ class UsageMeter:
         self.run.output_tokens += output_tokens
         self.run.cost_usd += cost_usd
         self.run.neurons += neurons
+        before = self._ledger if self._is_today() else _Ledger()
         self._ledger = _Ledger(
             session_usd=self.session_usd + cost_usd,
             neuron_day=self._clock.now().date(),
             neurons=self.neurons_today() + neurons,
             day_usd=self.usd_today() + cost_usd,
+            cache_hit_tokens=before.cache_hit_tokens,
+            cache_miss_tokens=before.cache_miss_tokens,
         )
+        self._save()
+
+    def record_llm_call(self, call: LlmCall, *, cost_usd: float, estimated: bool = False) -> None:
+        """Like `record`, and keeps how much of the prompt the provider had cached."""
+        self.record(
+            input_tokens=call.input_tokens,
+            output_tokens=call.output_tokens,
+            cost_usd=cost_usd,
+            estimated=estimated,
+        )
+        self.run.llm_calls.append(call)
+        self._ledger.cache_hit_tokens += call.cache_hit_tokens
+        self._ledger.cache_miss_tokens += call.cache_miss_tokens
+        self._save()
+
+    def _save(self) -> None:
         if self._file:
             self._file.parent.mkdir(parents=True, exist_ok=True)
             self._file.write_text(self._ledger.model_dump_json(), encoding="utf-8")

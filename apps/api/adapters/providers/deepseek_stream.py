@@ -34,6 +34,15 @@ class _StreamChoice(BaseModel):
 class StreamUsage(BaseModel):
     prompt_tokens: int
     completion_tokens: int
+    # The context caching guide (api-docs.deepseek.com, checked 12/2026).
+    prompt_cache_hit_tokens: int | None = None
+    prompt_cache_miss_tokens: int | None = None
+
+    def cache_hits(self) -> int:
+        """Without both counts, the whole prompt is taken as a miss, the dearer case."""
+        if self.prompt_cache_hit_tokens is None or self.prompt_cache_miss_tokens is None:
+            return 0
+        return max(0, min(self.prompt_cache_hit_tokens, self.prompt_tokens))
 
 
 class _Chunk(BaseModel):

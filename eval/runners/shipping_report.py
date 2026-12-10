@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 from eval.judge.runs import JudgeRecord
 from eval.runners.oracle_score import Scored
-from eval.runners.report import AnswerRecord, QuestionResult, Report
+from eval.runners.report import AnswerRecord, QuestionResult, Report, SearchRecord
 
 GROUPS = ("A", "B", "C", "D", "E")
 TOOL_LIMIT = "tool_limit"
@@ -64,11 +64,16 @@ def _group_rows(report: Report, judged: Judged) -> list[str]:
     return rows
 
 
+def _search_capped(search: SearchRecord) -> bool:
+    # Reports saved before the flag existed only have the stop reason.
+    return search.search_limit_reached or search.stop_reason == TOOL_LIMIT
+
+
 def _tools(report: Report) -> list[str]:
     answers = [(r, r.answer) for r in report.results if r.answer]
     group_b = [(r, a) for r, a in answers if r.group == "B"]
     group_d = [(r, a) for r, a in answers if r.group == "D"]
-    capped = [r.id for r, a in answers if a.search and a.search.stop_reason == TOOL_LIMIT]
+    capped = [r.id for r, a in answers if a.search and _search_capped(a.search)]
     lines = [
         f"- Nhóm B: {sum(calc_calls(a) for _, a in group_b)} lần gọi công cụ tính, "
         f"{sum(calc_calls(a) > 0 for _, a in group_b)}/{len(group_b)} câu có gọi "
@@ -137,7 +142,7 @@ def _overall(report: Report, judged: Judged) -> list[str]:
     capped = sum(
         1
         for r in answered
-        if r.answer and r.answer.search and r.answer.search.stop_reason == TOOL_LIMIT
+        if r.answer and r.answer.search and _search_capped(r.answer.search)
     )
     return [
         f"- Câu có câu trả lời: {len(answered)}/{len(report.results)}; được chấm: {len(scored)}.",

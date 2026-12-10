@@ -42,6 +42,8 @@ class DailyCostRow(Base):
     day: Mapped[date] = mapped_column(Date, primary_key=True)
     usd: Mapped[float] = mapped_column(default=0.0)
     neurons: Mapped[float] = mapped_column(default=0.0)
+    cache_hit_tokens: Mapped[int] = mapped_column(server_default="0")
+    cache_miss_tokens: Mapped[int] = mapped_column(server_default="0")
 
 
 class RunRow(Base):
@@ -57,6 +59,11 @@ class RunRow(Base):
     created_at: Mapped[datetime]
     # What the call was for: "chat" for an answer, "title" for naming a conversation.
     label: Mapped[str] = mapped_column(server_default="chat")
+    cache_hit_tokens: Mapped[int] = mapped_column(server_default="0")
+    cache_miss_tokens: Mapped[int] = mapped_column(server_default="0")
+    # Counts and durations only, never text.
+    llm_calls: Mapped[list[dict[str, int]]] = mapped_column(JSONB, server_default=text("'[]'"))
+    timings: Mapped[dict[str, object] | None] = mapped_column(JSONB)
 
 
 class FeedbackRow(Base):

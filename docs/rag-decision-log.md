@@ -731,3 +731,11 @@ Trung bình 0,0073 USD/câu khi bật, 0,0026 khi tắt (số "tắt" lấy từ
 - Khi bật `xref_agentic`: kết quả của vòng vừa chạy không bị rút; vòng cũ thì rút kết quả tìm trước, điều đã đọc sau cùng.
 
 **Chưa đo.** Chỉ kiểm bằng model giả.
+
+## Giá token trúng cache, thời gian từng chặng, lý do dừng (12/2026)
+
+**Chi phí trước đây là cận trên.** Đến PR này, mọi số USD (ledger, `daily_cost`, báo cáo eval, README) tính toàn bộ input theo giá thường (0,15 USD mỗi 1 triệu token, gấp đôi giờ cao điểm). DeepSeek tính phần trúng cache 0,003 USD (trang giá, đọc ngày 2026-12-10). Tỉ lệ trúng cache của các lần chạy cũ không được ghi nên không tính lại được. Từ giờ số mới thấp hơn số cũ dù hành vi không đổi: đừng so trực tiếp. Trần chi phí cũng chạm muộn hơn.
+
+**Ghi gì.** Mỗi lần gọi LLM: input, cache_hit, cache_miss (log và `runs.llm_calls`). Mỗi câu hỏi: `runs.timings` gồm trước planner, từng vòng (LLM, act), từ lúc gọi bước trả lời tới chữ đầu, chữ đầu tính từ đầu, tổng. `timings` tính từ lúc nhận câu hỏi (trước khi nạp lịch sử), còn `latency_ms` giữ mốc cũ. Chỉ có số, không có nội dung. Đường `--planner` chưa đo từng vòng.
+
+**Lý do dừng.** `token_budget` được xét trước `tool_limit`, và vòng `calc_round` không tính vào ngân sách token khi xét. Cờ mới `search_limit_reached` giữ nghĩa "đã dùng hết lượt tìm", nên chỉ số "chạm trần" của eval không đổi nghĩa.

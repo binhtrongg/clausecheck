@@ -20,6 +20,7 @@ from agent.calc_round import calc_round_messages
 from agent.no_search import NO_SEARCH_SPEC, split_no_search
 from agent.planner_budget import PlannerBudget, ToolRead
 from agent.progress import CalcRoundFinished, PlanFinished, PlanStarted
+from agent.timings import StageTimings
 from agent.tools import Tool, ToolContext
 from agent.xref import CrossReferences
 from ports.llm_client import ChatMessage, ToolCall, ToolLLMClient, ToolSpec
@@ -81,6 +82,7 @@ class SearchState(TypedDict):
     found: tuple[RetrievedArticle, ...]
     # What the user wrote, which a calculator checks its values against.
     user_texts: tuple[str, ...]
+    timings: StageTimings
 
 
 SearchGraph = CompiledStateGraph[SearchState, None, SearchState, SearchState]
@@ -125,7 +127,8 @@ class _Nodes:
         if offered:
             specs.append(NO_SEARCH_SPEC)
         messages, reads = self._fitted(state, specs)
-        response = await self._llm.choose_tools(messages, specs)
+        with state["timings"].planning():
+            response = await self._llm.choose_tools(messages, specs)
         discount = self._budget.fetched_tokens(reads) if self._budget else 0
         calls, reply = split_no_search(response.tool_calls) if offered else (None, None)
         calls = response.tool_calls if calls is None else calls
@@ -189,8 +192,9 @@ class _Nodes:
             found=state["found"],
             context=ToolContext(user_texts=state["user_texts"]),
         )
-        for call in state["pending"]:
-            await done.handle(call)
+        with state["timings"].acting():
+            for call in state["pending"]:
+                await done.handle(call)
         acted = state.copy()
         acted["messages"] = done.messages
         acted["pending"] = ()
@@ -215,14 +219,16 @@ class _Nodes:
         messages = calc_round_messages(
             question, state["found"], specs, self._limits.chars_per_token
         )
-        response = await self._llm.choose_tools(messages, specs)
+        with state["timings"].planning():
+            response = await self._llm.choose_tools(messages, specs)
         calls = tuple(c for c in response.tool_calls if self._is_calc(c))
         calls = calls[: self._limits.max_calc_calls]
         write = get_stream_writer()
         write(CalcRoundFinished(len(calls), response.input_tokens, response.output_tokens))
-        for call in calls:
-            if parsed := parse_call(self._tools, call):
-                await run_tool(*parsed, ToolContext(user_texts=state["user_texts"]))
+        with state["timings"].acting():
+            for call in calls:
+                if parsed := parse_call(self._tools, call):
+                    await run_tool(*parsed, ToolContext(user_texts=state["user_texts"]))
         return state
 
     def after_plan(self, state: SearchState) -> Literal["act", "calc_round", "__end__"]:
