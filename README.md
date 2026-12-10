@@ -142,4 +142,4 @@ docs/        thiết kế và ghi chép
 
 ## License
 
-Mã nguồn theo [MIT](LICENSE). License này không áp dụng cho văn bản luật trong `data/laws/`. Đó là văn bản nhà nước, bạn cần kiểm tra điều khoản sử dụng trước khi phát hành lại dữ liệu.
+Mã nguồn theo [MIT](LICENSE). License này không áp dụng cho văn bản luật trong `data/laws/`. Đó là văn bản nhà nước, bạn cần kiểm tra điều khoản sử dụng trước khi phát hành lại dữ liệu. `eval/golden/` (câu hỏi, nhãn, đáp án) cũng không nằm trong license này; xem eval/golden/README.md.
