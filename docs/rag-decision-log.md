@@ -683,5 +683,20 @@ Trung bình 0,0073 USD/câu khi bật, 0,0026 khi tắt (số "tắt" lấy từ
 - Phần token của điều lấy thêm (nhân 1,1) không tính vào trần, nên chúng không thể là nguyên nhân mất lượt tìm hay công cụ tính. Chi phí thật vẫn tính đủ vào trần tiền.
 - Điều lấy thêm dài hơn 3000 ký tự (`xref_max_chars`) chỉ giữ các khoản được dẫn tới, hoặc các khoản đầu nếu không nêu khoản, nguyên khoản, kèm một dòng ghi là trích một phần.
 
-**Còn lại.** Ca xấu nhất với 4 lượt tìm tuần tự vẫn mất công cụ tính, dù có hay không lấy thêm: riêng phần gốc (câu hỏi, ngữ cảnh hội thoại, schema công cụ) gửi 4 lần đã khoảng 20.000 token. Cách xử lý có thể là nâng `agent_max_planner_tokens` cho v2 hoặc dành riêng một vòng cho công cụ tính; chưa làm. **Chưa kiểm với model thật.**
+**Còn lại.** Ca xấu nhất với 4 lượt tìm tuần tự vẫn mất công cụ tính, dù có hay không lấy thêm: riêng phần gốc (câu hỏi, ngữ cảnh hội thoại, schema công cụ) gửi 4 lần đã khoảng 20.000 token. Đã xử lý bằng vòng tính riêng ở mục dưới. **Chưa kiểm với model thật.**
+
+## `reserve_calc_round`: một vòng riêng cho công cụ tính (12/2026)
+
+**Vì sao.** Hết lượt tìm hoặc hết token thì vòng lập kế hoạch dừng, công cụ tính có thể chưa được gọi (ca xấu nhất ở mục trên).
+
+**Thiết kế** (bật ở `shipping_v2`, tắt ở `shipping`).
+- Chạy khi đủ cả ba: đã chạm `max_search_calls` hoặc trần token của bước lập kế hoạch; chưa gọi công cụ tính; câu hỏi có dấu hiệu cần tính.
+- Đúng một lời gọi model, chỉ đưa các công cụ `calc_*`. Không tính vào lượt tìm, không bị trần token chặn, vẫn tính vào trần chi phí và ledger.
+- Yêu cầu gửi đi là bản riêng, tối đa khoảng 6000 token: một câu hướng dẫn, câu hỏi (kèm khối `followup_context` nếu có), tiêu đề các điều đã tìm và tối đa 400 ký tự đầu mỗi khoản khớp. Planner prompt không đổi.
+- Không gọi công cụ tính thì không phát bước nào.
+- Log mỗi lần dùng: `calc round used: calls=N stop_reason=X`, không có nội dung.
+
+**Dấu hiệu cần tính** (`agent/calc_signal.py`). Trước đây không có tín hiệu nào trong code: model tự quyết theo câu "đã nêu số liệu và hỏi số tiền hoặc số ngày" trong prompt, và lời gọi tính mà model đã yêu cầu thì luôn được chạy. Code đọc đúng câu đó từ chữ của người dùng: có số kèm đơn vị, và hỏi "bao nhiêu", "mấy", "tính", "trợ cấp" hoặc "được gì". Trên dev: bắt 6/6 câu nhóm B, bắt nhầm 2/22 câu khác (q031, q133). Từ khóa được chỉnh theo chính các câu này nên số này lạc quan; tập test không được xem để chỉnh. Nhầm thì tốn thêm một lời gọi nhỏ, sót thì mất phép tính.
+
+**Chưa kiểm với model thật.** Chưa biết model có gọi công cụ tính từ bản tóm tắt này hay không, và chi phí thật của vòng này.
 

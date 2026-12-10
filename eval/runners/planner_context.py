@@ -34,6 +34,7 @@ from retrieval.search import DenseRetriever, RetrievedArticle
 NO_LIMIT = 10_000_000
 SEARCHES = 4
 PER_SEARCH = 5
+FACTS = "Tôi làm 8 tháng, lương 10 triệu, được trợ cấp bao nhiêu? "
 
 
 @dataclass(frozen=True)
@@ -101,7 +102,11 @@ def _recall() -> Recall:
 
 
 async def measure(
-    scenario: Scenario, *, safety_net: bool, max_tokens: int | None = None
+    scenario: Scenario,
+    *,
+    safety_net: bool,
+    max_tokens: int | None = None,
+    calc_round: bool = False,
 ) -> Measured:
     """`safety_net` off runs without a budget, to see where it would have been passed."""
     settings = Settings(profile="shipping_v2")
@@ -137,6 +142,7 @@ async def measure(
         with_calc=True,
         extras=PromptExtras(PERSONA_DAM, offtopic_skip=True, followup_context=True),
         xref=xref if scenario.fetched_per_call else None,
+        reserve_calc_round=calc_round,
     )
     outcome = await _search(agent, scenario)
     totals = [sum(planner.inputs[: n + 1]) for n in range(len(planner.inputs))]
@@ -154,7 +160,9 @@ async def _search(agent: AgenticSearch, scenario: Scenario) -> SearchOutcome:
         history = (ChatMessage("user", "hỏi"), ChatMessage("assistant", "đáp"))
         context = SearchContext(history, (), (), _recall())
     emitter = RunEmitter(RecordingEventSink(), FixedClock(datetime(2026, 12, 10, tzinfo=UTC)), "r")
-    return await agent.search(("x" * scenario.question_chars), emitter, context)
+    # The figures stand for the user's; the padding brings the question to its length.
+    question = (FACTS + "x" * scenario.question_chars)[: max(scenario.question_chars, len(FACTS))]
+    return await agent.search(question, emitter, context)
 
 
 def lengths() -> dict[int, int]:
@@ -181,6 +189,13 @@ def scenarios(sizes: dict[int, int]) -> tuple[Scenario, ...]:
     )
 
 
+VARIANTS = (
+    ("lưới tắt, không trần", False, False),
+    ("lưới bật", True, False),
+    ("lưới bật, có vòng tính riêng", True, True),
+)
+
+
 async def report() -> str:
     sizes = lengths()
     ordered = sorted(sizes.values())
@@ -189,10 +204,10 @@ async def report() -> str:
         f"p90 {ordered[int(0.9 * len(ordered))]}, lớn nhất {ordered[-1]}",
     ]
     for scenario in scenarios(sizes):
-        for safety_net in (False, True):
-            run = await measure(scenario, safety_net=safety_net)
+        for name, safety_net, calc_round in VARIANTS:
+            run = await measure(scenario, safety_net=safety_net, calc_round=calc_round)
             lines.append(
-                f"{scenario.name} | lưới {'bật' if safety_net else 'tắt, không trần'} | "
+                f"{scenario.name} | {name} | "
                 f"vào mỗi vòng {list(run.inputs)} | cộng dồn {list(run.cumulative)} | "
                 f"tìm {run.searches}, tính {'có' if run.calculated else 'KHÔNG'}"
             )

@@ -11,7 +11,7 @@ import unicodedata
 
 from pydantic import BaseModel, Field, ValidationError
 
-from ports.llm_client import ToolSpec
+from ports.llm_client import ToolCall, ToolSpec
 
 logger = logging.getLogger(__name__)
 
@@ -88,3 +88,20 @@ def parse_reply(arguments: str) -> str | None:
     except ValidationError:
         return None
     return reply or None
+
+
+def split_no_search(
+    calls: tuple[ToolCall, ...],
+) -> tuple[tuple[ToolCall, ...] | None, str | None]:
+    """What is left to run, and the reply that ends the turn.
+
+    A search asked for in the same round wins: when in doubt, search. Unreadable arguments
+    leave the calls as they are, so the model is told the call was bad.
+    """
+    others = tuple(call for call in calls if call.name != NO_SEARCH_NAME)
+    if others:
+        return others, None
+    for call in calls:
+        if reply := parse_reply(call.arguments):
+            return (), reply
+    return None, None
