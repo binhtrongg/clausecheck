@@ -11,6 +11,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -21,6 +22,8 @@ logger = logging.getLogger(__name__)
 DATE_FORMAT = "%d/%m/%Y"
 UNVERIFIED_NOTE = "thông tin từ nguồn thứ cấp, chưa đối chiếu bản chính thức"
 
+ChangeType = Literal["sua_doi", "bo_sung", "bai_bo", "thay_cum_tu"]
+
 
 class AffectedArticle(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -28,6 +31,10 @@ class AffectedArticle(BaseModel):
     article_no: int
     reason: str
     verified: bool = False
+    # Descriptive only: the notice is worded by `reason`, which names the change itself.
+    change_types: tuple[ChangeType, ...] = ()
+    effective_date: date | None = None
+    law_refs: tuple[str, ...] = ()
 
 
 class PendingAmendment(BaseModel):

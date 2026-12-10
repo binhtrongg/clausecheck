@@ -739,3 +739,9 @@ Trung bình 0,0073 USD/câu khi bật, 0,0026 khi tắt (số "tắt" lấy từ
 **Ghi gì.** Mỗi lần gọi LLM: input, cache_hit, cache_miss (log và `runs.llm_calls`). Mỗi câu hỏi: `runs.timings` gồm trước planner, từng vòng (LLM, act), từ lúc gọi bước trả lời tới chữ đầu, chữ đầu tính từ đầu, tổng. `timings` tính từ lúc nhận câu hỏi (trước khi nạp lịch sử), còn `latency_ms` giữ mốc cũ. Chỉ có số, không có nội dung. Đường `--planner` chưa đo từng vòng.
 
 **Lý do dừng.** `token_budget` được xét trước `tool_limit`, và vòng `calc_round` không tính vào ngân sách token khi xét. Cờ mới `search_limit_reached` giữ nghĩa "đã dùng hết lượt tìm", nên chỉ số "chạm trần" của eval không đổi nghĩa.
+
+## Sửa dữ liệu sửa đổi chờ hiệu lực (11/12/2026)
+
+`pending_amendments.json` được viết lại theo bản scan có chữ ký của Luật 52/2026/QH16 (chưa đối chiếu Công báo): từ 11 điều thành 35, bỏ Điều 55 và 58 (không bị sửa), Điều 112 ghi rõ 11 lên 13 ngày. Thêm trường tùy chọn `change_types`, `effective_date`, `law_refs`; prompt và cách dựng ghi chú không đổi.
+
+**Dữ liệu đổi sau mốc đo.** Các số của `shipping` đã công bố được đo với dữ liệu cũ và tái lập bằng tag `eval-frozen-244750e`, không phải bằng main. Thay đổi ảnh hưởng trực tiếp nhóm D (ghi chú nay có nội dung mà q213, q215 bị chấm thiếu), và có thể ảnh hưởng nhóm khác vì nhiều điều hơn được gắn ghi chú. **Chưa đo lại.** Tập test không được dùng để chỉnh.

@@ -62,7 +62,7 @@ Kiểm tra: tập số chú thích trong thân điều bằng đúng tập số 
 ## 8. Luật đã thông qua nhưng chưa có hiệu lực
 
 - Luật số 52/2026/QH16, thông qua 21/11/2026, hiệu lực 01/03/2027. Sửa Bộ luật Lao động và bốn luật khác. Ghi trong `data/laws/notes/pending_amendments.json`, **không** gộp vào `amendments` của văn bản hợp nhất.
-- Các điều liên quan: 112 (nghỉ lễ, tết), 73 (thương lượng tập thể), 151 (lao động nước ngoài), 202 (đình công), và Mục 5 (cho thuê lại, Điều 52–58). Chỉ đã đối chiếu tiêu đề điều trong văn bản hợp nhất; nội dung sửa đổi chưa xác minh.
-- Trạng thái: **chưa xác minh bản văn chính thức**. Số hiệu và ngày thông qua khớp giữa các nguồn thứ cấp (thuvienphapluat.vn, luatvietnam.vn, VASEP). Phải đối chiếu Điều 1 của luật này trước khi trả lời như đã xác nhận.
+- Đã đọc bản scan có chữ ký ngày 11/12/2026, **chưa đối chiếu Công báo**. Sửa đổi, bổ sung: 52, 53, 54, 56, 57, 73, 92, 112, 119, 133, 151, 202, 205, 211, 214. Bãi bỏ: khoản 3 Điều 92, Điều 215, 216. Chỉ thay cụm từ: 12, 21, 60, 61, 76, 77, 107, 116, 142, 143, 145, 146, 147, 160, 177, 181, 185, 213. Điều 55 và 58 không bị sửa. Đổi tên Chương XVI.
+- `verified` vẫn là `false` nên câu trả lời vẫn kèm lời cảnh báo; chỉ đổi sau khi đối chiếu Công báo.
 - Cách dùng khi trả lời: nội dung hiện hành lấy từ văn bản hợp nhất, kèm cảnh báo "sắp thay đổi" nếu điều đó nằm trong `pending`. Ví dụ: "Theo văn bản hợp nhất ngày 12/02/2026. Có luật mới được thông qua ngày 21/11/2026, hiệu lực 01/03/2027, sẽ thay đổi nội dung này."
 - Golden set: nhóm câu hỏi "hiệu lực theo thời gian" đổi thành hai loại, "hiện hành" và "sắp thay đổi". Không có nhóm câu hỏi về nội dung trước sửa đổi, vì văn bản không chứa nội dung đó.
