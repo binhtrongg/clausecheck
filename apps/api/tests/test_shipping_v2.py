@@ -13,6 +13,7 @@ from adapters.fakes.clock import FixedClock
 from adapters.fakes.event_sink import RecordingEventSink
 from adapters.fakes.llm import ScriptedLLM
 from agent.agentic import AgenticSearch
+from agent.article_links import READ_ADDENDUM
 from agent.context import AttachmentMeta, SearchContext
 from agent.draft import UNCITED_NOTE
 from agent.no_search import (
@@ -34,6 +35,7 @@ from ports.llm_client import ChatMessage, LLMResponse, ToolCall, ToolSpec
 from tests.slice.support import ask, chat_for, quota_service
 
 OLD_TOOLS = ["search_law", "get_article", "calc_severance", "calc_overtime", "calc_leave"]
+V2_TOOLS = [*OLD_TOOLS, "read_articles"]
 GREETING = "Chào bạn, mình là Mr. Đam."
 SKIP = ToolCall("c1", NO_SEARCH_NAME, f'{{"reason": "chào", "reply": "{GREETING}"}}')
 SEARCH = ToolCall("c2", "search_law", '{"query": "nghỉ phép"}')
@@ -82,7 +84,7 @@ def test_v2_is_the_frozen_profile_plus_its_own_flags() -> None:
         "persona_dam": True,
         "offtopic_skip": True,
         "followup_context": True,
-        "xref_expand": True,
+        "xref_agentic": True,
         "limit_notice": True,
         "flag_unverified": True,
         "max_search_calls": 4,
@@ -108,10 +110,11 @@ async def test_with_the_flags_on_the_text_is_appended_and_the_tool_offered_once(
     await container.pipeline.run("nghỉ phép?", _emitter(RecordingEventSink()))
     plan, _, answer = llm.requests
     base = plan_prompt("plan-v0", 4, True, 2)
-    assert plan[0].content == f"{base}\n\n{PERSONA_DAM}\n\n{OFFTOPIC_ADDENDUM}"
+    read = READ_ADDENDUM.format(max_calls=3)
+    assert plan[0].content == f"{base}\n\n{PERSONA_DAM}\n\n{OFFTOPIC_ADDENDUM}\n\n{read}"
     assert answer[0].content == f"{SYSTEM_PROMPT}\n\n{PERSONA_DAM}"
     # Not offered once something was searched.
-    assert offered == [[*OLD_TOOLS, NO_SEARCH_NAME], OLD_TOOLS]
+    assert offered == [[*V2_TOOLS, NO_SEARCH_NAME], V2_TOOLS]
 
 
 async def test_small_talk_takes_one_call_and_shows_no_step_and_no_warning() -> None:
@@ -187,8 +190,9 @@ async def test_the_tool_is_left_out_when_a_file_is_attached() -> None:
     assert isinstance(agent, AgenticSearch)
     context = SearchContext((), (AttachmentMeta(1, 100),), ())
     await agent.search("xin chào", _emitter(RecordingEventSink()), context)
-    assert offered == [OLD_TOOLS]
-    assert llm.requests[0][0].content == plan_prompt("plan-v0", 4, True, 2)
+    assert offered == [V2_TOOLS]
+    read = READ_ADDENDUM.format(max_calls=3)
+    assert llm.requests[0][0].content == f"{plan_prompt('plan-v0', 4, True, 2)}\n\n{read}"
 
 
 @pytest.mark.parametrize(

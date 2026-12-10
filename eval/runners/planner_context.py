@@ -1,4 +1,4 @@
-"""How large the planner's context gets in shipping_v2, estimated offline.
+"""How large the planner's context gets with `xref_expand`, estimated offline.
 
 Run in apps/api: `PYTHONPATH=.:../.. uv run python -m eval.runners.planner_context`.
 
@@ -19,7 +19,7 @@ from adapters.fakes.llm import ScriptedLLM
 from agent.agentic import AgenticSearch, PromptExtras, SearchOutcome
 from agent.calc.tools import build_calc_tools
 from agent.context import Recall, SearchContext
-from agent.graph import SearchLimits
+from agent.graph import References, SearchLimits
 from agent.persona import PERSONA_DAM
 from agent.planner_budget import PlannerBudget
 from agent.tools import GetArticleTool, SearchLawTool, Tool, ToolContext, ToolRequest, ToolResult
@@ -69,7 +69,10 @@ class _ScriptedPlanner(ScriptedLLM):
         self.inputs.append(self._estimator.estimate(messages, tools))
         call = (self._calls.pop(0),) if self._calls else ()
         return LLMResponse(
-            text="", tool_calls=call, input_tokens=self.inputs[-1], output_tokens=self._output_tokens
+            text="",
+            tool_calls=call,
+            input_tokens=self.inputs[-1],
+            output_tokens=self._output_tokens,
         )
 
 
@@ -141,7 +144,7 @@ async def measure(
         limits=limits,
         with_calc=True,
         extras=PromptExtras(PERSONA_DAM, offtopic_skip=True, followup_context=True),
-        xref=xref if scenario.fetched_per_call else None,
+        references=References(xref if scenario.fetched_per_call else None),
         reserve_calc_round=calc_round,
     )
     outcome = await _search(agent, scenario)

@@ -9,7 +9,7 @@ import json
 import logging
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from agent.planner_prompt import tool_result_text
 from ports.llm_client import ChatMessage, ToolSpec
@@ -35,6 +35,9 @@ class ToolRead:
     preview_chars: int
     # Fetched articles the planner is told about by title only.
     hidden: frozenset[int] = frozenset()
+    # Lines shown under searched articles, and one after them all.
+    notes: Mapping[int, str] = field(default_factory=dict)
+    footer: str = ""
 
     def _fetched_text(self, article: RetrievedArticle) -> str:
         if article.article_no not in self.hidden:
@@ -43,8 +46,9 @@ class ToolRead:
         return f"Điều {article.article_no}. {title} (đã lấy thêm theo dẫn chiếu)"
 
     def text(self) -> str:
-        parts = [tool_result_text(self.searched, self.preview_chars)]
+        parts = [tool_result_text(self.searched, self.preview_chars, self.notes)]
         parts += [self._fetched_text(article) for article in self.fetched]
+        parts += [self.footer] if self.footer else []
         return "\n\n".join(parts)
 
 

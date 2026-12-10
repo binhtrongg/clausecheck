@@ -663,6 +663,8 @@ Trung bình 0,0073 USD/câu khi bật, 0,0026 khi tắt (số "tắt" lấy từ
 
 **Kế hoạch đo khi có kinh phí.** Chạy tay 10 câu tình huống, rồi dev 28 câu cộng vài câu dev mới có dẫn chiếu chéo. Không dùng tập test để chỉnh.
 
+**Thay đổi sau đó:** `shipping_v2` không còn bật `xref_expand`, xem mục `xref_agentic`. Code vẫn giữ.
+
 ## Ngân sách của bước lập kế hoạch khi lấy thêm điều (12/2026)
 
 **Vì sao.** Trần 30.000 token là cộng dồn đầu vào và đầu ra qua mọi vòng lập kế hoạch, mỗi vòng gửi lại các kết quả trước. Thêm điều được dẫn tới và lượt tìm thứ 4 làm trần bị chạm sớm, và vòng bị cắt thường là vòng gọi công cụ tính.
@@ -700,3 +702,20 @@ Trung bình 0,0073 USD/câu khi bật, 0,0026 khi tắt (số "tắt" lấy từ
 
 **Chưa kiểm với model thật.** Chưa biết model có gọi công cụ tính từ bản tóm tắt này hay không, và chi phí thật của vòng này.
 
+## `xref_agentic`: model tự chọn điều được dẫn tới để đọc (12/2026)
+
+**Vì sao đổi.** `xref_expand` tự kéo tối đa 3 điều theo số lần được dẫn tới, nên hay kéo điều chung chung không liên quan (Điều 16, 31, 169, 99, 112, 62) trong khi model không yêu cầu. Quan sát ở cả 3/3 câu thử tay với model thật. Đây không phải số đo.
+
+**Thiết kế** (bật ở `shipping_v2`, thay `xref_expand`; `shipping` giữ nguyên).
+- Mỗi điều trong kết quả `search_law` kèm dòng "Dẫn tới: Điều N (tiêu đề), …", tối đa 4 điều, bỏ điều đã có trong kết quả của câu hỏi này. Chỉ số điều và tiêu đề, lấy từ `refs` trong `articles.jsonl`.
+- Công cụ `read_articles(article_ids)`: tối đa 3 điều mỗi lần, 3 lần mỗi câu, không tính vào `max_search_calls`, trả toàn văn từ kho luật, không qua retrieval. Chỉ nhận số điều đã có trong kết quả hoặc trong dòng "Dẫn tới"; số khác bị từ chối.
+- Planner prompt không sửa; thêm một đoạn nối vào cuối.
+- Điều đã đọc vào ngữ cảnh trả lời và được trích như điều tìm được. Bước hiển thị có `kind: read`.
+- Lưới an toàn token vẫn chạy: khi sắp chạm trần, kết quả cũ bị rút còn 400 ký tự mỗi điều (dòng "Dẫn tới" được giữ). Khác với điều lấy thêm trước đây, nội dung đọc qua `read_articles` **tính vào** trần 30.000 token như kết quả tìm.
+
+**Chưa đo.** Chỉ kiểm bằng test với model giả.
+
+**Rủi ro.**
+- Model có thể không gọi `read_articles`, nên mất điều cần thiết (ví dụ Điều 47). Phải kiểm bằng model thật.
+- `get_article` vẫn còn và vẫn tính vào trần tìm kiếm; model có thể dùng nó thay `read_articles`.
+- Đọc toàn văn tối đa 9 điều làm tăng chi phí, độ trễ và có thể chạm trần token sớm hơn. `eval.runners.planner_context` chỉ ước lượng cho `xref_expand`, chưa ước lượng cách này.

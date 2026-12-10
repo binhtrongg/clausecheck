@@ -7,17 +7,17 @@ from dataclasses import dataclass, replace
 from itertools import zip_longest
 from typing import Literal, Protocol
 
+from agent.article_links import READ_ADDENDUM
 from agent.calc_signal import needs_calculation
 from agent.context import SearchContext
 from agent.followup import planner_input
-from agent.graph import SearchLimits, SearchState, build_search_graph
+from agent.graph import NO_REFERENCES, References, SearchLimits, SearchState, build_search_graph
 from agent.no_search import NO_SEARCH_INTENT, OFFTOPIC_ADDENDUM, is_pure_courtesy
 from agent.persona import with_addenda
 from agent.planner_prompt import PlanPromptVersion, plan_prompt
 from agent.progress import Expanded, Progress
 from agent.search_run import SearchRun
 from agent.tools import Tool, ToolName
-from agent.xref import CrossReferences
 from events.emitter import RunEmitter
 from ports.errors import BudgetExceededError, PortError
 from ports.llm_client import ChatMessage, ToolLLMClient
@@ -102,18 +102,18 @@ class AgenticSearch:
         prompt_version: PlanPromptVersion = "plan-v0",
         with_calc: bool = False,
         extras: PromptExtras = PromptExtras(),
-        xref: CrossReferences | None = None,
+        references: References = NO_REFERENCES,
         limit_notice: bool = False,
         reserve_calc_round: bool = False,
     ) -> None:
         self.with_calc = with_calc
         self.extras = extras
         self.limits = limits
-        self.xref = xref
+        self.references = references
         self.limit_notice = limit_notice
         self.reserve_calc_round = reserve_calc_round
         self.prompt_version = prompt_version
-        self._graph = build_search_graph(llm, tools, limits, xref)
+        self._graph = build_search_graph(llm, tools, limits, references)
         self._fallback = fallback
         self._fallback_top_k = fallback_top_k
 
@@ -131,8 +131,7 @@ class AgenticSearch:
         known = {article.article_no for article in articles}
         articles += [a for a in run.expanded if a.article_no not in known]
         # A count only, to learn how often the later search calls are used.
-        searches = sum(1 for done in run.found if done.calculation is None)
-        logger.info("search calls: %d of %d", searches, self.limits.max_tool_calls)
+        logger.info("search calls: %d of %d", run.search_count, self.limits.max_tool_calls)
         use_fallback = not articles and failure is not None
         if use_fallback:
             articles = await self._search_directly(question, emitter)
@@ -191,17 +190,24 @@ class AgenticSearch:
             return question
         return planner_input(question, context.recall)
 
-    async def _drive(self, question: str, run: SearchRun, reserve_calc: bool) -> StopReason | None:
-        """Consume the graph's stream; return why it was cut short, if it was."""
+    def _system_prompt(self, may_skip: bool) -> str:
         prompt = plan_prompt(
             self.prompt_version,
             self.limits.max_tool_calls,
             self.with_calc,
             self.limits.max_calc_calls,
         )
-        if run.defer_plan:
-            persona = (self.extras.persona,) if self.extras.persona else ()
-            prompt = with_addenda(prompt, *persona, OFFTOPIC_ADDENDUM)
+        addenda: list[str] = []
+        if may_skip:
+            addenda += [self.extras.persona] if self.extras.persona else []
+            addenda.append(OFFTOPIC_ADDENDUM)
+        if self.references.links is not None:
+            addenda.append(READ_ADDENDUM.format(max_calls=self.limits.max_read_calls))
+        return with_addenda(prompt, *addenda)
+
+    async def _drive(self, question: str, run: SearchRun, reserve_calc: bool) -> StopReason | None:
+        """Consume the graph's stream; return why it was cut short, if it was."""
+        prompt = self._system_prompt(run.defer_plan)
         state = SearchState(
             messages=[
                 ChatMessage(role="system", content=prompt),
@@ -210,11 +216,13 @@ class AgenticSearch:
             pending=(),
             calls_used=0,
             calc_used=0,
+            article_reads=0,
             progressed=True,
             planner_tokens=0,
             offer_no_search=run.defer_plan,
             searched=(),
             expanded=(),
+            linked=(),
             reads=(),
             discounted_tokens=0,
             reserve_calc=reserve_calc,
@@ -239,8 +247,7 @@ class AgenticSearch:
         return None
 
     def _finished_because(self, run: SearchRun) -> StopReason:
-        searches = sum(1 for done in run.found if done.calculation is None)
-        if searches >= self.limits.max_tool_calls:
+        if run.search_count >= self.limits.max_tool_calls:
             return "tool_limit"
         charged = run.input_tokens + run.output_tokens - run.discounted_tokens
         if charged >= self.limits.max_planner_tokens:
@@ -255,9 +262,9 @@ class AgenticSearch:
 
     async def _expand_directly(self, articles: list[RetrievedArticle], run: SearchRun) -> None:
         """The fallback is a search too, so its references are fetched the same way."""
-        if self.xref is None:
+        if self.references.xref is None:
             return
         numbers = article_numbers(articles)
-        if extra := self.xref.expand(numbers, set(numbers)):
+        if extra := self.references.xref.expand(numbers, set(numbers)):
             await run.handle(Expanded(extra))
             articles.extend(extra)
