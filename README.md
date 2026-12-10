@@ -77,11 +77,13 @@ Cấu hình đo trên test là `shipping` tại commit `244750e`, khi chưa có 
 - Judge đối chiếu với bản chấm của Claude, chưa có người chấm tay; nhãn dev chưa duyệt.
 - File đính kèm dài quá ngưỡng bị từ chối (422); chưa đo OCR trên ảnh chụp thật.
 - Rate limit nằm trong bộ nhớ, chỉ đúng cho một tiến trình API.
-- Kho luật là văn bản hợp nhất chốt ngày 12/02/2026; câu trả lời có thể sai hoặc lỗi thời.
+- Kho luật là văn bản hợp nhất 18/VBHN-VPQH (12/02/2026), có thể lỗi thời với sửa đổi được thông qua hoặc có hiệu lực sau ngày đó (ví dụ Điều 139: văn bản ghi nội dung có hiệu lực từ 01/07/2026, không còn nội dung trước đó). Câu trả lời có thể sai hoặc lỗi thời.
 
 Phân tích nguyên nhân có thể ở nhóm D (giả thuyết) nằm ở [`docs/DESIGN.md`](docs/DESIGN.md) mục 12.3.
 
 ## Chạy bằng một lệnh
+
+> **Đây là dự án portfolio, không phải tư vấn pháp lý; đừng nhập thông tin cá nhân thật.** Chính sách dữ liệu của DeepSeek và Cloudflare chưa được xem xét kỹ.
 
 Cần Docker (Compose v2). Từ thư mục gốc:
 

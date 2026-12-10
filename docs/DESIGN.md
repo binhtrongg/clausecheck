@@ -96,7 +96,7 @@ Quy tắc thực thi, kiểm bằng code chứ không tin vào planner:
 | `pending_amendments` | bật | ghi chú tự gắn khi điều tìm được nằm trong `data/laws/notes/pending_amendments.json`; không phải công cụ để model gọi |
 | `input_guard`, `pii_masking` | bật | quy tắc, không gọi LLM (mục 10.1) |
 | `streaming` | bật | chi tiết ở `docs/BACKEND.md` |
-| `auto_title` | bật | thêm vào profile sau lần đóng băng và sau lần chạy test; không đổi câu trả lời, tốn thêm một lần gọi cho mỗi hội thoại mới |
+| `auto_title` | bật | thêm sau lần đóng băng và sau lần chạy test; ngoại lệ được chấp nhận: không đổi nội dung gửi cho model khi trả lời, runner eval tắt, chi phí tính vào ledger và trần chi; tốn thêm một lần gọi cho mỗi hội thoại mới |
 | `planner`, `planner_supplement` | tắt | đã đo trên dev, không chọn |
 | rerank, hybrid, rewrite | tắt | đã đo, mục 6.4 |
 | `tool_step_reasoning` | `default` | tắt suy luận ở bước chọn công cụ đã đo trên dev, không chọn |
@@ -613,6 +613,13 @@ CI (GitHub Actions): `api` (lint, kiểu, test, kiểm golden set), `api-postgre
 - `pending_amendments` không phải công cụ để agent hay planner gọi. Ghi chú được gắn tự động khi điều tìm được nằm trong `data/laws/notes/pending_amendments.json`. File đó có luật chờ hiệu lực 52/2026/QH16 (các Điều 52 đến 58, 73, 112, 151, 202), không có Điều 139. Cả ba câu test hỏi về Điều 139, và nhãn của chúng không trông đợi ghi chú nào. Vì vậy con số 0/3 so với 2/2 không so sánh được (hai câu dev hỏi đúng điều có trong file) và không phải nguyên nhân làm ba câu này trượt.
 - Sửa đổi của Điều 139 (hiệu lực 01/07/2026) đã nằm trong văn bản hợp nhất và được lưu ở metadata `amended_by` của chunk (chú thích 44). Prompt trả lời chỉ nhận `chunk.text`, nên model không thấy ngày hiệu lực của sửa đổi. Đây là nguyên nhân khả dĩ nhất.
 - Log phù hợp với giả thuyết này. q211: agent nhận ra câu hỏi về hiệu lực và tìm "hiệu lực thi hành", gặp Điều 220 rồi trả lời mốc 01/01/2021. q212: hai truy vấn đều về số tháng nghỉ, không có truy vấn nào về hiệu lực, và câu trả lời khẳng định 07 tháng dù ngày sinh trước mốc. q216: agent đọc Điều 139 rồi dừng, câu trả lời nói thẳng là không có thông tin về lịch sử sửa đổi.
+
+**Cách kiểm tiếp (chưa làm):** đưa `amended_by` và ngày hiệu lực của điều vào ngữ cảnh trả lời, đo trên dev, và ghi rõ là sửa **sau khi đã xem test**, nên số đo sau đó không còn là số test sạch. Dev hiện không có câu nào có nhãn ở điều được sửa đổi có hiệu lực sau 12/02/2026 (Điều 139, 218 đến 220), nên cần thêm câu dev trước khi đo; việc thêm vào golden do chủ dự án quyết định.
+
+**Hai giới hạn về luật sửa đổi (từ đọc code và dữ liệu):**
+
+- Văn bản hợp nhất 18/VBHN-VPQH (12/02/2026) có thể lỗi thời với sửa đổi được thông qua hoặc có hiệu lực sau ngày đó. Điều 139 là một dạng của vấn đề: văn bản đã ghi nội dung mới, có hiệu lực từ 01/07/2026, nhưng không còn nội dung trước đó và prompt không thấy mốc hiệu lực.
+- Ghi chú `pending_amendments` so ngày hiệu lực với ngày hiện tại (UTC) và đổi câu trạng thái, nhưng tiêu đề đứng trên ghi chú trong prompt thì cố định ("Sửa đổi sắp có hiệu lực hoặc chưa được cập nhật...", "nói rõ quy định có thể thay đổi"). Sau ngày hiệu lực (sớm nhất 01/03/2027 với dữ liệu hiện có), lời dặn này sẽ không còn đúng.
 
 ## 13. Câu hỏi mở cần kiểm tra
 
