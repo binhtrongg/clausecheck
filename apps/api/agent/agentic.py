@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 from itertools import zip_longest
 from typing import Literal, Protocol
 
+from agent.calc_signal import needs_calculation
 from agent.context import SearchContext
 from agent.followup import planner_input
 from agent.graph import SearchLimits, SearchState, build_search_graph
@@ -103,12 +104,14 @@ class AgenticSearch:
         extras: PromptExtras = PromptExtras(),
         xref: CrossReferences | None = None,
         limit_notice: bool = False,
+        reserve_calc_round: bool = False,
     ) -> None:
         self.with_calc = with_calc
         self.extras = extras
         self.limits = limits
         self.xref = xref
         self.limit_notice = limit_notice
+        self.reserve_calc_round = reserve_calc_round
         self.prompt_version = prompt_version
         self._graph = build_search_graph(llm, tools, limits, xref)
         self._fallback = fallback
@@ -120,7 +123,9 @@ class AgenticSearch:
         """`context` decides whether a search may be skipped and what a follow-up refers to."""
         offer = self._may_skip(question, context)
         run = SearchRun(emitter, defer_plan=offer, limit_notice=self.limit_notice)
-        failure = await self._drive(self._planner_input(question, context), run)
+        failure = await self._drive(
+            self._planner_input(question, context), run, self._owes_calc_round(question, context)
+        )
         articles = merge_articles([result.articles for result in run.found])
         # References come after what was searched for, and only if no search returned them.
         known = {article.article_no for article in articles}
@@ -150,6 +155,13 @@ class AgenticSearch:
             used_fallback=use_fallback,
             expanded=tuple(a.article_no for a in run.expanded),
         )
+        if run.calc_round_calls is not None:
+            # Counts only: how often the kept round is needed, and what ended the loop.
+            logger.info(
+                "calc round used: calls=%d stop_reason=%s",
+                run.calc_round_calls,
+                outcome.stop_reason,
+            )
         if run.reply is None:
             return outcome
         logger.info("no_search_needed: answered without a search")
@@ -167,12 +179,19 @@ class AgenticSearch:
         # see what came before it: only a bare courtesy may skip the search there.
         return not context.history or is_pure_courtesy(question)
 
+    def _owes_calc_round(self, question: str, context: SearchContext | None) -> bool:
+        if not self.reserve_calc_round:
+            return False
+        recalled = self.extras.followup_context and context is not None
+        earlier = context.recall.questions if recalled and context else ()
+        return needs_calculation(question, earlier)
+
     def _planner_input(self, question: str, context: SearchContext | None) -> str:
         if not self.extras.followup_context or context is None:
             return question
         return planner_input(question, context.recall)
 
-    async def _drive(self, question: str, run: SearchRun) -> StopReason | None:
+    async def _drive(self, question: str, run: SearchRun, reserve_calc: bool) -> StopReason | None:
         """Consume the graph's stream; return why it was cut short, if it was."""
         prompt = plan_prompt(
             self.prompt_version,
@@ -198,6 +217,8 @@ class AgenticSearch:
             expanded=(),
             reads=(),
             discounted_tokens=0,
+            reserve_calc=reserve_calc,
+            found=(),
         )
         try:
             async with asyncio.timeout(self.limits.max_seconds):

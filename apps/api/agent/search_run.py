@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from agent.progress import (
+    CalcRoundFinished,
     Expanded,
     PlanFinished,
     PlanStarted,
@@ -35,6 +36,8 @@ class SearchRun:
     output_tokens: int = 0
     discounted_tokens: int = 0
     open_block: str | None = None
+    # Calculator calls asked for in the round kept for them; None when there was no such round.
+    calc_round_calls: int | None = None
 
     async def handle(self, progress: Progress) -> None:
         match progress:
@@ -59,6 +62,11 @@ class SearchRun:
                 self.found.append(progress)
                 articles = None if progress.calculation else article_numbers(progress.articles)
                 await self._close(articles=articles)
+            case CalcRoundFinished():
+                self.planner_calls += 1
+                self.input_tokens += progress.input_tokens
+                self.output_tokens += progress.output_tokens
+                self.calc_round_calls = progress.calls
             case Expanded(articles=extra):
                 self.expanded.extend(extra)
                 numbers = article_numbers(extra)

@@ -42,6 +42,7 @@ PROFILES: Mapping[Profile, Mapping[str, bool | str | int]] = {
         "limit_notice": True,
         "flag_unverified": True,
         "max_search_calls": 4,
+        "reserve_calc_round": True,
     },
 }
 
@@ -254,6 +255,9 @@ class Settings(BaseSettings):
     followup_context: bool = False
     # Offers calc_severance, calc_overtime and calc_leave to the planner. Needs `agentic`.
     calc_tools: bool = False
+    # One extra call for the calculators when a limit ends the search before any ran.
+    # Needs `agentic` without `planner`.
+    reserve_calc_round: bool = False
     # Search and article reads per question.
     max_search_calls: int = Field(default=3, gt=0)
     # Fetches the articles that those found refer to. Needs `agentic` without `planner`.

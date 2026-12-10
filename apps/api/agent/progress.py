@@ -46,4 +46,13 @@ class Expanded:
     articles: tuple[RetrievedArticle, ...]
 
 
-Progress = PlanStarted | PlanFinished | ToolStarted | ToolFinished | Expanded
+@dataclass(frozen=True)
+class CalcRoundFinished:
+    """The one round kept for the calculators. It opens no step of its own."""
+
+    calls: int
+    input_tokens: int
+    output_tokens: int
+
+
+Progress = PlanStarted | PlanFinished | ToolStarted | ToolFinished | Expanded | CalcRoundFinished

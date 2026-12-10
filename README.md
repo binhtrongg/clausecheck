@@ -47,7 +47,7 @@ Rồi chạy lại hai lệnh `up` và `index` ở trên. Bước `index` là b�
 
 Đăng nhập lúc này vẫn là giả. Để dùng đăng nhập thật, đặt `CLAUSECHECK_AUTH_PROVIDER=google` cùng các biến Google và JWT trong `.env.example`. **Đừng mở bản đăng nhập giả ra internet.** Nếu chạy trên máy chủ, đặt `SITE_ADDRESS` là tên miền của bạn.
 
-`shipping_v2` là `shipping` thêm vài thay đổi, mỗi cái sau một flag: đặt tên cho trợ lý, không tra cứu với câu xã giao hoặc lạc đề, đưa ngữ cảnh hội thoại vào câu hỏi nối tiếp, lấy thêm điều được dẫn tới, tối đa 4 lần tìm thay vì 3, nói rõ khi hết lượt tìm, và đánh dấu trích dẫn chưa được xác minh. Nếu bạn không đặt gì, Compose dùng profile này. Có điều **`shipping_v2` chưa được đo**, các số bên dưới là của `shipping`.
+`shipping_v2` là `shipping` thêm vài thay đổi, mỗi cái sau một flag: đặt tên cho trợ lý, không tra cứu với câu xã giao hoặc lạc đề, đưa ngữ cảnh hội thoại vào câu hỏi nối tiếp, lấy thêm điều được dẫn tới, tối đa 4 lần tìm thay vì 3, dành một vòng cho công cụ tính khi chạm trần, nói rõ khi hết lượt tìm, và đánh dấu trích dẫn chưa được xác minh. Nếu bạn không đặt gì, Compose dùng profile này. Có điều **`shipping_v2` chưa được đo**, các số bên dưới là của `shipping`.
 
 ## Kết quả đo
 
@@ -122,7 +122,8 @@ Các số dưới đây đo trên dev. Nhãn dev chưa được duyệt và mẫ
 | Tắt reasoning ở bước chọn tool | `behavior_ok` 26/28 so với 28/28; chữ đầu tiên p50 7.6 so với 9.7 giây | 28 câu, một lượt | đã thử, chưa bật |
 | `offtopic_skip`, `followup_context` | mới thử tay | dev không có câu nào có lịch sử hội thoại | bật trong `shipping_v2`, chưa đo đầy đủ |
 | `xref_expand`, `max_search_calls=4`, `limit_notice`, `flag_unverified`, persona bổ sung | chưa đo | chỉ kiểm bằng test với model giả, chưa chạy với model thật | bật trong `shipping_v2` |
-| Lưới an toàn cho trần 30.000 token của bước lập kế hoạch | chưa đo; ước lượng offline: ca xấu nhất vẫn mất công cụ tính | chưa chạy với model thật | bật cùng `xref_expand` |
+| Lưới an toàn cho trần 30.000 token của bước lập kế hoạch | chưa đo; chỉ ước lượng offline | chưa chạy với model thật | bật cùng `xref_expand` |
+| `reserve_calc_round`: một vòng riêng cho công cụ tính khi hết lượt tìm hoặc token | chưa đo | chỉ kiểm bằng model giả; dấu hiệu cần tính chỉnh trên dev | bật trong `shipping_v2` |
 
 Một số phần đã thiết kế nhưng chưa xây, và chưa chốt sẽ làm hay bỏ: `check_contract` (đối chiếu hợp đồng với luật), `search_attachment` và chế độ `rag` cho file dài, `guard_output`, web search, Langfuse.
 

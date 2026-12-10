@@ -65,7 +65,7 @@ def _check_agent_flags(settings: Settings) -> None:
         raise ValueError("calc_tools needs agentic search or the planner, which offer the tools")
     if settings.planner_supplement and not (settings.planner and settings.agentic):
         raise ValueError("planner_supplement needs both planner and agentic")
-    for flag in ("offtopic_skip", "followup_context", "xref_expand"):
+    for flag in ("offtopic_skip", "followup_context", "xref_expand", "reserve_calc_round"):
         if getattr(settings, flag) and (settings.planner or not settings.agentic):
             raise ValueError(f"{flag} needs agentic search without the planner")
     if not (settings.agentic or settings.planner):
@@ -105,6 +105,7 @@ def _tool_loop(
         ),
         xref=xref,
         limit_notice=settings.limit_notice,
+        reserve_calc_round=settings.reserve_calc_round,
     )
 
 
