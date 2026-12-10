@@ -398,6 +398,11 @@
             "default": "citation",
             "title": "Type",
             "type": "string"
+          },
+          "unverified": {
+            "default": false,
+            "title": "Unverified",
+            "type": "boolean"
           }
         },
         "required": [

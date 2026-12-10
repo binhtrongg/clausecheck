@@ -21,6 +21,8 @@ class PlanFinished:
     evaluating: bool = False
     # Set when the model said that nothing has to be searched: the reply to the user.
     reply: str | None = None
+    # A search was asked for and no search call is left, so it will not be run.
+    out_of_searches: bool = False
 
 
 @dataclass(frozen=True)
@@ -35,4 +37,11 @@ class ToolFinished:
     calculation: str | None = None
 
 
-Progress = PlanStarted | PlanFinished | ToolStarted | ToolFinished
+@dataclass(frozen=True)
+class Expanded:
+    """Articles fetched because those just found refer to them."""
+
+    articles: tuple[RetrievedArticle, ...]
+
+
+Progress = PlanStarted | PlanFinished | ToolStarted | ToolFinished | Expanded

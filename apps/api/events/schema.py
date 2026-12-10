@@ -61,6 +61,9 @@ class CitationBlock(BaseModel):
     law_id: str
     article_no: int
     clause_no: str | None = None
+    # True when the article was not among those read for this answer. Left out when false, so
+    # that a checked citation is sent as it always was.
+    unverified: bool = Field(default=False, exclude_if=lambda value: not value)
 
 
 Block = Annotated[

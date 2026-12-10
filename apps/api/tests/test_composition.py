@@ -31,7 +31,7 @@ def test_app_starts_without_the_experiments_group() -> None:
 def test_agentic_search_is_off_by_default_and_can_be_turned_on() -> None:
     defaults = Settings.model_validate({})
     assert defaults.agentic is False
-    assert (defaults.agent_prompt_version, defaults.agent_max_tool_calls) == ("plan-v0", 3)
+    assert (defaults.agent_prompt_version, defaults.max_search_calls) == ("plan-v0", 3)
     assert build_container(Settings.model_validate({"agentic": True})).pipeline.agent
 
 

@@ -14,7 +14,7 @@ from typing import Literal
 from events.schema import StepKind
 
 StepName = Literal[
-    "guard", "plan", "search", "evaluate", "calc", "rewrite", "article", "search_direct"
+    "guard", "plan", "search", "evaluate", "calc", "rewrite", "article", "search_direct", "xref"
 ]
 
 QUERY_LABEL_CHARS = 70
@@ -69,6 +69,9 @@ VARIANTS: Mapping[StepName, tuple[Variant, ...]] = {
     "rewrite": (Variant("Đang diễn đạt lại câu hỏi", "Đã diễn đạt lại câu hỏi"),),
     "article": (Variant("Đang đọc {subject}", "Đã đọc {subject}"),),
     "search_direct": (Variant("Đang tìm điều luật liên quan", "Đã tìm điều luật liên quan"),),
+    "xref": (
+        Variant("Đang lấy thêm {subject} (được dẫn tới)", "Lấy thêm {subject} (được dẫn tới)"),
+    ),
 }
 
 # The event kind each step is reported under.
@@ -81,6 +84,7 @@ STEP_KINDS: Mapping[StepName, StepKind] = {
     "rewrite": "rewrite_query",
     "article": "get_article",
     "search_direct": "search_law",
+    "xref": "get_article",
 }
 
 # Fixed sentences: no variants for failures, refusals and warnings.
@@ -93,6 +97,7 @@ ERROR_LABELS: Mapping[StepName, str] = {
     "rewrite": "Không diễn đạt lại được câu hỏi",
     "article": "Không đọc được điều luật",
     "search_direct": "Tra cứu không thành công",
+    "xref": "Không đọc được điều luật",
 }
 GUARD_BLOCKED_LABEL = "Câu hỏi bị chặn"
 GUARD_FLAGGED_LABEL = "Câu hỏi được gắn cờ để kiểm tra thêm"
@@ -103,6 +108,7 @@ NOTHING_FOUND_DETAIL = "Không tìm thấy điều phù hợp"
 PLAN_NONE_NEEDED_DETAIL = "không cần tra cứu"
 EVALUATE_ENOUGH_DETAIL = "đủ căn cứ"
 EVALUATE_MORE_DETAIL = "cần tra thêm"
+OUT_OF_SEARCHES_DETAIL = "đã hết lượt tìm, trả lời với căn cứ hiện có"
 
 # Tool names (see agent.tools.ToolName) to what the calculation is called for the reader.
 CALC_NAMES: Mapping[str, str] = {

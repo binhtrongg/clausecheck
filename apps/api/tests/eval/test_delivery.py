@@ -10,7 +10,8 @@ from eval.runners.dev_run import answer_all
 from eval.runners.report import QuestionResult
 
 from adapters.fakes.llm import ScriptedLLM
-from agent.answer import UNCITED_FALLBACK, UNCITED_NOTE, AnswerPipeline
+from agent.answer import AnswerPipeline
+from agent.draft import UNCITED_FALLBACK, UNCITED_NOTE
 from app.composition import Container, build_container
 from app.config import Settings
 from tests.slice.support import build_pipeline

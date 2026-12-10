@@ -62,7 +62,7 @@ class Variant:
             **base.model_dump(),
             "agentic": True,
             "agent_prompt_version": self.prompt,
-            "agent_max_tool_calls": self.max_tool_calls,
+            "max_search_calls": self.max_tool_calls,
         }
         return Settings.model_validate(values)
 

@@ -20,12 +20,15 @@ export function answerText(state: RunState): string {
     .join("");
 }
 
-/** Citation blocks in order, without repeats of the same article and clause. */
+/**
+ * Citation blocks in order, without repeats of the same article and clause. A citation the
+ * server could not verify is left out, so its marker stays plain text.
+ */
 export function citations(state: RunState): Citation[] {
   const seen = new Set<string>();
   const result: Citation[] = [];
   for (const block of orderedBlocks(state)) {
-    if (block.spec.type !== "citation") continue;
+    if (block.spec.type !== "citation" || block.spec.unverified === true) continue;
     const { law_id, article_no, clause_no = null } = block.spec;
     const key = `${law_id}/${article_no}/${clause_no ?? ""}`;
     if (seen.has(key)) continue;

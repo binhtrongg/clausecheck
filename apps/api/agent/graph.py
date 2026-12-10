@@ -16,9 +16,11 @@ from langgraph.graph.state import CompiledStateGraph
 from agent.calc.tools import CalcTool
 from agent.no_search import NO_SEARCH_NAME, NO_SEARCH_SPEC, parse_reply
 from agent.planner_prompt import BAD_CALL, NO_CALLS_LEFT, tool_result_text
-from agent.progress import PlanFinished, PlanStarted, ToolFinished, ToolStarted
+from agent.progress import Expanded, PlanFinished, PlanStarted, ToolFinished, ToolStarted
 from agent.tools import Tool, ToolContext
+from agent.xref import CrossReferences
 from ports.llm_client import ChatMessage, ToolCall, ToolLLMClient
+from retrieval.search import RetrievedArticle
 
 logger = logging.getLogger(__name__)
 
@@ -45,14 +47,24 @@ class SearchState(TypedDict):
     planner_tokens: int
     # Whether the first round may end the turn without a search.
     offer_no_search: bool
+    # Articles that searches and reads returned, and those fetched as their references.
+    searched: tuple[int, ...]
+    expanded: tuple[int, ...]
 
 
 SearchGraph = CompiledStateGraph[SearchState, None, SearchState, SearchState]
 
 
 class _Nodes:
-    def __init__(self, llm: ToolLLMClient, tools: Mapping[str, Tool], limits: SearchLimits) -> None:
+    def __init__(
+        self,
+        llm: ToolLLMClient,
+        tools: Mapping[str, Tool],
+        limits: SearchLimits,
+        xref: CrossReferences | None,
+    ) -> None:
         self._llm = llm
+        self._xref = xref
         self._tools = tools
         self._limits = limits
         self._has_calc = any(isinstance(tool, CalcTool) for tool in tools.values())
@@ -75,6 +87,8 @@ class _Nodes:
                 response.output_tokens,
                 evaluating,
                 reply=reply,
+                out_of_searches=state["calls_used"] >= self._limits.max_tool_calls
+                and any(not self._is_calc(call) for call in calls),
             )
         )
         # The planner's own text is never shown or kept for the answer.
@@ -87,6 +101,8 @@ class _Nodes:
             progressed=True,
             planner_tokens=state["planner_tokens"] + response.input_tokens + response.output_tokens,
             offer_no_search=state["offer_no_search"],
+            searched=state["searched"],
+            expanded=state["expanded"],
         )
 
     def _is_calc(self, call: ToolCall) -> bool:
@@ -96,6 +112,7 @@ class _Nodes:
         messages = list(state["messages"])
         searches, calcs = state["calls_used"], state["calc_used"]
         progressed = False
+        searched, expanded = state["searched"], state["expanded"]
         for call in state["pending"]:
             calc = self._is_calc(call)
             used, limit = (
@@ -112,7 +129,13 @@ class _Nodes:
             else:
                 progressed = True
                 searches, calcs = (searches, calcs + 1) if calc else (searches + 1, calcs)
-                content = await self._call(call)
+                content, found = await self._call(call)
+                if not calc and found:
+                    searched = (*searched, *(a.article_no for a in found))
+                    extra = self._expand(searched, expanded)
+                    if extra:
+                        expanded = (*expanded, *(a.article_no for a in extra))
+                        content = tool_result_text((*found, *extra), self._limits.preview_chars)
             messages.append(ChatMessage(role="tool", content=content, tool_call_id=call.id))
         return SearchState(
             messages=messages,
@@ -122,21 +145,34 @@ class _Nodes:
             progressed=progressed,
             planner_tokens=state["planner_tokens"],
             offer_no_search=state["offer_no_search"],
+            searched=searched,
+            expanded=expanded,
         )
 
-    async def _call(self, call: ToolCall) -> str:
+    def _expand(
+        self, searched: tuple[int, ...], expanded: tuple[int, ...]
+    ) -> tuple[RetrievedArticle, ...]:
+        if self._xref is None:
+            return ()
+        extra = self._xref.expand(searched, {*searched, *expanded})
+        if extra:
+            get_stream_writer()(Expanded(extra))
+        return extra
+
+    async def _call(self, call: ToolCall) -> tuple[str, tuple[RetrievedArticle, ...]]:
+        """The text the planner reads, and the articles the call returned."""
         tool = self._tools.get(call.name)
         request = tool.parse(call.arguments) if tool else None
         if tool is None or request is None:
             logger.warning("invalid tool call to %r", call.name[:40])
-            return BAD_CALL
+            return BAD_CALL, ()
         write = get_stream_writer()
         write(ToolStarted(request))
         result = await tool.run(request, ToolContext())
         write(ToolFinished(request, result.articles, result.calculation))
         if result.calculation is not None:
-            return result.calculation
-        return tool_result_text(result.articles, self._limits.preview_chars)
+            return result.calculation, result.articles
+        return tool_result_text(result.articles, self._limits.preview_chars), result.articles
 
     def after_plan(self, state: SearchState) -> Literal["act", "__end__"]:
         return "act" if state["pending"] else "__end__"
@@ -167,9 +203,12 @@ def _split_no_search(
 
 
 def build_search_graph(
-    llm: ToolLLMClient, tools: Mapping[str, Tool], limits: SearchLimits
+    llm: ToolLLMClient,
+    tools: Mapping[str, Tool],
+    limits: SearchLimits,
+    xref: CrossReferences | None = None,
 ) -> SearchGraph:
-    nodes = _Nodes(llm, tools, limits)
+    nodes = _Nodes(llm, tools, limits, xref)
     graph: StateGraph[SearchState, None, SearchState, SearchState] = StateGraph(SearchState)
     graph.add_node("plan", nodes.plan)
     graph.add_node("act", nodes.act)
