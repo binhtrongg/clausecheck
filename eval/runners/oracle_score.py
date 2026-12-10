@@ -16,9 +16,17 @@ from app.config import Settings
 from app.providers import build_judge_llm
 from eval.judge.cases import CaseSource
 from eval.judge.grades import soft_score
+from eval.judge.identity import (
+    JudgeIdentity,
+    JudgeRefused,
+    file_suffix,
+    judge_identity,
+)
 from eval.judge.llm_judge import LLMJudge
 from eval.judge.runs import JudgeRecord, read_records, run_passes
 from eval.runners.dev_run import EVAL_DIR
+from eval.runners.judge_common import add_allow_new_judge, checked_dir
+from eval.runners.report import Report
 from ports.errors import BudgetExceededError
 
 logger = logging.getLogger("eval.oracle_score")
@@ -62,12 +70,19 @@ def per_question(runs: Sequence[Run], condition: str) -> dict[str, float]:
     return {i: sum(s[i].soft for s in chosen) / len(chosen) for i in sorted(shared)}
 
 
-async def judge_report(llm_judge: LLMJudge, name: str, ids: Sequence[str]) -> list[JudgeRecord]:
+@dataclass(frozen=True)
+class Grader:
+    judge: LLMJudge
+    identity: JudgeIdentity
+    directory: Path
+
+
+async def judge_report(grader: Grader, name: str, ids: Sequence[str]) -> list[JudgeRecord]:
     source = CaseSource(REPORTS / name)
     cases = {i: source.case(i) for i in ids}
-    out = JUDGE_DIR / name.replace(".json", ".jsonl")
+    out = grader.directory / name.replace(".json", ".jsonl")
     failures = await run_passes(
-        llm_judge, cases, out, provider="cerebras", run_report=name, passes=1
+        grader.judge, cases, out, provider=grader.identity.provider, run_report=name, passes=1
     )
     for failure in failures:
         logger.error("%s: %s", name, failure)
@@ -120,22 +135,35 @@ def summary(runs: Sequence[Run], groups: Mapping[str, str], ids: Sequence[str]) 
     return lines
 
 
-async def run(names: Sequence[str]) -> None:
+def _open(names: Sequence[str], allow_new_judge: bool) -> tuple[Grader, list[str]]:
+    identity = judge_identity(Settings())
+    reports = [
+        Report.model_validate_json((REPORTS / name).read_text(encoding="utf-8")) for name in names
+    ]
+    try:
+        directory, warnings = checked_dir(JUDGE_DIR, identity, reports, allow=allow_new_judge)
+    except JudgeRefused as exc:
+        raise SystemExit(str(exc)) from None
+    ledger = LEDGER.with_stem(LEDGER.stem + file_suffix(identity))
+    llm, _ = build_judge_llm(Settings(max_judge_usd=MAX_USD, judge_ledger_file=ledger))
+    return Grader(LLMJudge(llm), identity, directory), warnings
+
+
+async def run(names: Sequence[str], *, allow_new_judge: bool = False) -> None:
     base = CaseSource(REPORTS / names[2])
     ids = list(base.results)
     groups = {i: r.group for i, r in base.results.items()}
     apart = {i for i in ids if base.questions[i].attachments or groups[i] == "D"}
     main_ids = [i for i in ids if i not in apart]
 
-    settings = Settings(max_judge_usd=MAX_USD, judge_ledger_file=LEDGER)
-    llm, meter = build_judge_llm(settings)
-    judge = LLMJudge(llm)
-    JUDGE_DIR.mkdir(exist_ok=True)
+    grader, warnings = _open(names, allow_new_judge)
+    print(f"Judge: {grader.identity.id}", *warnings[:1], sep="\n")
+    grader.directory.mkdir(exist_ok=True)
     runs: list[Run] = []
     records: list[JudgeRecord] = []
     try:
         for condition, name in zip(CONDITIONS, names, strict=True):
-            found = await judge_report(judge, name, ids)
+            found = await judge_report(grader, name, ids)
             records += found
             runs.append(Run(condition, score(name, found)))
     except BudgetExceededError as exc:
@@ -154,17 +182,20 @@ async def run(names: Sequence[str]) -> None:
     print(
         f"judged {len(records)}, evidence_invalid {sum(p.evidence_invalid for p in points)} "
         f"of {len(points)}, tokens in {sum(r.input_tokens for r in records)} "
-        f"out {sum(r.output_tokens for r in records)}, ledger {meter.session_usd:.4f} USD"
+        f"out {sum(r.output_tokens for r in records)}, "
+        f"cost {sum(r.cost_usd for r in records):.4f} USD"
     )
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("reports", nargs=4, help="dense run 1, dense run 2, oracle 1, oracle 2")
+    add_allow_new_judge(parser)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    asyncio.run(run([Path(name).name for name in args.reports]))
+    names = [Path(name).name for name in args.reports]
+    asyncio.run(run(names, allow_new_judge=args.allow_new_judge))
 
 
 if __name__ == "__main__":

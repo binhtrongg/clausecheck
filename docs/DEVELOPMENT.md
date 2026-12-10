@@ -11,6 +11,22 @@ uv run uvicorn contract.mock.app:app          # server giả theo hợp đồng 
 cd apps/web && pnpm install && pnpm typecheck && pnpm lint && pnpm test
 ```
 
+## Chấm bằng judge
+
+Mặc định là Cerebras. Judge khác: đặt `CLAUSECHECK_JUDGE_PROVIDER=openai_compatible`, `CLAUSECHECK_JUDGE_BASE_URL`, `CLAUSECHECK_JUDGE_MODEL` (và `CLAUSECHECK_JUDGE_API_KEY` nếu endpoint cần). Chỉ gửi `model` và `messages`.
+
+Trong `apps/api`, với `PYTHONPATH=.:../..`; báo cáo câu trả lời nằm ở `eval/reports`:
+
+```
+uv run python -m eval.runners.judge_run REPORT.json [...] --dry-run   # chỉ đếm, không gọi mạng
+uv run python -m eval.runners.judge_run REPORT.json [...]             # chạy; chạy lại để tiếp tục
+uv run python -m eval.runners.judge_agreement ../../eval/judge/set2/judge_outputs.jsonl
+```
+
+- Điều tiết: `--concurrency` (2), `--min-interval` (1 giây), `--max-retries` (5 mỗi mẫu), `--max-wait-total` (giây, mặc định không giới hạn). Nhiều mẫu bị 429 liền nhau thì nghỉ dài (`CLAUSECHECK_JUDGE_QUOTA_STREAK`, `CLAUSECHECK_JUDGE_QUOTA_PAUSE_S`) rồi tự chạy tiếp.
+- Mẫu "lỗi judge" không có điểm. Chạy lại lệnh sẽ thử lại chúng cùng các mẫu chưa chấm; `--retry-failed-only` chỉ thử lại mẫu lỗi.
+- Kết quả của mỗi judge nằm trong thư mục `eval/reports/*-judge/` riêng. Tập test và bản đo `shipping` v1 cần `--allow-new-judge` khi chấm bằng judge khác.
+
 ## Profile và flag
 
 `CLAUSECHECK_PROFILE=shipping` bật: agentic loop (`plan-v0`, tối đa 3 lần tìm, 2 lần tính), tool tính toán, ghi chú luật chờ hiệu lực, guard đầu vào, che PII, streaming, đặt tên hội thoại. Tắt: planner, rerank, hybrid, rewrite. `shipping_v2` xem [DESIGN](DESIGN.md) mục 3.3. Đồ thị dẫn chiếu giữa các điều kiểm bằng `uv run python -m ingestion.check.xref` (trong `apps/api`, chạy offline). Không chọn profile thì các tầng agentic đều tắt. Docker Compose dùng `shipping_v2` khi không đặt gì; chạy ngoài Docker thì tự đặt biến này.

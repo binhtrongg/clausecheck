@@ -114,7 +114,8 @@ def render(
     records: Sequence[JudgeRecord],
     cases: Mapping[str, JudgeCase],
 ) -> str:
-    lines = ["# So sánh chấm tay và judge", ""]
+    judges = ", ".join(sorted({f"{r.provider}/{r.model}" for r in records}))
+    lines = [f"Judge: `{judges}`", "", "# So sánh chấm tay và judge", ""]
     for pass_no in sorted({r.pass_no for r in records}):
         by_id = {r.question_id: r for r in records if r.pass_no == pass_no}
         if missing := [g.question_id for g in grades if g.question_id not in by_id]:

@@ -8,7 +8,9 @@ from pathlib import Path
 from typing import Literal, Self
 
 from pydantic import Field, SecretStr, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import SettingsConfigDict
+
+from app.judge_config import JudgeSettings
 
 Profile = Literal["default", "shipping", "shipping_v2"]
 
@@ -48,7 +50,7 @@ PROFILES: Mapping[Profile, Mapping[str, bool | str | int]] = {
 }
 
 
-class Settings(BaseSettings):
+class Settings(JudgeSettings):
     # Relative paths assume the working directory is apps/api; Docker overrides them.
     model_config = SettingsConfigDict(
         env_prefix="CLAUSECHECK_", env_file=("../../.env", ".env"), extra="ignore"
@@ -83,19 +85,6 @@ class Settings(BaseSettings):
     reranker_base_url: str = "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai"
     reranker_model: str = "@cf/baai/bge-reranker-base"
     rerank_candidates: int = Field(default=50, gt=0)  # articles taken from dense search
-
-    # A different model family from the generator, as DESIGN section 9 requires.
-    judge_provider: Literal["none", "cerebras"] = "none"
-    judge_base_url: str = "https://api.cerebras.ai/v1"
-    judge_model: str = "gpt-oss-120b"
-    judge_usd_per_mtok_input: float = 0.35
-    judge_usd_per_mtok_output: float = 0.75
-    # Includes the judge's reasoning tokens. 3000 cut two replies short (q061, q306: reasoning
-    # used it all), so 6000; the judge prompt (judge-v2) is not changed by this.
-    judge_max_output_tokens: int = Field(default=6000, gt=0)
-    judge_min_interval_s: float = 12.5  # the trial tier allows 5 requests a minute
-    max_judge_usd: float = 0.1  # for all judge work, kept in its own ledger
-    judge_ledger_file: Path | None = Path("../../data/cache/judge_usage.json")
 
     sparse_index: Literal["memory"] = "memory"  # replaced by BM25 when retrieval uses it
     retrieval_mode: Literal["dense", "sparse", "hybrid"] = "dense"

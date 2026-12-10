@@ -2,15 +2,17 @@
 
 import logging
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 from pydantic import BaseModel
 
 from eval.judge.agreement import Agreement, agreement
 from eval.judge.grades import Overall, overall_of
+from eval.judge.identity import JudgeIdentity, ensure_same_judge
 from eval.judge.rubric import RUBRIC_VERSION
 from ports.errors import BudgetExceededError, PortError
-from ports.judge import Judge, JudgeCase, Judgement
+from ports.judge import Judge, JudgeCase, Judgement, JudgeResult
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +43,37 @@ def read_records(path: Path) -> list[JudgeRecord]:
     return [JudgeRecord.model_validate_json(line) for line in lines if line]
 
 
+@dataclass(frozen=True)
+class Graded:
+    """What a judgement is of, and who gave it."""
+
+    pass_no: int
+    question_id: str
+    run_report: str
+    provider: str
+
+
+def record_of(case: JudgeCase, result: JudgeResult, graded: Graded) -> JudgeRecord:
+    judged = result.judgement
+    points = [(case.key_points[p.index - 1].required, p.verdict) for p in judged.key_points]
+    return JudgeRecord(
+        pass_no=graded.pass_no,
+        question_id=graded.question_id,
+        run_report=graded.run_report,
+        rubric_version=RUBRIC_VERSION,
+        provider=graded.provider,
+        model=result.model_id,
+        attempts=result.attempts,
+        evidence_retries=result.evidence_retries,
+        input_tokens=result.input_tokens,
+        output_tokens=result.output_tokens,
+        cost_usd=result.cost_usd,
+        seconds=round(result.seconds, 2),
+        judgement=judged,
+        overall=overall_of(judged.behavior_ok, points, [v.index for v in judged.violations]),
+    )
+
+
 async def run_passes(
     judge: Judge,
     cases: Mapping[str, JudgeCase],
@@ -54,6 +87,7 @@ async def run_passes(
 
     Returns the failures. Nothing about a judgement is logged: the owner grades blind.
     """
+    ensure_same_judge(out, JudgeIdentity(provider, judge.model_id))
     done = {(r.pass_no, r.question_id) for r in read_records(out)}
     failures: list[str] = []
     for pass_no in range(1, passes + 1):
@@ -67,26 +101,7 @@ async def run_passes(
             except PortError as exc:
                 failures.append(f"pass {pass_no} {question_id}: {exc}")
                 continue
-            judged = result.judgement
-            points = [(case.key_points[p.index - 1].required, p.verdict) for p in judged.key_points]
-            record = JudgeRecord(
-                pass_no=pass_no,
-                question_id=question_id,
-                run_report=run_report,
-                rubric_version=RUBRIC_VERSION,
-                provider=provider,
-                model=result.model_id,
-                attempts=result.attempts,
-                evidence_retries=result.evidence_retries,
-                input_tokens=result.input_tokens,
-                output_tokens=result.output_tokens,
-                cost_usd=result.cost_usd,
-                seconds=round(result.seconds, 2),
-                judgement=judged,
-                overall=overall_of(
-                    judged.behavior_ok, points, [v.index for v in judged.violations]
-                ),
-            )
+            record = record_of(case, result, Graded(pass_no, question_id, run_report, provider))
             with out.open("a", encoding="utf-8") as handle:
                 handle.write(record.model_dump_json() + "\n")
             logger.info("pass %d %s done in %.1f s", pass_no, question_id, result.seconds)

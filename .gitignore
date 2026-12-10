@@ -37,6 +37,9 @@ eval/reports/*-judge/
 # Private data (never commit)
 private/
 
+# Local-only tools: never commit
+tools_private/
+
 # Local overrides
 *.local
 .claude/settings.local.json
