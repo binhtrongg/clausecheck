@@ -1,6 +1,7 @@
 """`xref_agentic` (shipping_v2) with a scripted model over the real law: results name what they
 refer to, and the planner reads what it chooses. No service is called."""
 
+import sys
 from collections.abc import Sequence
 
 import pytest
@@ -8,12 +9,13 @@ import pytest
 from adapters.fakes.event_sink import RecordingEventSink
 from adapters.fakes.llm import ScriptedLLM
 from agent.article_links import ArticleLinks
+from agent.planner_budget import PlannerBudget, ToolRead
 from agent.tools import ReadArticlesTool
 from app.composition import Container, build_container
 from app.config import Settings
 from events.schema import BlockStart, CitationBlock, StepBlock
 from ports.llm_client import ChatMessage, LLMResponse, ToolCall, ToolSpec
-from retrieval.catalog import load_refs
+from retrieval.catalog import LawChunk, load_refs
 from retrieval.search import RetrievedArticle
 from retrieval.xref import reference_graph
 from tests.slice.test_step_events import step_story
@@ -57,6 +59,18 @@ def step_kinds(sink: RecordingEventSink) -> list[str]:
         for e in sink.events
         if isinstance(e, BlockStart) and isinstance(e.block, StepBlock)
     ]
+
+
+def article_of(number: int, text: str) -> RetrievedArticle:
+    chunk = LawChunk(
+        chunk_id=f"l:{number}",
+        law_id="l",
+        article_no=number,
+        clause_no=None,
+        article_title="T",
+        text=text,
+    )
+    return RetrievedArticle(number, 1.0, (chunk,))
 
 
 def links_of(settings: Settings, max_links: int = 4) -> ArticleLinks:
@@ -198,3 +212,51 @@ def test_the_flag_needs_the_loop_and_not_the_other_way(override: dict[str, bool]
     settings = {"profile": "shipping", "xref_agentic": True, "calc_tools": False, **override}
     with pytest.raises(ValueError, match="xref_"):
         build_container(Settings.model_validate(settings), persist_ledger=False)
+
+
+async def long_read_container() -> tuple[Container, ScriptedLLM, ToolCall, str]:
+    """A budget every round is over, and an article longer than what a shortened result keeps."""
+    container, llm, search = await searching_42(agent_max_planner_tokens=100_000)
+    whole = "\n".join(c.text for c in container.catalog.chunks if c.article_no == 47)
+    assert len(whole) > 400
+    return container, llm, search, whole
+
+
+async def test_what_was_just_read_reaches_the_planner_whole_and_is_cut_a_round_later(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("agent.planner_budget.TRIM_AT", 0.0)
+    container, llm, search, whole = await long_read_container()
+    llm.queue((search,), (read_call(1, 47),), (read_call(2, 44),), "xong")
+    await run_search(container, RecordingEventSink())
+    assert tool_texts(llm.requests[2])[1] == whole
+    assert tool_texts(llm.requests[3])[1] == whole[:400]
+
+
+async def test_search_results_are_cut_before_articles_read() -> None:
+    budget = PlannerBudget(1000, 1.0, keep_latest=True)
+    old_read = ToolRead("r", (article_of(1, "a" * 500),), (), sys.maxsize, whole=True)
+    old_search = ToolRead("s", (article_of(2, "b" * 500),), (), 1500)
+    messages = [
+        ChatMessage("tool", r.text(), tool_call_id=r.call_id) for r in (old_read, old_search)
+    ]
+    # Over the budget by less than one shortening saves.
+    spent = 800 - budget.estimate(messages, ()) + 50
+    fitted, _ = budget.fit(messages, (), (old_read, old_search), spent, {})
+    assert [len(m.content) for m in fitted] == [500, 400]
+
+
+@pytest.mark.parametrize(
+    ("call", "logged"),
+    [
+        (read_call(1, 999, 47), "read_articles: refused unknown=[999] not_in_earlier_results=[47]"),
+        (ToolCall("g", "get_article", '{"article_no": 999}'), "get_article: refused unknown=[999]"),
+    ],
+)
+async def test_refused_numbers_are_logged_with_why_and_nothing_else(
+    call: ToolCall, logged: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    container, llm, _ = await searching_42()
+    llm.queue((call,), "xong")
+    await run_search(container, RecordingEventSink(), "bí mật")
+    assert logged in caplog.text and "bí mật" not in caplog.text

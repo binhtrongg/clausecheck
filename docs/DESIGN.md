@@ -339,6 +339,7 @@ Tham chiếu chéo:
 - Lúc nạp luật, trích `refs` của mỗi điều (các cụm như "Điều 36", "khoản 2 Điều 25") thành danh sách `article_no`. Kiểm tra bằng tay một mẫu 15-20 điều.
 - (đã xây) `get_article(article_no, follow_refs=false|1)` lấy nguyên văn điều, và nếu bật thì kèm các điều được dẫn tới (độ sâu 1, giới hạn số điều).
 - (đã xây, cờ `xref_agentic`) `read_articles(article_ids)` lấy toàn văn tối đa 3 điều đã thấy trong kết quả hoặc dòng "Dẫn tới" của câu hỏi này.
+- (đã xây, cờ `calc_assumptions`) công cụ `calc_*` tự đặt mặc định cho tham số tùy chọn và trả danh sách giả định kèm nguồn (người dùng, mặc định, model đặt); câu trả lời phải nêu giả định cạnh con số. Mặc định 208 giờ/tháng là **[kiểm tra]**.
 
 `check_contract(doc_id)` (**đã thiết kế, chưa xây**; hiện người dùng hỏi trực tiếp về file ở chế độ `direct`):
 0. Văn bản hợp đồng lấy từ chữ đã chép, không phụ thuộc chế độ `direct` hay `rag`.

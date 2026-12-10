@@ -156,4 +156,6 @@ Nếu `check_contract` hoặc `rag` bị cắt, ghi trong DESIGN và README là 
 - Thử đưa tiêu đề điều và câu dẫn đầu vào `embed_text`. Đổi `embed_text` thì phải nạp lại chỉ mục.
 - Thử parent-child chunking: tìm trên khoản, đưa cả điều vào ngữ cảnh.
 - Đo `xref_agentic` (model có gọi `read_articles` đúng lúc không) và trần 4 theo kế hoạch trong [nhật ký quyết định](rag-decision-log.md).
+- Trần 30.000 token của bước lập kế hoạch chỉ được kiểm giữa các vòng nên bị vượt (smoke test 12/2026, câu cắt giảm 8 tháng: khoảng 37,9k). Hoãn.
+- Model đọc lại bằng `read_articles` điều đã có trong kết quả `search_law` (smoke test 12/2026: Điều 48). Hoãn.
 - `citations.py` không tách dạng nhóm thành từng citation, FE chỉ hiện chip khi điều đó cũng được trích dạng đơn. Làm khi smoke test cho thấy dạng nhóm xuất hiện thường xuyên.

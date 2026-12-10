@@ -20,7 +20,7 @@ from agent.calc_round import calc_round_messages
 from agent.no_search import NO_SEARCH_SPEC, split_no_search
 from agent.planner_budget import PlannerBudget, ToolRead
 from agent.progress import CalcRoundFinished, PlanFinished, PlanStarted
-from agent.tools import Tool
+from agent.tools import Tool, ToolContext
 from agent.xref import CrossReferences
 from ports.llm_client import ChatMessage, ToolCall, ToolLLMClient, ToolSpec
 from retrieval.search import RetrievedArticle
@@ -79,6 +79,8 @@ class SearchState(TypedDict):
     # and what has been found, which that round is told about.
     reserve_calc: bool
     found: tuple[RetrievedArticle, ...]
+    # What the user wrote, which a calculator checks its values against.
+    user_texts: tuple[str, ...]
 
 
 SearchGraph = CompiledStateGraph[SearchState, None, SearchState, SearchState]
@@ -99,7 +101,11 @@ class _Nodes:
         self._has_calc = any(isinstance(tool, CalcTool) for tool in tools.values())
         self._budget = None
         if references != NO_REFERENCES:
-            self._budget = PlannerBudget(limits.max_planner_tokens, limits.chars_per_token)
+            self._budget = PlannerBudget(
+                limits.max_planner_tokens,
+                limits.chars_per_token,
+                keep_latest=references.links is not None,
+            )
         self._act_settings = ActSettings(
             tools,
             limits.max_tool_calls,
@@ -181,6 +187,7 @@ class _Nodes:
             linked=state["linked"],
             reads=state["reads"],
             found=state["found"],
+            context=ToolContext(user_texts=state["user_texts"]),
         )
         for call in state["pending"]:
             await done.handle(call)
@@ -215,7 +222,7 @@ class _Nodes:
         write(CalcRoundFinished(len(calls), response.input_tokens, response.output_tokens))
         for call in calls:
             if parsed := parse_call(self._tools, call):
-                await run_tool(*parsed)
+                await run_tool(*parsed, ToolContext(user_texts=state["user_texts"]))
         return state
 
     def after_plan(self, state: SearchState) -> Literal["act", "calc_round", "__end__"]:
