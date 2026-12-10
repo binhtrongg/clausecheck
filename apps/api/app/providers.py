@@ -10,6 +10,7 @@ from adapters.fakes.ocr import FakeOCR
 from adapters.fallback_ocr import FallbackOCR
 from adapters.no_rerank import NoRerank
 from adapters.providers.cerebras import CerebrasLLM
+from adapters.providers.chat_completions import ChatCompletionsLLM, is_local
 from adapters.providers.cloudflare import CloudflareEmbedder, CloudflareReranker
 from adapters.providers.deepseek import DeepSeekChat, DeepSeekLLM, DeepSeekOCR, TokenEstimate
 from adapters.providers.http import ProviderHttp
@@ -88,8 +89,15 @@ def judge_price(settings: Settings) -> TokenPrice:
     )
 
 
-def build_judge_llm(settings: Settings) -> tuple[LLMClient, UsageMeter]:
-    """The judge's model, with its own cap and ledger."""
+def build_judge_llm(
+    settings: Settings, *, retry_inside: bool = True
+) -> tuple[LLMClient, UsageMeter]:
+    """The judge's model, with its own cap and ledger.
+
+    `retry_inside=False` leaves 429 and passing faults to a caller that paces the whole run.
+    """
+    if settings.judge_provider == "openai_compatible":
+        return _chat_completions_judge(settings)
     caps = Caps(settings.max_judge_usd, settings.max_judge_usd, settings.max_daily_neurons)
     meter = UsageMeter(SystemClock(), caps, settings.judge_ledger_file)
     token = _secret(settings.cerebras_api_key, "cerebras_api_key")
@@ -98,7 +106,7 @@ def build_judge_llm(settings: Settings) -> tuple[LLMClient, UsageMeter]:
     )
     llm = CerebrasLLM(
         # Longer backoff than other providers: the limit is per minute (15, 30, 60 s).
-        ProviderHttp(client, max_retries=3, backoff_s=15),
+        ProviderHttp(client, max_retries=3 if retry_inside else 0, backoff_s=15),
         meter,
         base_url=settings.judge_base_url,
         model_id=settings.judge_model,
@@ -108,6 +116,25 @@ def build_judge_llm(settings: Settings) -> tuple[LLMClient, UsageMeter]:
         json_output=True,
     )
     return llm, meter
+
+
+def _chat_completions_judge(settings: Settings) -> tuple[LLMClient, UsageMeter]:
+    """No price is known for such an endpoint, so its meter stays at zero and has no ledger."""
+    caps = Caps(settings.max_judge_usd, settings.max_judge_usd, settings.max_daily_neurons)
+    key = settings.judge_api_key.get_secret_value() if settings.judge_api_key else ""
+    client = httpx.AsyncClient(
+        headers={"Authorization": f"Bearer {key}"} if key else {},
+        timeout=settings.judge_timeout_s,
+        # A proxy from the environment must not sit between us and a local endpoint.
+        trust_env=not is_local(settings.judge_base_url),
+    )
+    llm = ChatCompletionsLLM(
+        # No retry here: the judge run decides when to try again.
+        ProviderHttp(client, max_retries=0),
+        base_url=settings.judge_base_url,
+        model_id=settings.judge_model,
+    )
+    return llm, UsageMeter(SystemClock(), caps, None)
 
 
 def deepseek_price(settings: Settings) -> TokenPrice:

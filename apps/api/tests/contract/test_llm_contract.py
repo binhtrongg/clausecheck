@@ -2,12 +2,32 @@
 
 from collections.abc import Callable
 
+import httpx
 import pytest
 
 from adapters.fakes.llm import ScriptedLLM
-from ports.llm_client import ChatMessage, ToolCall, ToolLLMClient, ToolSpec
+from adapters.providers.chat_completions import ChatCompletionsLLM
+from adapters.providers.http import ProviderHttp
+from ports.llm_client import ChatMessage, LLMClient, ToolCall, ToolLLMClient, ToolSpec
 
 ADAPTERS: list[Callable[[], ToolLLMClient]] = [lambda: ScriptedLLM(replies=["Theo Điều 25"])]
+
+
+def _chat_completions() -> LLMClient:
+    reply = {"choices": [{"message": {"content": "Theo Điều 25"}}]}
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json=reply))
+    http = ProviderHttp(httpx.AsyncClient(transport=transport), max_retries=0)
+    return ChatCompletionsLLM(http, base_url="http://127.0.0.1:1/v1", model_id="m")
+
+
+# Adapters that only complete text (no tool choice).
+TEXT_ADAPTERS: list[Callable[[], LLMClient]] = [*ADAPTERS, _chat_completions]
+
+
+@pytest.fixture(params=TEXT_ADAPTERS, ids=["scripted", "chat_completions"])
+def text_llm(request: pytest.FixtureRequest) -> LLMClient:
+    factory: Callable[[], LLMClient] = request.param
+    return factory()
 
 
 @pytest.fixture(params=ADAPTERS, ids=["scripted"])
@@ -16,8 +36,8 @@ def llm(request: pytest.FixtureRequest) -> ToolLLMClient:
     return factory()
 
 
-async def test_complete_returns_text_and_token_counts(llm: ToolLLMClient) -> None:
-    resp = await llm.complete([ChatMessage(role="user", content="hỏi về thử việc")])
+async def test_complete_returns_text_and_token_counts(text_llm: LLMClient) -> None:
+    resp = await text_llm.complete([ChatMessage(role="user", content="hỏi về thử việc")])
     assert isinstance(resp.text, str) and resp.text
     assert resp.input_tokens >= 0
     assert resp.output_tokens >= 0

@@ -2,14 +2,39 @@
 
 import asyncio
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 
 import httpx
 from pydantic import BaseModel, ValidationError
 
-from ports.errors import PortError
+from ports.errors import PortError, ProviderBusyError, RateLimitedError
 
 RETRYABLE_STATUS = frozenset({408, 429, 500, 502, 503, 504})
 ERROR_BODY_CHARS = 300
+
+
+def _retry_after(value: str | None) -> float | None:
+    """The Retry-After header, given as seconds or as an HTTP date."""
+    if value is None:
+        return None
+    if value.strip().isdigit():
+        return float(value)
+    try:
+        when = parsedate_to_datetime(value)
+    except ValueError:
+        return None
+    return max(0.0, (when - datetime.now(UTC)).total_seconds()) if when.tzinfo else None
+
+
+def _failure(response: httpx.Response) -> PortError:
+    message = (
+        f"provider request failed: HTTP {response.status_code}: {response.text[:ERROR_BODY_CHARS]}"
+    )
+    if response.status_code not in RETRYABLE_STATUS:
+        return PortError(message)
+    kind = RateLimitedError if response.status_code == 429 else ProviderBusyError
+    return kind(message, _retry_after(response.headers.get("retry-after")))
 
 
 class ProviderHttp:
@@ -33,21 +58,21 @@ class ProviderHttp:
             ) from exc
 
     async def _send(self, url: str, body: dict[str, object]) -> httpx.Response:
-        failure = ""
+        failure = PortError("provider request failed")
         for attempt in range(self._max_retries + 1):
             if attempt:
                 await asyncio.sleep(self._backoff_s * 2 ** (attempt - 1))
             try:
                 response = await self._client.post(url, json=body)
             except httpx.TransportError as exc:
-                failure = type(exc).__name__
+                failure = ProviderBusyError(f"provider request failed: {type(exc).__name__}")
                 continue
             if response.is_success:
                 return response
-            failure = f"HTTP {response.status_code}: {response.text[:ERROR_BODY_CHARS]}"
+            failure = _failure(response)
             if response.status_code not in RETRYABLE_STATUS:
                 break
-        raise PortError(f"provider request failed: {failure}")
+        raise failure
 
     async def stream_lines(self, url: str, body: BaseModel) -> AsyncIterator[str]:
         """The lines of a streamed reply. Not retried: once text has gone out, a retry would

@@ -8,6 +8,19 @@ class PortError(Exception):
     retryable = True
 
 
+class ProviderBusyError(PortError):
+    """The provider could not serve the call right now; the same call may succeed later."""
+
+    def __init__(self, message: str, retry_after: float | None = None) -> None:
+        super().__init__(message)
+        # Seconds the provider asked to wait, when it said.
+        self.retry_after = retry_after
+
+
+class RateLimitedError(ProviderBusyError):
+    """A request or quota limit of the provider was reached."""
+
+
 class OutputTruncatedError(PortError):
     """The model stopped at its output limit, so what it wrote is not whole."""
 
