@@ -4,9 +4,12 @@ import asyncio
 import logging
 import uuid
 from collections.abc import AsyncGenerator, Sequence
+from dataclasses import asdict
 
 from agent.context import RunContext
+from agent.timings import StageTimings
 from app.chat.outcome import attachment_texts, error_code, message_status
+from app.chat.records import finished_record, started_record
 from app.chat.screening import Screened
 from app.chat.state import REFUNDED_STATUSES, Caller, ChatDependencies, OpenedChat, Run
 from app.chat.transcript import TranscriptSink
@@ -21,7 +24,7 @@ from ports.conversation_repository import ConversationRecord
 from ports.daily_cost import DailyCost
 from ports.errors import BudgetExceededError, OutputTruncatedError, PortError
 from ports.event_sink import StreamingEventSink
-from ports.run_log import RunRecord, RunStatus
+from ports.run_log import RunStatus
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +44,7 @@ class ChatService:
     ) -> OpenedChat:
         """Raise a not-found, busy, not-ready or too-large error before anything streams."""
         run_id = f"r_{uuid.uuid4().hex}"
+        opened_at = self._deps.clock.now()
         # Documents first: a refusal here must not leave the conversation locked.
         attachments: tuple[Attachment, ...] = ()
         if document_ids:
@@ -53,7 +57,14 @@ class ChatService:
             caller.subject, conversation_id, run_id
         )
         return OpenedChat(
-            question, caller, run_id, record, history.messages, attachments, history.recall
+            question,
+            caller,
+            run_id,
+            record,
+            history.messages,
+            attachments,
+            history.recall,
+            opened_at,
         )
 
     async def stream(self, opened: OpenedChat) -> AsyncGenerator[Event]:
@@ -70,10 +81,11 @@ class ChatService:
             task.cancel()
 
     async def _run(self, opened: OpenedChat, sink: StreamingEventSink) -> None:
-        transcript = TranscriptSink(sink)
+        timings = StageTimings(self._deps.clock.now, opened.opened_at)
+        transcript = TranscriptSink(sink, timings)
         emitter = RunEmitter(transcript, self._deps.clock, run_id=opened.run_id)
         with self._deps.meter.run_scope() as usage:
-            run = Run(opened, self._deps.clock.now(), usage, transcript)
+            run = Run(opened, self._deps.clock.now(), usage, transcript, timings=timings)
             run.conversation = opened.conversation
             await self._record_start(run)
             try:
@@ -190,6 +202,7 @@ class ChatService:
                         screened.flags,
                         give_back,
                         screened.recall,
+                        run.timings,
                     ),
                 )
         except TimeoutError:
@@ -262,35 +275,17 @@ class ChatService:
 
     async def _record_start(self, run: Run) -> None:
         """Log the run before its first event, so that the run id the client sees already exists."""
-        started = RunRecord(
-            run_id=run.opened.run_id,
-            subject_id=run.opened.caller.subject.id,
-            status="running",
-            latency_ms=0,
-            tokens_in=0,
-            tokens_out=0,
-            created_at=run.started_at,
-        )
         try:
-            await self._deps.run_log.record(started)
+            await self._deps.run_log.record(started_record(run))
         except Exception as exc:
             logger.error("run %s: start not logged: %s", run.opened.run_id, type(exc).__name__)
 
     async def _record(self, run: Run) -> None:
         elapsed = self._deps.clock.now() - run.started_at
-        search = run.answer.search if run.answer else None
-        record = RunRecord(
-            run_id=run.opened.run_id,
-            subject_id=run.opened.caller.subject.id,
-            status=run.status,
-            latency_ms=int(elapsed.total_seconds() * 1000),
-            tokens_in=run.usage.input_tokens,
-            tokens_out=run.usage.output_tokens,
-            created_at=run.started_at,
-            tool_calls=len(search.tool_calls) if search else 0,
-            intent=search.intent if search else None,
-        )
-        await self._deps.run_log.record(record)
+        timings = run.timings.report()
+        # Numbers only: durations of the stages, for comparing runs later.
+        logger.info("run %s timings: %s", run.opened.run_id, asdict(timings))
+        latency_ms = int(elapsed.total_seconds() * 1000)
+        await self._deps.run_log.record(finished_record(run, latency_ms, timings))
         # Money was spent even when the run failed or was cancelled.
-        cost = DailyCost(run.usage.cost_usd, run.usage.neurons)
-        await self._deps.daily_cost.add(run.started_at.date(), cost)
+        await self._deps.daily_cost.add(run.started_at.date(), DailyCost.of(run.usage))

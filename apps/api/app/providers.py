@@ -115,6 +115,7 @@ def deepseek_price(settings: Settings) -> TokenPrice:
         input=settings.deepseek_input_usd_per_mtok,
         output=settings.deepseek_output_usd_per_mtok,
         peak_multiplier=settings.deepseek_peak_multiplier,
+        cache_hit_input=settings.deepseek_cache_hit_usd_per_mtok,
     )
 
 

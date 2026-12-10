@@ -109,6 +109,7 @@ class AnswerPipeline:
                 attachment_meta(context.attachments),
                 context.flags,
                 context.recall,
+                context.timings,
             ),
         )
         if found.reply is not None:
@@ -163,6 +164,7 @@ class AnswerPipeline:
     ) -> Answer:
         messages = self._messages(turn, articles)
         amendment_ids = tuple(n.amendment_id for n in self._notices(articles))
+        turn.context.timings.answer_started()
         if isinstance(self._llm, StreamingLLMClient) and self._stream:
             return await self._generate_streamed(
                 self._llm, messages, articles, emitter, turn.context.restore, amendment_ids

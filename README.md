@@ -96,6 +96,7 @@ Xem [báo cáo gốc](eval/reports/test-shipping-frozen-20261209T142350Z.md). `m
 1. **Câu hỏi về hiệu lực và sửa đổi.** Nhóm D đạt `behavior_ok` 0/3. Mình đoán là do prompt trả lời không thấy ngày hiệu lực của phần sửa đổi, nhưng chưa kiểm chứng và cũng chưa sửa ([DESIGN 12.3](docs/DESIGN.md#123-giới-hạn-đã-biết-đo-trên-test)).
 2. **Trần tìm kiếm.** Một nửa số câu test (12/24) dùng hết cả 3 lần tìm. Chưa thử trên test xem tăng trần thì kết quả thay đổi thế nào.
 3. **Số trên dev lạc quan.** Prompt trả lời và ngân sách tool tính toán được chỉnh sau khi xem kết quả dev, nên chỉ lần chạy test là tránh được thiên lệch này.
+4. **Chi phí là cận trên.** Các số USD ở trên tính toàn bộ input theo giá thường, kể cả phần DeepSeek lấy từ cache với giá rẻ hơn nhiều.
 
 Các giới hạn khác (PII, OCR, văn bản luật có thể lỗi thời, `shipping_v2`) nằm ở [DESIGN 12.4](docs/DESIGN.md#124-giới-hạn-khác).
 

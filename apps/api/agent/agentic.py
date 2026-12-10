@@ -53,6 +53,8 @@ class SearchOutcome:
     reply: str | None = None
     # Numbers of the articles fetched as cross-references; they are in `articles` too.
     expanded: tuple[int, ...] = ()
+    # Every search call was used, whatever `stop_reason` says ended the loop.
+    search_limit_reached: bool = False
 
 
 @dataclass(frozen=True)
@@ -131,6 +133,8 @@ class AgenticSearch:
         """`context` decides whether a search may be skipped and what a follow-up refers to."""
         offer = self._may_skip(question, context)
         run = SearchRun(emitter, defer_plan=offer, limit_notice=self.limit_notice)
+        if context is not None:
+            run.timings = context.timings
         failure = await self._drive(
             self._planner_input(question, context),
             run,
@@ -164,6 +168,12 @@ class AgenticSearch:
             calculations=tuple(r.calculation for r in run.found if r.calculation),
             used_fallback=use_fallback,
             expanded=tuple(a.article_no for a in run.expanded),
+            search_limit_reached=run.search_count >= self.limits.max_tool_calls,
+        )
+        logger.info(
+            "search stopped: reason=%s search_limit_reached=%s",
+            outcome.stop_reason,
+            outcome.search_limit_reached,
         )
         if run.calc_round_calls is not None:
             # Counts only: how often the kept round is needed, and what ended the loop.
@@ -241,6 +251,7 @@ class AgenticSearch:
             reserve_calc=reserve_calc,
             found=(),
             user_texts=user_texts,
+            timings=run.timings,
         )
         try:
             async with asyncio.timeout(self.limits.max_seconds):
@@ -261,11 +272,12 @@ class AgenticSearch:
         return None
 
     def _finished_because(self, run: SearchRun) -> StopReason:
+        """The token budget first: it ends the loop even with search calls left."""
+        charged = run.input_tokens + run.output_tokens - run.discounted_tokens
+        if charged - run.calc_round_tokens >= self.limits.max_planner_tokens:
+            return "token_budget"
         if run.search_count >= self.limits.max_tool_calls:
             return "tool_limit"
-        charged = run.input_tokens + run.output_tokens - run.discounted_tokens
-        if charged >= self.limits.max_planner_tokens:
-            return "token_budget"
         return "enough"
 
     async def _search_directly(self, question: str, emitter: RunEmitter) -> list[RetrievedArticle]:

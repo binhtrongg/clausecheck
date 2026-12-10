@@ -2,13 +2,18 @@
 
 from typing import get_args
 
+from pydantic import TypeAdapter
 from sqlalchemy.dialects.postgresql import insert
 
 from adapters.postgres.engine import Sessions
 from adapters.postgres.models import FeedbackRow, RunRow
 from adapters.postgres.values import literal
 from ports.feedback_repository import Feedback, Rating
-from ports.run_log import RunLabel, RunRecord, RunStatus
+from ports.run_log import RunLabel, RunRecord, RunStatus, RunTimings
+from ports.usage_meter import LlmCall
+
+_CALLS = TypeAdapter(tuple[LlmCall, ...])
+_TIMINGS = TypeAdapter(RunTimings)
 
 
 class PostgresRunLog:
@@ -27,6 +32,10 @@ class PostgresRunLog:
             tool_calls=run.tool_calls,
             created_at=run.created_at,
             label=run.label,
+            cache_hit_tokens=run.cache_hit_tokens,
+            cache_miss_tokens=run.cache_miss_tokens,
+            llm_calls=_CALLS.dump_python(run.llm_calls, mode="json"),
+            timings=_TIMINGS.dump_python(run.timings, mode="json") if run.timings else None,
         )
         async with self._sessions.begin() as session:
             await session.merge(row)
@@ -47,6 +56,10 @@ class PostgresRunLog:
             intent=row.intent,
             tool_calls=row.tool_calls,
             label=literal(row.label, get_args(RunLabel)),
+            cache_hit_tokens=row.cache_hit_tokens,
+            cache_miss_tokens=row.cache_miss_tokens,
+            llm_calls=_CALLS.validate_python(row.llm_calls),
+            timings=_TIMINGS.validate_python(row.timings) if row.timings is not None else None,
         )
 
 

@@ -78,6 +78,7 @@ def _search_record(outcome: SearchOutcome) -> SearchRecord:
         output_tokens=outcome.output_tokens,
         stop_reason=outcome.stop_reason,
         used_fallback=outcome.used_fallback,
+        search_limit_reached=outcome.search_limit_reached,
     )
 
 

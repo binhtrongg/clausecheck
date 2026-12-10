@@ -1,9 +1,10 @@
 """What a run carries besides the question: the user's side of the request."""
 
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from agent.attachments import AttachmentText
+from agent.timings import StageTimings
 from ports.llm_client import ChatMessage
 
 
@@ -30,6 +31,7 @@ class RunContext:
     on_no_search: Callable[[], Awaitable[None]] | None = None
     # What is remembered of the conversation, for the planner.
     recall: Recall = Recall()
+    timings: StageTimings = field(default_factory=StageTimings)
 
 
 @dataclass(frozen=True)
@@ -46,6 +48,7 @@ class SearchContext:
     attachments: tuple[AttachmentMeta, ...]
     flags: tuple[str, ...]
     recall: Recall = Recall()
+    timings: StageTimings = field(default_factory=StageTimings)
 
 
 def attachment_meta(attachments: Sequence[AttachmentText]) -> tuple[AttachmentMeta, ...]:

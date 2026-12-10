@@ -193,6 +193,8 @@ class Settings(BaseSettings):
     # Update them together with the model names.
     deepseek_input_usd_per_mtok: float = 0.15
     deepseek_output_usd_per_mtok: float = 0.6
+    # Input served from the prompt cache (pricing page, 2026-12-10); the peak multiplier applies.
+    deepseek_cache_hit_usd_per_mtok: float = 0.003
     deepseek_peak_multiplier: float = 2.0
     embedder_usd_per_mtok: float = 0.012
     embedder_neurons_per_mtok: float = 1075

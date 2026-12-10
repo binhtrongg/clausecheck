@@ -32,6 +32,7 @@ from ports.llm_client import (
     ToolCall,
     ToolSpec,
 )
+from ports.usage_meter import LlmCall
 from ports.vision_ocr import PageText
 
 logger = logging.getLogger(__name__)
@@ -122,14 +123,9 @@ class _Choice(BaseModel):
     finish_reason: str | None = None
 
 
-class _Usage(BaseModel):
-    prompt_tokens: int
-    completion_tokens: int
-
-
 class _Response(BaseModel):
     choices: list[_Choice]
-    usage: _Usage
+    usage: StreamUsage
 
 
 class DeepSeekChat:
@@ -180,13 +176,7 @@ class DeepSeekChat:
         )
         response = await self._http.post(self._url, request, _Response)
         usage = response.usage
-        multiplier = self._price.multiplier(self._clock.now())
-        cost = self._price.cost(usage.prompt_tokens, usage.completion_tokens, multiplier)
-        self._meter.record(
-            input_tokens=usage.prompt_tokens,
-            output_tokens=usage.completion_tokens,
-            cost_usd=cost,
-        )
+        cost = self._book(usage)
         choice = response.choices[0] if response.choices else None
         calls = _tool_calls(choice.message) if choice else ()
         empty = choice is None or not (choice.message.content or calls)
@@ -263,15 +253,26 @@ class DeepSeekChat:
                 figures.output_chars_per_token,
                 figures.reasoning_factor,
             )
-        multiplier = self._price.multiplier(self._clock.now())
-        cost = self._price.cost(usage.prompt_tokens, usage.completion_tokens, multiplier)
-        self._meter.record(
-            input_tokens=usage.prompt_tokens,
-            output_tokens=usage.completion_tokens,
-            cost_usd=cost,
-            estimated=estimated,
-        )
+        cost = self._book(usage, estimated=estimated)
         return StreamEnd(usage.prompt_tokens, usage.completion_tokens, cost)
+
+    def _book(self, usage: StreamUsage, *, estimated: bool = False) -> float:
+        """Price one call, meter it and log its token counts; the cost is returned."""
+        call = LlmCall(usage.prompt_tokens, usage.completion_tokens, usage.cache_hits())
+        multiplier = self._price.multiplier(self._clock.now())
+        cost = self._price.cost(
+            call.input_tokens, call.output_tokens, multiplier, call.cache_hit_tokens
+        )
+        self._meter.record_llm_call(call, cost_usd=cost, estimated=estimated)
+        logger.info(
+            "%s: llm call input=%d cache_hit=%d cache_miss=%d output=%d",
+            self.model_id,
+            call.input_tokens,
+            call.cache_hit_tokens,
+            call.cache_miss_tokens,
+            call.output_tokens,
+        )
+        return cost
 
 
 def _chars(message: _Message) -> int:

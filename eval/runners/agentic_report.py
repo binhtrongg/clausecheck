@@ -166,7 +166,7 @@ def _cost(runs: Runs, usd: Callable[[int, int], float]) -> list[str]:
         agent = ["—"] * 3
         if searches:
             reads = [from_memory(s, refs) for s in searches]
-            capped = sum(s.stop_reason == "tool_limit" for s in searches)
+            capped = sum(s.search_limit_reached or s.stop_reason == "tool_limit" for s in searches)
             agent = [
                 f"{_mean([len(s.tool_calls) for s in searches]):.2f}",
                 f"{capped}/{len(searches)} ({capped / len(searches):.0%})",
