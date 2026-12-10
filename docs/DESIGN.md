@@ -625,6 +625,11 @@ CI (GitHub Actions): `api` (lint, kiểu, test, kiểm golden set), `api-postgre
 
 ### 12.4 Giới hạn khác
 
+Judge thứ hai (tùy chọn, cho eval):
+- Eval có thể dùng một judge khác qua endpoint kiểu chat/completions (mặc định vẫn là Cerebras). Judge này là **mô hình hộp đen**: không đặt được `temperature` và không ghim được phiên bản, nên **kém tái lập**; chạy lại có thể ra điểm khác.
+- Kết quả của hai judge **không so sánh trực tiếp** được. Runner không trộn hai judge trong một thư mục kết quả, và chỉ chấm lại tập test hoặc bản đo `shipping` v1 bằng judge khác khi có `--allow-new-judge`.
+- Judge này **chưa được hiệu chỉnh**; mức đồng thuận với judge cũ đo bằng `eval.runners.judge_agreement` và không cho biết bên nào đúng.
+
 Dữ liệu và an toàn:
 - Tên người trong câu văn không bị che; số không có nhãn (CCCD, mã số thuế) cũng vậy (mục 10.1).
 - Ảnh và PDF scan gửi nguyên cho DeepSeek để đọc chữ, trước khi có chữ để che.

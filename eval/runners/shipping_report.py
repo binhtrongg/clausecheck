@@ -154,6 +154,8 @@ def _overall(report: Report, judged: Judged) -> list[str]:
 def render(report: Report, judged: Judged, estimated_usd: float | None, judge_usd: float) -> str:
     config = report.config
     parts = [
+        f"Judge: `{config.judge}`",
+        "",
         f"# Đo trên profile shipping, tập {config.split}",
         "",
         f"Git: `{config.git_commit}`, agent: {config.agent}.",

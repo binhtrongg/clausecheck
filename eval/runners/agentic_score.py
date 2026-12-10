@@ -15,10 +15,12 @@ from pathlib import Path
 from app.config import Settings
 from app.providers import build_judge_llm, deepseek_price
 from eval.judge.cases import CaseSource
+from eval.judge.identity import JudgeIdentity, JudgeRefused, file_suffix, judge_identity
 from eval.judge.llm_judge import LLMJudge
 from eval.judge.runs import JudgeRecord, read_records, run_passes
 from eval.runners.agentic_report import ConditionRun, render
 from eval.runners.dev_run import EVAL_DIR
+from eval.runners.judge_common import add_allow_new_judge, checked_dir
 from eval.runners.oracle_score import REPORTS, score
 from eval.runners.report import Report
 from ports.errors import BudgetExceededError
@@ -36,11 +38,20 @@ class _Judged:
     records: list[JudgeRecord]
 
 
-async def _judge(judge: LLMJudge, name: str) -> _Judged:
+@dataclass(frozen=True)
+class _Grader:
+    judge: LLMJudge
+    identity: JudgeIdentity
+    directory: Path
+
+
+async def _judge(grader: _Grader, name: str) -> _Judged:
     source = CaseSource(REPORTS / name)
     cases = {i: source.case(i) for i, r in source.results.items() if r.answer}
-    out = JUDGE_DIR / name.replace(".json", ".jsonl")
-    failures = await run_passes(judge, cases, out, provider="cerebras", run_report=name, passes=1)
+    out = grader.directory / name.replace(".json", ".jsonl")
+    failures = await run_passes(
+        grader.judge, cases, out, provider=grader.identity.provider, run_report=name, passes=1
+    )
     for failure in failures:
         logger.error("%s: %s", name, failure)
     records = read_records(out)
@@ -49,13 +60,22 @@ async def _judge(judge: LLMJudge, name: str) -> _Judged:
     return _Judged(ConditionRun(condition, report, score(name, records)), records)
 
 
-async def run(names: Sequence[str]) -> str:
-    settings = Settings(max_judge_usd=MAX_USD, judge_ledger_file=LEDGER)
-    llm, meter = build_judge_llm(settings)
-    judge = LLMJudge(llm)
-    JUDGE_DIR.mkdir(exist_ok=True)
+async def run(names: Sequence[str], *, allow_new_judge: bool = False) -> str:
+    identity = judge_identity(Settings())
+    reports = [
+        Report.model_validate_json((REPORTS / name).read_text(encoding="utf-8")) for name in names
+    ]
     try:
-        judged = [await _judge(judge, name) for name in names]
+        directory, warnings = checked_dir(JUDGE_DIR, identity, reports, allow=allow_new_judge)
+    except JudgeRefused as exc:
+        raise SystemExit(str(exc)) from None
+    ledger = LEDGER.with_stem(LEDGER.stem + file_suffix(identity))
+    settings = Settings(max_judge_usd=MAX_USD, judge_ledger_file=ledger)
+    llm, meter = build_judge_llm(settings)
+    grader = _Grader(LLMJudge(llm), identity, directory)
+    directory.mkdir(exist_ok=True)
+    try:
+        judged = [await _judge(grader, name) for name in names]
     except BudgetExceededError as exc:
         raise SystemExit(f"stopped at the cap: {exc}") from None
     records = [r for j in judged for r in j.records]
@@ -67,17 +87,21 @@ async def run(names: Sequence[str]) -> str:
         f"`evidence_invalid` {sum(p.evidence_invalid for p in points)}/{len(points)}."
     )
     price = deepseek_price(settings)
-    return render([j.run for j in judged], lambda i, o: price.cost(i, o, 1.0), footer)
+    page = render([j.run for j in judged], lambda i, o: price.cost(i, o, 1.0), footer)
+    head = [f"Judge: `{identity.id}`", *(f"**{warning}**" for warning in warnings[:1])]
+    return "\n\n".join([*head, page])
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
     parser.add_argument("reports", nargs="+")
+    add_allow_new_judge(parser)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    page = asyncio.run(run([Path(name).name for name in args.reports]))
+    names = [Path(name).name for name in args.reports]
+    page = asyncio.run(run(names, allow_new_judge=args.allow_new_judge))
     args.out.write_text(page, encoding="utf-8")
     logger.info("wrote %s", args.out)
 
