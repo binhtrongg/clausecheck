@@ -14,7 +14,7 @@ from adapters.providers.http import ProviderHttp
 from adapters.providers.pricing import TokenPrice
 from adapters.providers.usage import Caps, UsageMeter
 from app.config import Settings
-from ports.errors import BudgetExceededError, PortError
+from ports.errors import BudgetExceededError, OutputTruncatedError, PortError
 from ports.llm_client import ChatMessage, StreamEnd, StreamingLLMClient, TextChunk
 
 Handler = Callable[[httpx.Request], httpx.Response]
@@ -264,3 +264,9 @@ async def test_input_output_and_reasoning_factors_are_set_apart() -> None:
     end = (await collect(llm(lines(rows), meter(), figures)))[-1]
     # Prompt: 3 characters / 1.0. Output: 10 characters / 2.0, and three times that.
     assert isinstance(end, StreamEnd) and (end.input_tokens, end.output_tokens) == (3, 15)
+
+
+async def test_a_stream_cut_at_the_output_limit_is_its_own_error() -> None:
+    rows = [chunk("cắt", "length", USAGE), "data: [DONE]"]
+    with pytest.raises(OutputTruncatedError):
+        await collect(llm(lines(rows), meter()))

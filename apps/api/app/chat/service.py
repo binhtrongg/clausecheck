@@ -15,10 +15,11 @@ from app.conversation.title import temporary_title
 from app.upload.errors import DocumentNotFoundError
 from app.upload.service import Attachment
 from events.emitter import RunEmitter
+from events.messages import TRUNCATED_MESSAGE
 from events.schema import Event
 from ports.conversation_repository import ConversationRecord
 from ports.daily_cost import DailyCost
-from ports.errors import BudgetExceededError, PortError
+from ports.errors import BudgetExceededError, OutputTruncatedError, PortError
 from ports.event_sink import StreamingEventSink
 from ports.run_log import RunRecord, RunStatus
 
@@ -166,13 +167,19 @@ class ChatService:
             await asyncio.gather(*self._tasks, return_exceptions=True)
 
     async def _answer(self, emitter: RunEmitter, run: Run, screened: Screened) -> None:
+        async def give_back() -> None:
+            """Small talk does not count against the daily questions; rate limits still apply."""
+            if run.ticket is not None:
+                ticket, run.ticket = run.ticket, None
+                await emitter.quota_update(await self._deps.quota.refund(ticket))
+
         try:
             async with asyncio.timeout(self._deps.run_max_seconds):
                 run.answer = await self._deps.pipeline.run(
                     screened.question,
                     emitter,
                     screened.history,
-                    RunContext(screened.restore, screened.attachments, screened.flags),
+                    RunContext(screened.restore, screened.attachments, screened.flags, give_back),
                 )
         except TimeoutError:
             logger.error(
@@ -182,6 +189,11 @@ class ChatService:
         except BudgetExceededError as exc:
             logger.error("run %s: budget exceeded: %s", run.opened.run_id, exc)
             await self._fail(emitter, run, "budget_exceeded", retryable=False)
+        except OutputTruncatedError as exc:
+            logger.error("run %s: %s", run.opened.run_id, exc)
+            await self._fail(
+                emitter, run, "upstream_error", retryable=True, message=TRUNCATED_MESSAGE
+            )
         except PortError as exc:
             logger.error("run %s: upstream failure: %s", run.opened.run_id, exc)
             await self._fail(emitter, run, "upstream_error", retryable=exc.retryable)
@@ -191,12 +203,18 @@ class ChatService:
             await self._fail(emitter, run, "internal_error", retryable=False)
 
     async def _fail(
-        self, emitter: RunEmitter, run: Run, status: RunStatus, *, retryable: bool
+        self,
+        emitter: RunEmitter,
+        run: Run,
+        status: RunStatus,
+        *,
+        retryable: bool,
+        message: str | None = None,
     ) -> None:
         run.status = status
         if run.ticket is not None and status in REFUNDED_STATUSES:
             await emitter.quota_update(await self._deps.quota.refund(run.ticket))
-        await emitter.error(error_code(status), retryable=retryable)
+        await emitter.error(error_code(status), retryable=retryable, message=message)
 
     async def _settle(self, run: Run) -> None:
         """Whatever way the run ended: store the reply, free the conversation, log, count cost.

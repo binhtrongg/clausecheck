@@ -3,12 +3,14 @@
 import asyncio
 import logging
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import zip_longest
 from typing import Literal, Protocol
 
 from agent.context import SearchContext
 from agent.graph import SearchLimits, SearchState, build_search_graph
+from agent.no_search import NO_SEARCH_INTENT, OFFTOPIC_ADDENDUM, is_pure_courtesy
+from agent.persona import with_addenda
 from agent.planner_prompt import PlanPromptVersion, plan_prompt
 from agent.progress import PlanFinished, PlanStarted, Progress, ToolFinished, ToolStarted
 from agent.tools import Tool, ToolName, step_name
@@ -44,6 +46,16 @@ class SearchOutcome:
     intent: str | None = None
     # Set when nothing was found because the search was cut short: dense search was used.
     used_fallback: bool = False
+    # Set when no search was needed: this is the whole answer.
+    reply: str | None = None
+
+
+@dataclass(frozen=True)
+class PromptExtras:
+    """What the optional flags add to the planner; nothing by default."""
+
+    persona: str | None = None
+    offtopic_skip: bool = False
 
 
 @dataclass
@@ -51,6 +63,9 @@ class _Run:
     """Collects one run, so that what was found survives a timeout or a planner failure."""
 
     emitter: RunEmitter
+    # True while the turn may need no search: the first step is shown only once it does.
+    defer_plan: bool = False
+    reply: str | None = None
     found: list[ToolFinished] = field(default_factory=list)
     planner_calls: int = 0
     input_tokens: int = 0
@@ -60,11 +75,17 @@ class _Run:
     async def handle(self, progress: Progress) -> None:
         match progress:
             case PlanStarted(evaluating=evaluating):
-                await self._open("evaluate" if evaluating else "plan")
+                if evaluating or not self.defer_plan:
+                    await self._open("evaluate" if evaluating else "plan")
             case PlanFinished():
                 self.planner_calls += 1
                 self.input_tokens += progress.input_tokens
                 self.output_tokens += progress.output_tokens
+                if progress.reply is not None:
+                    self.reply = progress.reply
+                    return
+                if self.defer_plan and not progress.evaluating:
+                    await self._open("plan")
                 asked = progress.tool_calls
                 detail = evaluate_detail(bool(asked)) if progress.evaluating else plan_detail(asked)
                 await self._close(detail=detail)
@@ -132,8 +153,10 @@ class AgenticSearch:
         limits: SearchLimits,
         prompt_version: PlanPromptVersion = "plan-v0",
         with_calc: bool = False,
+        extras: PromptExtras = PromptExtras(),
     ) -> None:
         self.with_calc = with_calc
+        self.extras = extras
         self.limits = limits
         self.prompt_version = prompt_version
         self._graph = build_search_graph(llm, tools, limits)
@@ -143,14 +166,15 @@ class AgenticSearch:
     async def search(
         self, question: str, emitter: RunEmitter, context: SearchContext | None = None
     ) -> SearchOutcome:
-        """`context` is for the planner; this loop reads only the question."""
-        run = _Run(emitter)
+        """This loop reads the question; `context` only decides whether a search may be skipped."""
+        offer = self._may_skip(question, context)
+        run = _Run(emitter, defer_plan=offer)
         failure = await self._drive(question, run)
         articles = merge_articles([result.articles for result in run.found])
         use_fallback = not articles and failure is not None
         if use_fallback:
             articles = await self._search_directly(question, emitter)
-        return SearchOutcome(
+        outcome = SearchOutcome(
             articles=tuple(articles),
             tool_calls=tuple(
                 ToolRecord(
@@ -167,6 +191,22 @@ class AgenticSearch:
             calculations=tuple(r.calculation for r in run.found if r.calculation),
             used_fallback=use_fallback,
         )
+        if run.reply is None:
+            return outcome
+        logger.info("no_search_needed: answered without a search")
+        return replace(outcome, intent=NO_SEARCH_INTENT, reply=run.reply)
+
+    def _may_skip(self, question: str, context: SearchContext | None) -> bool:
+        if not self.extras.offtopic_skip:
+            return False
+        if context is None:
+            return True
+        # With a file attached the message is about the file.
+        if context.attachments:
+            return False
+        # In a conversation a short follow-up reads like small talk, and the planner does not
+        # see what came before it: only a bare courtesy may skip the search there.
+        return not context.history or is_pure_courtesy(question)
 
     async def _drive(self, question: str, run: _Run) -> StopReason | None:
         """Consume the graph's stream; return why it was cut short, if it was."""
@@ -176,6 +216,9 @@ class AgenticSearch:
             self.with_calc,
             self.limits.max_calc_calls,
         )
+        if run.defer_plan:
+            persona = (self.extras.persona,) if self.extras.persona else ()
+            prompt = with_addenda(prompt, *persona, OFFTOPIC_ADDENDUM)
         state = SearchState(
             messages=[
                 ChatMessage(role="system", content=prompt),
@@ -186,6 +229,7 @@ class AgenticSearch:
             calc_used=0,
             progressed=True,
             planner_tokens=0,
+            offer_no_search=run.defer_plan,
         )
         try:
             async with asyncio.timeout(self.limits.max_seconds):

@@ -81,7 +81,8 @@ class RunEmitter:
         seq, ts = self._next()
         await self._sink.emit(RunStop(run_id=self.run_id, seq=seq, ts=ts))
 
-    async def error(self, code: ErrorCode, retryable: bool) -> None:
+    async def error(self, code: ErrorCode, retryable: bool, message: str | None = None) -> None:
+        """`message` replaces the usual sentence of the code; never build it from an exception."""
         seq, ts = self._next()
         await self._sink.emit(
             ErrorEvent(
@@ -89,7 +90,7 @@ class RunEmitter:
                 seq=seq,
                 ts=ts,
                 code=code,
-                message=ERROR_MESSAGES[code],
+                message=message or ERROR_MESSAGES[code],
                 retryable=retryable,
             )
         )

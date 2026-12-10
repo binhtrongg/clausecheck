@@ -24,6 +24,12 @@ from ports.llm_client import LLMClient, ToolLLMClient
 from ports.reranker import Reranker
 from ports.vision_ocr import VisionOCR
 
+# What the app says when it runs without a provider, so that the whole path can be tried.
+OFFLINE_REPLY = (
+    "Đây là câu trả lời mẫu của bản chạy offline (mô hình giả), không phải nội dung luật. "
+    "Đặt CLAUSECHECK_GENERATOR_PROVIDER=deepseek trong .env để nhận câu trả lời thật."
+)
+
 
 def _secret(value: SecretStr | None, name: str) -> str:
     if value is None or not value.get_secret_value():
@@ -136,7 +142,7 @@ def _deepseek(
 
 def build_llm(settings: Settings, meter: UsageMeter, clock: Clock) -> ToolLLMClient:
     if settings.generator_provider == "fake":
-        return ScriptedLLM(replies=[])
+        return ScriptedLLM(replies=[], fallback=OFFLINE_REPLY)
     chat = _deepseek(settings, meter, clock, settings.generator_base_url, settings.generator_model)
     return DeepSeekLLM(chat)
 

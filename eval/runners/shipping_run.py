@@ -61,12 +61,23 @@ class _TokenLines(logging.Handler):
             )
 
 
+ShippingProfile = Literal["shipping", "shipping_v2"]
+# Only "shipping" has a measurement on the test split.
+UNMEASURED = " (chưa đo trên test)"
+
+
 def shipping_settings(
-    planner: bool = False, tool_reasoning: Literal["default", "none", "low"] = "default"
+    planner: bool = False,
+    tool_reasoning: Literal["default", "none", "low"] = "default",
+    profile: ShippingProfile = "shipping",
 ) -> Settings:
+    newer = profile == "shipping_v2"
     # Memory store: the index is rebuilt from the cached embeddings, the server's is not touched.
     settings = Settings(
-        profile="shipping",
+        profile=profile,
+        # Given outright, so that a .env cannot add them to the measured configuration.
+        persona_dam=newer,
+        offtopic_skip=newer,
         # The server's call that names conversations must not be made, or billed, by a measurement.
         auto_title=False,
         vector_store="memory",
@@ -158,7 +169,8 @@ def _report(
     config = _config(container, settings)
     config.split = split
     config.agent = (
-        f"shipping profile, planner={settings.planner}, "
+        f"{settings.profile} profile{'' if settings.profile == 'shipping' else UNMEASURED}, "
+        f"planner={settings.planner}, "
         f"tool_step_reasoning={settings.tool_step_reasoning}: {settings.agent_prompt_version}"
     )
     answers = [r.answer for r in results if r.answer]
@@ -191,11 +203,12 @@ def main() -> None:
     parser.add_argument("--skip-group", action="append", default=[], help="e.g. C")
     parser.add_argument("--planner", action="store_true", help="the single-call planner on")
     parser.add_argument("--tool-reasoning", choices=["default", "none", "low"], default="default")
+    parser.add_argument("--profile", choices=["shipping", "shipping_v2"], default="shipping")
     parser.add_argument("--tag", default="agentic", help="name part of the saved report")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    settings = shipping_settings(args.planner, args.tool_reasoning)
+    settings = shipping_settings(args.planner, args.tool_reasoning, args.profile)
     questions = dev_questions(set(args.skip_group))
     found = estimate(
         len(questions),
@@ -210,8 +223,9 @@ def main() -> None:
         return
     if not found.within_cap:
         raise SystemExit("the estimate is over the hard cap; nothing was called")
-    report = asyncio.run(run(settings, questions, found.cap_usd, args.tag))
-    path = REPORTS_DIR / f"dev-shipping-{args.tag}-{report.started_at:%Y%m%dT%H%M%SZ}.json"
+    tag = args.tag if args.profile == "shipping" else f"v2-{args.tag}"
+    report = asyncio.run(run(settings, questions, found.cap_usd, tag))
+    path = REPORTS_DIR / f"dev-shipping-{tag}-{report.started_at:%Y%m%dT%H%M%SZ}.json"
     path.write_text(report.model_dump_json(indent=2) + "\n", encoding="utf-8")
     logger.info("saved %s, %.4f USD", path.name, report.usage.cost_usd)
 

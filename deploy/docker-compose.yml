@@ -43,6 +43,8 @@ services:
     env_file:
       - ../.env
     environment:
+      # The deployed app. `shipping` is the measured configuration, kept for reproduction.
+      CLAUSECHECK_PROFILE: ${CLAUSECHECK_PROFILE:-shipping_v2}
       CLAUSECHECK_VECTOR_STORE: qdrant
       CLAUSECHECK_STORAGE: postgres
       CLAUSECHECK_POSTGRES_HOST: postgres

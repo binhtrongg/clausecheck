@@ -15,6 +15,7 @@ DATA_PREFIX = "data:"
 DONE = "[DONE]"
 # The only reason that means the text is whole; "length" and the others are cut-offs.
 FINISH_STOP = "stop"
+FINISH_LENGTH = "length"
 
 
 class StreamOptions(BaseModel):

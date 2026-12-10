@@ -4,13 +4,15 @@ from dataclasses import dataclass
 
 from adapters.bm25 import BM25Index, syllables
 from adapters.fakes.sparse_index import InMemorySparseIndex
-from agent.agentic import AgenticSearch, SearchStrategy
+from agent.agentic import AgenticSearch, PromptExtras, SearchStrategy
 from agent.amendments import PendingAmendments, load_pending
 from agent.answer import AnswerPipeline
 from agent.calc.tools import build_calc_tools
 from agent.graph import SearchLimits
+from agent.persona import PERSONA_DAM, with_addenda
 from agent.planned_search import PlannedSearch
 from agent.planner import Planner, PlannerSettings
+from agent.prompts import SYSTEM_PROMPT
 from agent.rewrite import QueryRewriter
 from agent.tools import GetArticleTool, SearchLawTool, Tool
 from app.config import Settings
@@ -64,6 +66,8 @@ def build_agent(
         raise ValueError("calc_tools needs agentic search or the planner, which offer the tools")
     if settings.planner_supplement and not (settings.planner and settings.agentic):
         raise ValueError("planner_supplement needs both planner and agentic")
+    if settings.offtopic_skip and (settings.planner or not settings.agentic):
+        raise ValueError("offtopic_skip needs agentic search without the planner")
     if not (settings.agentic or settings.planner):
         return None
     plain = settings.retrieval_mode == "dense" and settings.reranker_provider == "none"
@@ -95,6 +99,9 @@ def build_agent(
             limits=limits,
             prompt_version=settings.agent_prompt_version,
             with_calc=settings.calc_tools,
+            extras=PromptExtras(
+                PERSONA_DAM if settings.persona_dam else None, settings.offtopic_skip
+            ),
         )
         if settings.agentic
         else None
@@ -146,4 +153,7 @@ def build_pipeline(
         agent=build_agent(settings, llm, parts.dense, parts.catalog),
         amendments=amendments,
         stream=settings.streaming,
+        system_prompt=with_addenda(SYSTEM_PROMPT, PERSONA_DAM)
+        if settings.persona_dam
+        else SYSTEM_PROMPT,
     )

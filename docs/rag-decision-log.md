@@ -585,3 +585,23 @@ Bổ sung (sau lần chạy test): đã chấm nốt 5 câu còn lại của lư
 Đính chính (10/12) cho dòng `pending_amendments` ở trên: 0/3 (test) và 2/2 (dev) không so sánh được. Ba câu nhóm D của test hỏi về Điều 139, không nằm trong `pending_amendments.json` (sửa đổi này đã hiệu lực và đã hợp nhất), và nhãn không trông đợi ghi chú nào. Nguyên nhân khả dĩ (giả thuyết): prompt trả lời không nhận metadata `amended_by`. Xem `docs/DESIGN.md` mục 12.3. Chưa sửa gì.
 
 Ghi thêm (10/12): sau lần chạy test, PR #45 thêm `auto_title=true` vào profile `shipping`. **Giữ trong profile, là ngoại lệ được chấp nhận:** không đổi nội dung gửi cho model khi trả lời; runner eval tắt cờ; chi phí tính vào ledger và trần chi. Cờ này thêm một lần gọi model riêng (câu hỏi đầu đã che PII) cho mỗi hội thoại mới. `shipping_test_run` liệt nó trong `BEHAVIOUR_NEUTRAL_FLAGS` và đòi giá trị `false` khi đo. Số test vẫn là của commit `244750e`.
+
+## `shipping_v2`: tên trợ lý và câu xã giao (12/2026)
+
+**Vì sao.** "xin chào" chạy đủ guard, lập kế hoạch, tìm 5 điều, đọc (khoảng 9 giây) rồi còn hiện dòng "Lưu ý... không dẫn điều luật"; model cũng không biết mình là Đam.
+
+**Hai cấu hình.** `shipping` (v1): đã đo ở `244750e`, 0,745 trên test, giữ nguyên để tái hiện (tag `eval-frozen-244750e`). `shipping_v2` (chạy thật) = v1 + `persona_dam` + `offtopic_skip`: **chưa đo lại, sẽ đo khi có kinh phí**. Prompt `answer-v3` và planner không sửa chữ nào; cờ tắt thì prompt và danh sách công cụ giống hệt trước (có test).
+
+**Một thay đổi so với mô tả công cụ.** Công cụ là `no_search_needed(reason, reply)`, không chỉ `reason`: thử thật 4/4 lần DeepSeek không viết chữ nào cạnh lời gọi công cụ, nên câu trả lời phải nằm trong tham số để lượt đó chỉ tốn một lần gọi.
+
+**Thử tay, vòng 1** (20 câu, không lấy từ golden, một lượt mỗi câu): 10/10 câu xã giao hoặc lạc đề gọi công cụ; 0/10 câu luật ngắn hoặc mơ hồ gọi nhầm. Đây là thử tay, không phải số đo độ chính xác.
+
+**Sửa sau review (vòng 2).**
+- Persona chỉ tự giới thiệu khi được hỏi; vòng 1 có 8/10 câu trả lời luật mở đầu bằng tự giới thiệu, vòng 2 là 0/10. "Không phải tư vấn pháp lý" chỉ còn ở câu "tôi muốn nghỉ việc".
+- Lạc đề: trả lời 1 đến 2 câu, không làm giúp (vòng 2: 10/10), thêm bộ lọc sau sinh cho số điều, khoản, số hiệu luật.
+- Câu nối tiếp (8 câu sau một câu hỏi luật): trước khi sửa, 5 câu kiểu "còn gì nữa không?" cùng "ok" bị coi là xã giao. Nay khi có lịch sử, code chỉ đưa công cụ cho câu cảm ơn, tạm biệt, chào thuần túy. Nhưng planner không đọc lịch sử nên các câu đó tìm 0 lần và bị trả lời "không đủ căn cứ"; `shipping` cũng vậy. Chưa sửa.
+- Trần token đầu ra (4000, gồm cả suy luận): "sếp nợ lương 2 tháng rồi", 10 lượt mỗi profile, 0/20 chạm trần; token đầu ra lớn nhất 2689 (v1) và 2205 (v2). Lần lỗi ở vòng 1 không lặp lại nên chưa rõ nguyên nhân. Thêm thông báo riêng khi bị cắt.
+- Bản chạy offline trước đây không trả lời được câu nào (LLM giả không có câu trả lời, có từ trước `shipping_v2`); nay trả một đoạn mẫu cố định.
+- Chi phí v2: **chưa đo** trên dev.
+
+**Đo lại sau này.** Tập test 24 câu đã dùng một lần, đo lại trên đó phải ghi "sau khi đã thấy kết quả"; cân nhắc tập test mới. Đo dev (28 câu) rẻ hơn, nên so v1 với v2 về điểm mềm, độ dài câu trả lời và hành vi từ chối (`eval.runners.shipping_run --profile shipping_v2`, báo cáo ghi "chưa đo trên test").

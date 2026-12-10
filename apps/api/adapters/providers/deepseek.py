@@ -10,6 +10,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from adapters.providers.deepseek_stream import (
+    FINISH_LENGTH,
     FINISH_STOP,
     StreamOptions,
     StreamState,
@@ -20,7 +21,7 @@ from adapters.providers.http import ProviderHttp
 from adapters.providers.pricing import TokenPrice
 from adapters.providers.usage import UsageMeter
 from ports.clock import Clock
-from ports.errors import PortError
+from ports.errors import OutputTruncatedError, PortError
 from ports.llm_client import (
     ChatMessage,
     CompletionLimits,
@@ -189,7 +190,11 @@ class DeepSeekChat:
         choice = response.choices[0] if response.choices else None
         calls = _tool_calls(choice.message) if choice else ()
         empty = choice is None or not (choice.message.content or calls)
-        if choice is None or empty or choice.finish_reason == "length":
+        if choice is not None and choice.finish_reason == FINISH_LENGTH:
+            raise OutputTruncatedError(
+                f"{self.model_id} reply was cut at the output limit (finish_reason=length)"
+            )
+        if choice is None or empty:
             reason = choice.finish_reason if choice else "no choices"
             raise PortError(f"{self.model_id} gave no complete text (finish_reason={reason})")
         return LLMResponse(
@@ -221,6 +226,10 @@ class DeepSeekChat:
             # Also on a cancel or an error: the provider charges for what it generated.
             prompt_chars = sum(_chars(message) for message in messages)
             end = self._book_stream(state, prompt_chars, sent_chars)
+        if state.finish_reason == FINISH_LENGTH:
+            raise OutputTruncatedError(
+                f"{self.model_id} stream was cut at the output limit (finish_reason=length)"
+            )
         if state.finish_reason != FINISH_STOP or not state.done:
             reason = state.finish_reason or "no end marker"
             raise PortError(f"{self.model_id} stream did not finish cleanly ({reason})")

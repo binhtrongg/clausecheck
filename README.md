@@ -37,6 +37,7 @@ Số đo ở commit `244750e`. Báo cáo ghi `244750e-dirty` chỉ do file chưa
 ## Cấu hình giao hàng và cách đổi
 
 `CLAUSECHECK_PROFILE=shipping` bật: vòng agentic (`plan-v0`, tối đa 3 lần tìm, 2 lần tính), công cụ tính, ghi chú luật chờ hiệu lực, guard đầu vào, che PII, streaming, đặt tên hội thoại. Tắt: planner, rerank, hybrid, rewrite. Không chọn profile thì các tầng agentic đều tắt.
+Docker Compose chạy `shipping_v2` (`shipping` cộng tên trợ lý và bỏ tra cứu với câu xã giao, chưa đo): xem [Hai cấu hình](#hai-cấu-hình).
 
 Mỗi cờ đặt riêng bằng biến môi trường `CLAUSECHECK_<TÊN>` và luôn thắng profile, ví dụ `CLAUSECHECK_PLANNER=true` hoặc `CLAUSECHECK_AUTO_TITLE=false`. Nhà cung cấp chọn theo từng thành phần trong `.env` (xem `.env.example`).
 
@@ -105,10 +106,26 @@ API chạy `alembic upgrade head` rồi mới phục vụ.
 docker compose --env-file .env -f deploy/docker-compose.yml --profile index run --rm index
 ```
 
-Với embedder `fake` việc này miễn phí nhưng câu trả lời chỉ để thử luồng. Với `cloudflare` bước này
+Với embedder `fake` việc này miễn phí. Mô hình sinh `fake` trả lời mọi câu bằng một đoạn mẫu cố định (có nói rõ đây không phải nội dung luật), nên chỉ dùng để thử luồng; với `shipping_v2` bản giả không tra cứu điều nào. Với `cloudflare` bước này
 gọi dịch vụ trả phí: đặt khóa trong `.env` và tự quyết định khi nào chạy.
 
 Dừng: `docker compose --env-file .env -f deploy/docker-compose.yml down` (thêm `-v` để xóa cả dữ liệu).
+
+## Hai cấu hình
+
+| Profile | Dùng cho | Số đo |
+|---|---|---|
+| `shipping` (v1) | tái hiện số đã đo; mặc định của runner eval | đã đo ở commit `244750e` (tag `eval-frozen-244750e`): điểm mềm 0,745 trên test, chi phí sinh 0,0036 USD/câu |
+| `shipping_v2` | bản chạy thật và demo | **chưa đo lại** (kể cả chi phí), sẽ đo khi có kinh phí |
+
+`shipping_v2` = `shipping` + `persona_dam` (trợ lý xưng là Mr. Đam) + `offtopic_skip` (chào hỏi,
+câu lạc đề được trả lời ngay, không tra cứu). Docker Compose dùng `shipping_v2` trừ khi đặt
+`CLAUSECHECK_PROFILE` trong `.env`. Chạy ngoài Docker thì tự đặt biến này.
+
+**Giới hạn:**
+- Câu lạc đề do agent tự quyết, chưa có số đo độ chính xác.
+- Trong hội thoại, chỉ câu cảm ơn, tạm biệt, chào thuần túy mới được bỏ tra cứu.
+- Bước lập kế hoạch không đọc lịch sử, nên câu nối tiếp ngắn ("ví dụ đi", "vậy thì sao?") thường không tìm được điều nào và bị trả lời "không đủ căn cứ". `shipping` (v1) cũng vậy.
 
 ## Kiểm tra lối vào (Caddy -> API)
 
