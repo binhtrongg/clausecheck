@@ -259,6 +259,8 @@ class Settings(BaseSettings):
     # Fetches the articles that those found refer to. Needs `agentic` without `planner`.
     xref_expand: bool = False
     xref_max_per_call: int = Field(default=3, gt=0)
+    # A fetched article longer than this is cut to some of its clauses.
+    xref_max_chars: int = Field(default=3000, gt=0)
     # Says that no search is left instead of "cần tra thêm".
     limit_notice: bool = False
     # Sends a citation block marked `unverified` for each cited article that was not read.
