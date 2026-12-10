@@ -6,12 +6,34 @@ from pathlib import Path
 import pytest
 from eval.runners import shipping_test_run as frozen
 from eval.runners.dataset import load_dev, load_frozen_test
+from eval.runners.shipping_run import shipping_settings
 
 from app.config import Settings
 
 
-def test_the_shipping_profile_is_the_frozen_configuration() -> None:
-    assert frozen.deviations(Settings(profile="shipping")) == []
+def measured_settings() -> Settings:
+    """The shipping profile as a measurement runs it."""
+    return Settings(profile="shipping", auto_title=False)
+
+
+def test_the_shipping_profile_is_the_frozen_configuration_but_for_the_neutral_flags() -> None:
+    assert frozen.deviations(measured_settings()) == []
+    assert set(frozen.BEHAVIOUR_NEUTRAL_FLAGS) == {"auto_title"}
+
+
+def test_a_measurement_with_conversation_naming_on_is_refused() -> None:
+    found = frozen.deviations(Settings(profile="shipping"))
+    assert len(found) == 1 and found[0].startswith("auto_title")
+
+
+@pytest.mark.parametrize("planner", [False, True])
+def test_the_eval_runner_always_turns_conversation_naming_off(
+    planner: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("CLAUSECHECK_GENERATOR_PROVIDER", "deepseek")
+    monkeypatch.setenv("CLAUSECHECK_EMBEDDER_PROVIDER", "cloudflare")
+    monkeypatch.setenv("CLAUSECHECK_AUTO_TITLE", "true")
+    assert shipping_settings(planner=planner).auto_title is False
 
 
 @pytest.mark.parametrize(
@@ -27,27 +49,28 @@ def test_the_shipping_profile_is_the_frozen_configuration() -> None:
 def test_any_flag_that_is_not_the_frozen_value_is_named(
     override: dict[str, object], name: str
 ) -> None:
-    found = frozen.deviations(Settings(profile="shipping", **override))  # type: ignore[arg-type]
+    settings = Settings(profile="shipping", auto_title=False, **override)  # type: ignore[arg-type]
+    found = frozen.deviations(settings)
     assert len(found) == 1 and found[0].startswith(name)
 
 
 def test_a_changed_prompt_version_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(frozen, "PROMPT_VERSION", "answer-v4")
-    assert any("prompt_version" in r for r in frozen.deviations(Settings(profile="shipping")))
+    assert any("prompt_version" in r for r in frozen.deviations(measured_settings()))
 
 
 def test_a_second_run_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(frozen, "REPORTS_DIR", tmp_path)
     monkeypatch.setattr(frozen, "tree_is_clean", lambda: True)
-    assert frozen.refusals(Settings(profile="shipping")) == []
+    assert frozen.refusals(measured_settings()) == []
     (tmp_path / "test-shipping-frozen-20261210T000000Z.jsonl").write_text("{}", encoding="utf-8")
-    assert "a test run exists already" in frozen.refusals(Settings(profile="shipping"))[0]
+    assert "a test run exists already" in frozen.refusals(measured_settings())[0]
 
 
 def test_a_dirty_tree_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(frozen, "REPORTS_DIR", tmp_path)
     monkeypatch.setattr(frozen, "tree_is_clean", lambda: False)
-    assert "uncommitted" in frozen.refusals(Settings(profile="shipping"))[0]
+    assert "uncommitted" in frozen.refusals(measured_settings())[0]
 
 
 def write_golden(folder: Path) -> None:

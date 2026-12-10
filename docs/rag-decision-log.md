@@ -581,3 +581,7 @@ Theo nhóm (behavior_ok, điểm mềm): A 6/6, 0,778; B 4/4, 0,906; C 7/7, 0,75
 - **Hạn chế đã biết:** `pending_amendments` 0/3 ở nhóm D test, so với 2/2 trên dev. Không sửa trước khi báo cáo. Nếu sửa về sau thì số test này không còn đo cấu hình mới, và không được dùng tập test để chỉnh.
 
 Bổ sung (sau lần chạy test): đã chấm nốt 5 câu còn lại của lượt B (planner), đủ 28/28: điểm mềm 0,759, `behavior_ok` 27/28, đạt tổng thể 15/28. Điều kiện A trên 28 câu: điểm mềm 0,868, `behavior_ok` 28/28. Quyết định chọn A không đổi.
+
+Đính chính (10/12) cho dòng `pending_amendments` ở trên: 0/3 (test) và 2/2 (dev) không so sánh được. Ba câu nhóm D của test hỏi về Điều 139, không nằm trong `pending_amendments.json` (sửa đổi này đã hiệu lực và đã hợp nhất), và nhãn không trông đợi ghi chú nào. Nguyên nhân khả dĩ (giả thuyết): prompt trả lời không nhận metadata `amended_by`. Xem `docs/DESIGN.md` mục 12.3. Chưa sửa gì.
+
+Ghi thêm (10/12): sau lần chạy test, PR #45 thêm `auto_title=true` vào profile `shipping`. **Giữ trong profile, là ngoại lệ được chấp nhận:** không đổi nội dung gửi cho model khi trả lời; runner eval tắt cờ; chi phí tính vào ledger và trần chi. Cờ này thêm một lần gọi model riêng (câu hỏi đầu đã che PII) cho mỗi hội thoại mới. `shipping_test_run` liệt nó trong `BEHAVIOUR_NEUTRAL_FLAGS` và đòi giá trị `false` khi đo. Số test vẫn là của commit `244750e`.

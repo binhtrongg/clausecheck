@@ -40,13 +40,17 @@ FROZEN_FLAGS: dict[str, bool | str] = {
     "rewrite_mode": "off",
     "tool_step_reasoning": "default",
 }
+# Settings the shipping profile gained after the freeze that change nothing the model is asked
+# when it answers. The profile may differ from the frozen one in these; a measurement must
+# still have the value listed here (no conversation-naming call is made or billed).
+BEHAVIOUR_NEUTRAL_FLAGS: dict[str, bool] = {"auto_title": False}
 
 
 def deviations(settings: Settings) -> list[str]:
     """Every setting that is not the frozen value, and a prompt that is not the frozen one."""
     found = [
         f"{name}: {getattr(settings, name)!r}, frozen {value!r}"
-        for name, value in FROZEN_FLAGS.items()
+        for name, value in {**FROZEN_FLAGS, **BEHAVIOUR_NEUTRAL_FLAGS}.items()
         if getattr(settings, name) != value
     ]
     if PROMPT_VERSION != FROZEN_PROMPT_VERSION:

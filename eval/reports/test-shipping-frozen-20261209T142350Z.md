@@ -45,5 +45,6 @@ Sinh: `deepseek-flash`, embedder `@cf/baai/bge-m3`, rerank `none`, prompt `answe
 - Đây là báo cáo cuối: chấm đủ 24/24. Bản chấm dở 14/24 giữ ở `test-shipping-frozen-20261209T142350Z-partial.md`, không dùng để trích số. Câu trả lời sinh đúng một lần; phần chấm chạy nhiều đợt vì Cerebras hết hạn mức token trong ngày.
 - SHA: lần chạy dùng commit `244750e`. Hậu tố `-dirty` do file log chưa theo dõi và symlink `data/cache`; file được theo dõi không có thay đổi (runner từ chối chạy nếu có). Đã sửa `.gitignore` cho các lần sau (PR #48).
 - **Hạn chế đã biết:** `pending_amendments` được dùng ở 0/3 câu nhóm D của test, so với 2/2 trên dev. Cả 3 câu nhóm D không đạt `behavior_ok`. Chưa sửa, và không sửa trước khi báo cáo số này.
+- **Đính chính (10/12):** 0/3 và 2/2 không so sánh được, và việc không có ghi chú không phải nguyên nhân: ba câu test hỏi về Điều 139, điều này không nằm trong `pending_amendments.json`. Xem `docs/DESIGN.md` mục 12.3.
 - Chi phí cả lần chạy: sinh 0.0864 USD, chấm 0.0528 USD, tổng 0.1392 USD (trần 0.40 USD).
 

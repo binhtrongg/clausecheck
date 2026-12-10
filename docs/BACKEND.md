@@ -1,15 +1,15 @@
 # Backend API: cấu trúc để dễ bảo trì và mở rộng
 
-Trạng thái: **đã duyệt** (09/12/2026), chưa viết code. `DESIGN.md` vẫn là nguồn sự thật; tài liệu này chi tiết hóa mục 3.2, 5, 6.3 và 10 cho phần API, không gồm agent và retrieval.
+Trạng thái: **đã xây xong** cả 8 bước ở mục 6 (cập nhật 10/12/2026). Mục 1 đến 6 là thiết kế được duyệt ngày 09/12; các mục "Ghi chú cài đặt" phía sau mô tả code hiện tại. `DESIGN.md` vẫn là nguồn sự thật; tài liệu này chi tiết hóa mục 3.2, 5, 6.3 và 10 cho phần API, không gồm agent và retrieval.
 
-## 1. Hiện trạng
+## 1. Hiện trạng trước khi viết (đã xử lý)
 
 Đã tốt, nên giữ:
 - Cổng `Protocol`, adapter giả, contract test, một composition root.
 - Sự kiện SSE là Pydantic union; `RunEmitter` bảo đảm đóng khối.
 - `create_app(settings)` cho test truyền cấu hình riêng.
 
-Cần xử lý trước khi mở cho người dùng:
+Các vấn đề phải xử lý trước khi mở cho người dùng (giữ lại làm lịch sử; đã sửa trong các bước ở mục 6):
 
 | Vấn đề | Chỗ | Hậu quả |
 |---|---|---|
@@ -21,7 +21,7 @@ Cần xử lý trước khi mở cho người dùng:
 | `/health` luôn trả `ok` | `app/main.py` | Giám sát không phát hiện được lỗi phụ thuộc |
 | `Container` chỉ có phần AI | `app/composition.py` | Thêm auth, quota, upload vào đây sẽ phình quá 300 dòng |
 
-## 2. Cấu trúc đề xuất: chia theo tính năng
+## 2. Cấu trúc: chia theo tính năng
 
 ```
 apps/api/
@@ -56,7 +56,7 @@ router -> service -> ports <- adapters
 - Module này dùng module kia qua service của nó, nhận qua constructor. Không đọc bảng của nhau.
 - `auth` chỉ trả ra `Subject(id, kind=guest|user)`. Các module khác không biết cookie hay JWT.
 
-Nên có một test quét import để CI chặn vi phạm hai quy tắc đầu.
+`tests/test_layering.py` quét import để CI chặn vi phạm.
 
 ## 3. Cổng mới
 
@@ -156,7 +156,7 @@ Endpoint `law/` làm thật ở bước 3; `InputGuard` cho chat ở bước 6, 
 ## Ghi chú cài đặt quota và rate limit
 
 - `POST /api/chat` nhận `Subject` từ `auth`. Thứ tự sự kiện đúng hợp đồng: `run_start`, `quota_update` (còn lại sau khi trừ), rồi phần còn lại; hết lượt thì `run_start` rồi `error quota_exceeded` (`retryable=false`), không chạy gì, `RunLog` ghi trạng thái `quota_exceeded`.
-- Hoàn lượt (kèm một `quota_update` trước `error`) khi `upstream_error`, `internal_error` hoặc `budget_exceeded`. Không hoàn khi client hủy. Lượt bị guard chặn vẫn bị trừ (guard chưa có, thêm ở bước 6).
+- Hoàn lượt (kèm một `quota_update` trước `error`) khi `upstream_error`, `internal_error` hoặc `budget_exceeded`. Không hoàn khi client hủy. Lượt bị guard chặn vẫn bị trừ.
 - Hạn mức mỗi ngày, cấu hình được: khách theo cookie `guest_cookie_daily_limit` (5) và theo địa chỉ `guest_ip_daily_limit` (30, vì địa chỉ có thể dùng chung), không tải lên; người dùng 30 câu và 5 lượt tải lên, không bị chặn theo IP. **Ngày quota reset theo UTC** (00:00 UTC là 07:00 giờ Việt Nam). Khách bị đếm theo cả cookie `guest` lẫn địa chỉ (chỉ lưu `HMAC-SHA256` có khóa của địa chỉ, khóa suy ra từ `JWT_SECRET`); chạm một trong hai là hết lượt, và lượt đã trừ ở khóa kia được trả lại. `QuotaService.consume(..., "uploads")` đã sẵn cho `upload` (bước 7); khách luôn bị từ chối.
 - Rate limit trong bộ nhớ, cửa sổ cố định 1 phút: `/api/auth/*` theo IP (20); `POST /api/chat` theo IP (30) và theo từng cookie `session`/`guest` (10). Quá giới hạn trả HTTP 429 `rate_limited` kèm `Retry-After` (số giây còn lại của cửa sổ); header này có trong hợp đồng cho mọi 429. Bảng đếm được dọn khi vượt 10.000 khóa. Một tiến trình API; nhiều tiến trình cần chuyển ra ngoài (xem mục rủi ro).
 - Địa chỉ IP là địa chỉ uvicorn báo. Compose đặt `FORWARDED_ALLOW_IPS` bằng mạng `edge` (`EDGE_SUBNET`, mặc định `172.30.0.0/24`, chỉ có Caddy và API) và API không mở cổng nào ra ngoài. Đã thử với uvicorn thật: khi địa chỉ tin cậy khớp thì mỗi `X-Forwarded-For` là một khách riêng, khi không khớp thì mọi khách chung IP của proxy. **[kiểm tra]** chưa thử qua Caddy thật: sẽ kiểm ở PR compose đầy đủ bằng cách gửi `X-Forwarded-For` giả qua Caddy và xác nhận API thấy IP thật; ghi cách làm vào README.
@@ -164,7 +164,7 @@ Endpoint `law/` làm thật ở bước 3; `InputGuard` cho chat ở bước 6, 
 ## Ghi chú cài đặt hội thoại
 
 - Lưu thật: tin của người dùng lưu ngay khi lượt được nhận (sau khi qua quota); tin của trợ lý lưu khi lượt kết thúc, kể cả lỗi hoặc bị hủy. `status`: `complete`; `cancelled` (client hủy); `partial` (lỗi sau khi đã có chữ); `error` (lỗi trước khi có chữ, nội dung rỗng). Chữ và trích dẫn lấy từ chính các sự kiện đã phát (`TranscriptSink`), nên bản lưu giống hệt bản người dùng đã thấy. Trích dẫn chỉ là tham chiếu `law_id`, `article_no`, `clause_no`.
-- Hết lượt (và sau này là guard chặn) thì không lưu gì: hội thoại mới không được tạo (`run_start.conversation_id` là `null`), hội thoại cũ giữ nguyên và khóa được nhả.
+- Hết lượt hoặc bị guard chặn thì không lưu gì: hội thoại mới không được tạo (`run_start.conversation_id` là `null`), hội thoại cũ giữ nguyên và khóa được nhả.
 - Chặn trước khi mở stream (HTTP): `conversation_id` của người khác hoặc không có thì 404; hội thoại đang có lượt chạy thì 409 `conversation_busy` (cả khi gửi tiếp lẫn khi xóa). Khóa là `active_run_id`, lấy bằng một câu lệnh nguyên tử; khởi động API thì nhả hết khóa (lượt đang chạy của tiến trình cũ không bao giờ kết thúc). Khóa có hạn (`locked_until` = hạn chót lượt chạy `run_max_seconds` 240 giây cộng đệm `conversation_lock_buffer_s` 30 giây): khóa tự hết hạn nên client ngắt giữa chừng không làm kẹt hội thoại, và một lượt chạy quá `run_max_seconds` bị dừng (`upstream_error`, thử lại được) trước khi khóa hết hạn. Người nhả khóa phải đúng `run_id` đang giữ, nên lượt cũ tỉnh dậy không nhả nhầm khóa của lượt mới.
 - Lịch sử: chỉ những lượt đã trả lời `complete` (cả câu hỏi và câu trả lời), lấy từ mới tới cũ, giữ nguyên cả lượt, tối đa `history_max_messages` tin (10) và `history_token_budget` token (2000). Số token là ước lượng theo ký tự (`history_chars_per_token`, 3,0), chưa đo với tokenizer thật. Lịch sử chỉ vào câu lệnh tạo câu trả lời, **chưa** vào bước tìm điều luật: câu hỏi nối tiếp kiểu "thế còn thử việc thì sao" vẫn được tìm bằng nguyên văn câu đó. Cần viết lại câu hỏi theo ngữ cảnh nếu đo thấy kém.
 - Hết hạn: khách 7 ngày, người đăng nhập 30 ngày, tính từ hoạt động cuối (mỗi tin mới dời hạn). Một tác vụ trong lifespan xóa mỗi `conversation_cleanup_interval_s` (1 giờ) và lỗi của một vòng không làm dừng tác vụ.
@@ -199,7 +199,7 @@ Endpoint `law/` làm thật ở bước 3; `InputGuard` cho chat ở bước 6, 
 - `messages` lưu văn bản gốc. Placeholder được khôi phục trong văn bản câu trả lời trước khi phát, nên bản lưu giống bản người dùng thấy. Câu trả lời được phát từng đoạn (xem mục phát từng đoạn bên dưới); phần đuôi có thể là đầu của một placeholder được giữ lại và khôi phục (`agent/streaming.py`).
 - Mã số đánh theo thứ tự xuất hiện trong lịch sử đang nạp. Lịch sử chỉ gồm các lượt `complete` trong ngân sách token, nên số có thể đổi giữa hai lượt khi lịch sử bị cắt; trong một lượt thì nhất quán.
 - Mặc định (PR 3b): `input_guard` và `pii_masking` **bật**; tắt bằng biến môi trường nếu cần. Số điện thoại: một số 10 chữ số bắt đầu 03/05/07/08/09 không bị che khi liền trước có "số hợp đồng", "số HĐ", "mã số", "Điều" hoặc liền sau là "đồng", "VND", "%", "ngày", "giờ", "tháng", "năm"; nhãn điện thoại (SĐT, liên hệ, hotline, zalo, tel) thắng các quy tắc đó. Chữ Cyrillic và Hy Lạp giống chữ Latin được quy về chữ Latin khi so khớp. Log: pdfminer bị ghim ở WARNING vì nó ghi chữ của file ở DEBUG; có test `caplog` cho đường chat và đường file.
-- Giới hạn đã biết: một số 10 chữ số kiểu điện thoại đứng một mình, không nhãn và không đơn vị, vẫn bị che. Đầu số lấy từ trí nhớ **[kiểm tra]**. Số đứng không nhãn (CCCD, MST) không bị che. Chưa làm: giới hạn số lượt hội thoại, CMND/BHXH/hộ chiếu/địa chỉ/ngày sinh/họ tên (heuristic), guard cho file (chờ `upload`), chuyển `flags` cho planner (chờ PR planner).
+- Giới hạn đã biết: một số 10 chữ số kiểu điện thoại đứng một mình, không nhãn và không đơn vị, vẫn bị che. Đầu số lấy từ trí nhớ **[kiểm tra]**. Số đứng không nhãn (CCCD, MST) không bị che. Chưa làm: giới hạn số lượt hội thoại, CMND/BHXH/hộ chiếu/địa chỉ/ngày sinh/họ tên (heuristic), Guard cho chữ của file chạy lúc chat (mục upload); planner nhận cờ của guard.
 
 ## Ghi chú cài đặt upload (chế độ direct)
 
@@ -222,13 +222,13 @@ Endpoint `law/` làm thật ở bước 3; `InputGuard` cho chat ở bước 6, 
 - Chữ đã gửi thì không thu lại được, nên **không còn lần hỏi lại và không thay bằng câu từ chối**: cuối khối `text` có một đoạn lưu ý cố định (không dẫn được điều luật nào trong phần đã tra cứu, hoặc liệt kê điều được nhắc mà không nằm trong phần đã tra cứu). `Answer.streamed` ghi điều này. Đường không stream (`streaming` tắt, eval) giữ nguyên hành vi cũ.
 - Đệm đuôi: một đoạn kết thúc bằng `[`, `[PHO`, `[PHONE_1` (chưa có `]`) được giữ tới đoạn sau để khôi phục placeholder; `[Điều ` thì không bị giữ. Hết luồng hoặc luồng đứt thì phần giữ được phát nguyên văn.
 - Lỗi giữa chừng: chữ đã phát giữ nguyên, khối `text` được đóng, rồi `error` (`upstream_error`, lượt được hoàn), tin lưu là `partial` với đúng chữ đã phát. Hủy giữa chừng: tin lưu là `cancelled` với chữ đã phát.
-- DeepSeek: `stream: true`, `stream_options.include_usage`; định dạng theo tài liệu API của DeepSeek (kiểm 12/2026): `choices[].delta.content`, `usage` ở chunk cuối, kết thúc `data: [DONE]`. Luồng không kết thúc sạch (`finish_reason` khác `stop`, thiếu `[DONE]`, thiếu `usage`) là lỗi sau phần chữ đã gửi. Không thử lại giữa luồng. Luồng kết thúc (đứt, bị hủy hoặc đủ chữ mà thiếu `usage`) trước khi có số token thật thì chi phí là **ước lượng**: token vào là ký tự của prompt chia `llm_chars_per_token` (2,3, tiếng Việt có dấu); token ra là ký tự đã phát chia `llm_output_chars_per_token` (2,3) rồi nhân `llm_reasoning_token_factor` (2,63, token suy luận ẩn: đo lần đầu trên 28 lượt luồng của tập dev, số thật/số ước lượng của riêng chữ đã gửi; sẽ lệch theo câu hỏi và model, cần đo tiếp), đều làm tròn lên; bộ đo ghi `estimated_requests` và log cảnh báo. Hệ số 2,3 **chưa được đối chiếu với bộ đếm token thật của DeepSeek [kiểm tra]**; khi luồng có `usage` thật, log (mức INFO) ghi cả số ước lượng lẫn số thật để so dần (chỉ số, không có chữ). Số thật luôn thắng khi có. Chưa chạy với DeepSeek thật (không gọi API trả phí); test bằng transport giả, kể cả dòng comment keep-alive, dòng trống, chunk không có `delta.content` và chunk cuối chỉ có `usage`.
+- DeepSeek: `stream: true`, `stream_options.include_usage`; định dạng theo tài liệu API của DeepSeek (kiểm 12/2026): `choices[].delta.content`, `usage` ở chunk cuối, kết thúc `data: [DONE]`. Luồng không kết thúc sạch (`finish_reason` khác `stop`, thiếu `[DONE]`, thiếu `usage`) là lỗi sau phần chữ đã gửi. Không thử lại giữa luồng. Luồng kết thúc (đứt, bị hủy hoặc đủ chữ mà thiếu `usage`) trước khi có số token thật thì chi phí là **ước lượng**: token vào là ký tự của prompt chia `llm_chars_per_token` (2,3, tiếng Việt có dấu); token ra là ký tự đã phát chia `llm_output_chars_per_token` (2,3) rồi nhân `llm_reasoning_token_factor` (2,63, token suy luận ẩn: đo lần đầu trên 28 lượt luồng của tập dev, số thật/số ước lượng của riêng chữ đã gửi; sẽ lệch theo câu hỏi và model, cần đo tiếp), đều làm tròn lên; bộ đo ghi `estimated_requests` và log cảnh báo. Hệ số 2,3 **chưa được đối chiếu với bộ đếm token thật của DeepSeek [kiểm tra]**; khi luồng có `usage` thật, log (mức INFO) ghi cả số ước lượng lẫn số thật để so dần (chỉ số, không có chữ). Số thật luôn thắng khi có. Đã chạy với DeepSeek thật trong các lượt đo dev và test (hệ số ra và hệ số suy luận lấy từ đó); test tự động dùng transport giả, kể cả dòng comment keep-alive, dòng trống, chunk không có `delta.content` và chunk cuối chỉ có `usage`.
 
 ## Ghi chú cài đặt prompt trả lời và profile `shipping`
 
-- Prompt `answer-v2`: cho markdown giới hạn (**đậm**, *nghiêng*, danh sách ngắn); cấm tiêu đề, bảng, ảnh, liên kết, HTML, khối mã. Trích dẫn giữ dạng `[Điều 36, khoản 2]`. Xưng hô "bạn" hoặc không xưng hô, không đoán giới tính từ tên. Thông điệp hệ thống giống hệt nhau cho mọi câu hỏi (không ngày, không tên) để nhà cung cấp tận dụng bộ nhớ đệm phần đầu prompt; có test cho cả lời nhắn của planner và của bước trả lời.
-- Hai loại từ chối tách nhau (`agent/prompts.py`): "Không đủ căn cứ" chỉ khi ngoài phạm vi hoặc thiếu căn cứ tra cứu; "Không thể hỗ trợ việc này" khi người hỏi muốn làm điều trái pháp luật (ví dụ làm giả hợp đồng để trốn bảo hiểm): nêu ngắn đó là hành vi trái luật, không hướng dẫn cách làm, chuyển sang quyền của người lao động. Cả hai không cần trích dẫn (`is_refusal`). Judge: thêm hành vi `refuse_unlawful`; định nghĩa của nó chỉ được thêm vào prompt judge cho câu hỏi cần nó, nên prompt `judge-v2` của mọi câu khác giữ nguyên từng ký tự (độ hiệu chỉnh còn giá trị). Chưa có câu golden nào cần `refuse_unlawful` (nhóm E trên dev không có ca ý đồ trái luật); thêm câu như vậy vào golden là việc của chủ dự án, không làm trong PR này.
-- Profile: `CLAUSECHECK_PROFILE=shipping` bật `agentic`, `calc_tools`, `pending_amendments`, `input_guard`, `pii_masking`, `streaming`; tắt `planner`, `planner_supplement`, rerank, hybrid, rewrite. Giá trị đặt riêng (biến môi trường, `.env`, tham số) luôn thắng profile. Không đổi mặc định của cờ nào khi không chọn profile.
+- Prompt trả lời (nay là `answer-v3`, xem mục sau): cho markdown giới hạn (**đậm**, *nghiêng*, danh sách ngắn); cấm tiêu đề, bảng, ảnh, liên kết, HTML, khối mã. Trích dẫn giữ dạng `[Điều 36, khoản 2]`. Xưng hô "bạn" hoặc không xưng hô, không đoán giới tính từ tên. Thông điệp hệ thống giống hệt nhau cho mọi câu hỏi (không ngày, không tên) để nhà cung cấp tận dụng bộ nhớ đệm phần đầu prompt; có test cho cả lời nhắn của planner và của bước trả lời.
+- Hai loại từ chối tách nhau (`agent/prompts.py`): "Không đủ căn cứ" chỉ khi ngoài phạm vi hoặc thiếu căn cứ tra cứu; "Không thể hỗ trợ việc này" khi người hỏi muốn làm điều trái pháp luật (ví dụ làm giả hợp đồng để trốn bảo hiểm): nêu ngắn đó là hành vi trái luật, không hướng dẫn cách làm, chuyển sang quyền của người lao động. Cả hai không cần trích dẫn (`is_refusal`). Judge: thêm hành vi `refuse_unlawful`; định nghĩa của nó chỉ được thêm vào prompt judge cho câu hỏi cần nó, nên prompt `judge-v2` của mọi câu khác giữ nguyên từng ký tự (độ hiệu chỉnh còn giá trị). Hai câu dev q311, q312 dùng hành vi này; chưa duyệt, chưa hiệu chỉnh.
+- Profile: `CLAUSECHECK_PROFILE=shipping` bật `agentic`, `calc_tools`, `pending_amendments`, `input_guard`, `pii_masking`, `streaming`, `auto_title`; tắt `planner`, `planner_supplement`, rerank, hybrid, rewrite. Giá trị đặt riêng (biến môi trường, `.env`, tham số) luôn thắng profile. Không đổi mặc định của cờ nào khi không chọn profile.
 - `python -m eval.runners.shipping_run` mặc định chỉ IN ước lượng chi phí và dừng; chỉ chạy khi có `--run`. Trần cứng 0,40 USD cho lượt chạy (đặt vào bộ đo). Mỗi câu ghi ngay vào `dev-shipping-*.jsonl` (câu trả lời, các bước, chi phí) và cuối lượt có báo cáo cùng dạng với `agentic_run`, để chấm lại bằng judge mà không sinh lại. Chi phí mỗi câu lấy từ các báo cáo `dev-agentic-plan-v0-*.json` nếu có, không thì từ số 2,62 USD/1000 câu của nhật ký quyết định; sổ chi phí chỉ có tổng phiên nên chỉ dùng để báo còn bao nhiêu dưới trần phiên.
 
 ## Sửa chung sau lần đo dev đầu (12/2026)
@@ -237,3 +237,9 @@ Endpoint `law/` làm thật ở bước 3; `InputGuard` cho chat ở bước 6, 
 - **Prompt `answer-v3`:** thêm hai quy tắc: từ chối "Không đủ căn cứ" thì dừng sau lý do, không kể thêm nội dung không được hỏi; căn cứ chỉ trả lời một phần thì không khẳng định tuyệt đối, nêu rõ phần chưa có căn cứ. **Đây là sửa sau khi đã xem kết quả dev**, nên số dev đo sau đó lạc quan hơn số thật; chỉ tập test (một lần) mới là số đáng tin.
 - **Judge:** `judge_max_output_tokens` 3000 lên 6000 vì hai câu (q061, q306) hết token vì suy luận; prompt `judge-v2` không đổi. Áp dụng cả cho lần chạy test.
 - **Suy luận của DeepSeek (theo tài liệu API, đọc 12/2026):** mặc định BẬT (`reasoning_effort` bỏ trống). `reasoning_effort: "none"` tắt, `"low"` giới hạn; có `completion_tokens_details.reasoning_tokens`; tài liệu không nói rõ số này đã nằm trong `completion_tokens` hay chưa **[kiểm tra]**. Cờ `tool_step_reasoning` (`default`, `none`, `low`) chỉ áp cho các bước chọn công cụ (có `tools`), mặc định `default`; bước viết câu trả lời giữ nguyên.
+
+## Ghi chú cài đặt bước trong luồng SSE
+
+- Mỗi bước mở bằng `block_start` có `label` và `status: "running"`, kết thúc bằng một delta `status` mang `label`, `step_status` (`done` | `error`) và, với bước tìm, `article_ids` theo thứ hạng, rồi `block_stop`.
+- Câu chữ của nhãn nằm một chỗ (`events/step_labels.py`); `events/step_narrator.py` chọn biến thể theo `run_id` nên phát lại một lượt thì giống hệt.
+- Bước `evaluate` là lần model xem kết quả tool rồi quyết định tìm tiếp hay dừng; `plan` là lần lập truy vấn đầu.
