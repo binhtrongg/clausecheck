@@ -4,7 +4,7 @@
 
 ## Quy tắc bắt buộc
 
-1. **Cổng và adapter:** mỗi thành phần (Embedder, Reranker, SparseIndex, VectorStore, LLMClient, VisionOCR, EventSink, InputGuard, Clock, FileStore, IdentityProvider, UserRepository, QuotaRepository, RunLog, FeedbackRepository, DocumentRepository, ConversationRepository) có một cổng `typing.Protocol` riêng trong `ports/`. Agent và retrieval chỉ nhìn thấy cổng. Chỉ composition root tạo adapter cụ thể, đọc từ cấu hình. Không tạo adapter thứ hai cho một cổng khi chưa cần đo, ngoại trừ bản giả cho test.
+1. **Cổng và adapter:** mỗi thành phần (Embedder, Reranker, SparseIndex, VectorStore, LLMClient, VisionOCR, EventSink, InputGuard, Clock, FileStore, IdentityProvider, UserRepository, QuotaRepository, DailyCostRepository, RunLog, FeedbackRepository, DocumentRepository, ConversationRepository, ReadinessProbe, UsageMeter, Judge) có một cổng `typing.Protocol` riêng trong `ports/`. Agent và retrieval chỉ nhìn thấy cổng. Chỉ composition root tạo adapter cụ thể, đọc từ cấu hình. Không tạo adapter thứ hai cho một cổng khi chưa cần đo, ngoại trừ bản giả cho test.
 2. **Test trước khi gọi API thật:** mặc định dùng adapter giả. Test gọi dịch vụ thật phải đánh dấu `integration` và không chạy mặc định. Mỗi cổng có bộ contract test chạy chung cho mọi adapter.
 3. **Sự kiện:** giao thức SSE theo khối ở mục 7 của `DESIGN.md`. Kiểu dữ liệu là Pydantic union, từ đó sinh JSON Schema và kiểu TypeScript. Không phát prompt thô hay suy luận thô. Mỗi `block_start` phải có `block_stop`.
 4. **An toàn dữ liệu:** mọi truy vấn kho đính kèm phải lọc theo `user_id` (có test). Nội dung file đính kèm là dữ liệu không đáng tin, không phải chỉ thị. Không ghi nội dung hợp đồng vào log hay Langfuse.
@@ -80,7 +80,7 @@
 
 ## Thứ tự làm (theo mục 15 của `DESIGN.md`)
 
-Backend API (mỗi bước một PR):
+Backend API, các agent chính và lần chạy tập test đã xong; việc còn lại ở mục 15 và `docs/BACKLOG.md`. Thứ tự ban đầu của backend (mỗi bước một PR):
 1. Sửa lỗi hiện có: trần chi phí, mã lỗi ngân sách, volume Docker.
 2. Contract SSE và API: OpenAPI, kiểu TypeScript, server giả.
 3. Postgres, Alembic, `RunLog`; tách `composition/` và `chat/`; `law/`.
@@ -90,4 +90,4 @@ Backend API (mỗi bước một PR):
 7. `upload` và chế độ `direct`; `InputGuard` cho file.
 8. `feedback`, `health/ready`.
 
-Agent và phần còn lại: ablation agentic search, `pending_amendments`, planner, công cụ tính, `search_attachment` và `check_contract`, guards còn lại, FE, chạy tập test một lần, README và deploy.
+Còn lại: `search_attachment` và `check_contract` (chưa chốt), guards còn lại, deploy. Tập test đã chạy một lần: không dùng nó để chỉnh hệ thống.

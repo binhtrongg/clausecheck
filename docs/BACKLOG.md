@@ -7,7 +7,14 @@ Quy ước: **[Bắt buộc]** làm chắc chắn; **[Chưa chốt]** làm hay k
 
 ---
 
-## A. Hiện trạng (main 23b247a, CI xanh)
+## Cập nhật 10/12/2026
+
+- **Đã xong:** D1 (prompt và markdown), D2 (hệ số ước lượng), D3 (profile `shipping`), D5 (dev và test đóng băng, mỗi thứ như kế hoạch), D6 (DESIGN bản 8, README, CLAUDE.md), B9 (planner đã đo, không chọn).
+- **Chưa làm, chưa chốt:** B1 đến B8, B10, C1 đến C3, C5, ảnh hoặc GIF cho README, phần F. D4 (chạy thử tay) không được ghi nhận ở đây.
+- **Việc mới:** đưa `amended_by` vào prompt trả lời (DESIGN mục 12.3).
+- Phần dưới là bản lập ngày 09/12, giữ làm lịch sử.
+
+## A. Hiện trạng ngày 09/12 (main 23b247a, CI xanh)
 
 Đã có và chạy:
 - Backend: Google OAuth, khách và người dùng, quota, hạn mức chi phí ngày, hội thoại lưu Postgres, phản hồi, rate limit, Caddy, compose, `/health/ready`.
