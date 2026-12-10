@@ -642,3 +642,24 @@ Trung bình 0,0073 USD/câu khi bật, 0,0026 khi tắt (số "tắt" lấy từ
 **Chưa đo.** Dev 28 câu không có câu nào có lịch sử, nên cờ này không làm đổi số đo dev, và số đo đó cũng không nói gì về nó.
 
 **Còn lại.** Bước trả lời chỉ tin căn cứ lượt này nên có thể rút lại ý đúng đã nêu trước ("giải thích thêm"); chưa sửa vì phải đụng `answer-v3`. Hội thoại rất dài cần công cụ tra lại lịch sử cũ, chưa làm.
+
+## `xref_expand`, trần 4 lần tìm và trích dẫn chưa xác minh (12/2026)
+
+**Vì sao.** Câu tình huống "làm 8 tháng, bị cho nghỉ không báo trước vì cắt giảm nhân sự" thiếu Điều 47 dù khoản 5 Điều 42 dẫn sang nó: agent đã dùng hết 3 lần tìm. Khối đánh giá vẫn ghi "cần tra thêm", câu trả lời có thể trích điều không nằm trong phần đã đọc, và giọng dài dòng.
+
+**Trạng thái.** Tất cả dưới đây bật trong `shipping_v2`, tắt trong `shipping`. **Mới được kiểm bằng test với model giả, CHƯA chạy với model thật, CHƯA đo.** `answer-v3`, planner prompt và số đã đo không đổi.
+
+**Dẫn chiếu giữa các điều (`xref_expand`).**
+- Dùng trường `refs` mà bước tách văn bản đã ghi vào `articles.jsonl`, nên không phải embed lại hay nạp lại Qdrant. Lúc nạp bảng thì bỏ tự tham chiếu và điều không tồn tại.
+- Regex được sửa để không bắt "Điều 5 của hợp đồng" (cả phụ lục, nội quy, thỏa ước, quy chế). Quét lại toàn bộ văn bản cho đúng danh sách đang lưu.
+- Kiểm bằng `python -m ingestion.check.xref`: 65/220 điều có dẫn chiếu, 120 dẫn chiếu, không có đích thiếu hay tự tham chiếu. Cặp dẫn qua lại: 102-129, 143-145, 188-189, 201-202. Vòng dài hơn: 34, 42, 43, 47. Điều dẫn nhiều nhất: 63 (7), 34 (6), 35 và 196 (5). Dẫn tới Điều 47: Điều 42 và 43.
+- Lúc chạy: sau mỗi lần tìm hoặc đọc điều, xét dẫn chiếu của mọi điều đã tìm được, lấy thêm tối đa 3. Điều được nhiều điều dẫn tới đứng trước, rồi đến thứ tự tìm thấy, để một điều dạng mục lục (34, 63) xếp đầu không chiếm hết 3 chỗ chỉ vì đứng đầu. Chỉ sâu 1 cấp. Chưa biết với truy hồi thật Điều 47 có luôn lọt vào 3 chỗ hay không.
+
+**Trần tìm kiếm.** `max_search_calls` thay cho `agent_max_tool_calls`: v1 giữ 3, v2 là 4. Mỗi câu log số lượt tìm đã dùng (`search calls: N of M`). Lần đo trần 4 trước đây (dev, đường không streaming) cho recall core 0,905 so với 0,883, chưa chấm điểm mềm.
+
+**Rủi ro chưa đo.** Thêm điều được dẫn tới và thêm một lượt tìm làm ngữ cảnh dài hơn, nên chi phí và độ trễ tăng. Token cộng dồn của bước lập kế hoạch có thể chạm 30.000 trước khi tới lượt công cụ tính. Cần xem `stop_reason=token_budget` khi chạy thật.
+
+**Sửa nhỏ đi kèm.** Hết lượt thì nhãn đánh giá là "đã hết lượt tìm, trả lời với căn cứ hiện có" (`limit_notice`). Trích dẫn ngoài phần đã đọc được log (số lượng và số điều) và gửi kèm `unverified` (`flag_unverified`). `persona_dam` thêm: không dùng gạch ngang dài, không lặp "chưa đủ căn cứ", nói số tiền hoặc mức tối thiểu trước.
+
+**Kế hoạch đo khi có kinh phí.** Chạy tay 10 câu tình huống, rồi dev 28 câu cộng vài câu dev mới có dẫn chiếu chéo. Không dùng tập test để chỉnh.
+

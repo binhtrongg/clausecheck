@@ -4,8 +4,9 @@ import pytest
 
 from adapters.fakes.event_sink import RecordingEventSink
 from adapters.system_clock import SystemClock
-from agent.answer import UNCITED_FALLBACK, Answer
+from agent.answer import Answer
 from agent.citations import Citation, find_citations
+from agent.draft import UNCITED_FALLBACK
 from events.emitter import RunEmitter
 from events.schema import BlockStart, BlockStop, CitationBlock
 from ports.errors import PortError

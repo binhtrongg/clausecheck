@@ -15,6 +15,8 @@ CROSS_REF = re.compile(
     r"(?:Điều|điều)\s+(\d+(?:\s*(?:,|và|hoặc)\s*\d+)*)"
     r"((?:\s+(?:của|trong)\s+(?:Bộ luật|Luật)[^,;:.]*)?)"
 )
+# "Điều 5 của hợp đồng" is a clause of someone's document, not an article of the law.
+NOT_LAW = re.compile(r"\s+của\s+(?:hợp đồng|phụ lục|nội quy|thỏa ước|quy chế)", re.IGNORECASE)
 # "of this Code" or "of the Labour Code" in the tail of a reference marks it as internal.
 INTERNAL_MARK = re.compile(r"này|Lao động")
 # A reference that directly follows an amendment instruction names the target in another
@@ -35,6 +37,8 @@ def find_refs(text: str) -> list[int]:
     for m in CROSS_REF.finditer(outside_quotes):
         tail = m.group(2)
         if tail and not INTERNAL_MARK.search(tail):
+            continue
+        if NOT_LAW.match(outside_quotes, m.end()):
             continue
         sentence_start = re.split(r"[.;:]", outside_quotes[: m.start()])[-1]
         if AMEND_INSTRUCTION.match(sentence_start):

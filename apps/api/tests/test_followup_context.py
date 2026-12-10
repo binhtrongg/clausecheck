@@ -177,7 +177,8 @@ async def test_the_articles_a_search_found_are_stored_with_the_answer() -> None:
     conversation = next(getattr(e, "conversation_id", None) for e in events)
     assert conversation is not None
     stored = await container.repositories.conversations.messages(conversation)
-    assert len(stored[-1].article_ids) == 5 and stored[0].article_ids == ()
+    # Five searched, then the three they refer to.
+    assert len(stored[-1].article_ids) == 8 and stored[0].article_ids == ()
 
 
 async def test_personal_data_of_an_earlier_turn_reaches_the_planner_masked() -> None:

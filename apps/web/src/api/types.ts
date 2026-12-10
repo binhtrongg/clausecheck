@@ -170,6 +170,7 @@ export interface CitationBlock {
   clause_no?: string | null;
   law_id: string;
   type: "citation";
+  unverified?: boolean;
 }
 /**
  * This interface was referenced by `ApiContract`'s JSON-Schema

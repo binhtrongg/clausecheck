@@ -35,7 +35,12 @@ class TranscriptSink:
             self._text.append(event.delta.text)
         elif isinstance(event, BlockDelta) and isinstance(event.delta, StatusDelta):
             self.article_ids.update(dict.fromkeys(event.delta.article_ids or ()))
-        elif isinstance(event, BlockStart) and isinstance(event.block, CitationBlock):
+        # An unverified citation is not stored: a reloaded answer must not show it as one.
+        elif (
+            isinstance(event, BlockStart)
+            and isinstance(event.block, CitationBlock)
+            and not event.block.unverified
+        ):
             block = event.block
             self.citations.append(CitationRef(block.law_id, block.article_no, block.clause_no))
         elif isinstance(event, RunStop | ErrorEvent):

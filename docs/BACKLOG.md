@@ -148,3 +148,12 @@ Thứ tự: **bắt buộc (D) trước, rẻ và nên làm (B4, C1 đến C4) k
 
 Quy tắc cắt khi kẹt: cắt thứ **chưa xây** hoặc **không cần cho demo** (B1, B2, B5, B7, B8, B10, deploy VPS); **không cắt** thứ làm số liệu đáng tin (D3, D5, D6, E).
 Nếu `check_contract` hoặc `rag` bị cắt, ghi trong DESIGN và README là "đã thiết kế, không xây" kèm lý do, không để tài liệu hứa thứ không có.
+
+---
+
+## H. Có thể làm tiếp (truy hồi)
+
+- Thử đưa tiêu đề điều và câu dẫn đầu vào `embed_text`. Đổi `embed_text` thì phải nạp lại chỉ mục.
+- Thử parent-child chunking: tìm trên khoản, đưa cả điều vào ngữ cảnh.
+- Đo `xref_expand` và trần 4 theo kế hoạch trong [nhật ký quyết định](rag-decision-log.md).
+

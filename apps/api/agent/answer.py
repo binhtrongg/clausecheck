@@ -7,16 +7,11 @@ from dataclasses import dataclass, replace
 from agent.agentic import SearchOutcome, SearchStrategy
 from agent.amendments import AmendmentNotice, PendingAmendments
 from agent.answer_stream import stream_text
-from agent.citations import Citation, find_citations
+from agent.citations import Citation, unverified_citations
 from agent.context import RunContext, SearchContext, attachment_meta
+from agent.draft import UNCITED_FALLBACK, closing_note, draft_of
 from agent.no_search import safe_reply
-from agent.prompts import (
-    CITATION_REMINDER,
-    REFUSAL_PREFIX,
-    SYSTEM_PROMPT,
-    is_refusal,
-    user_prompt,
-)
+from agent.prompts import CITATION_REMINDER, SYSTEM_PROMPT, user_prompt
 from agent.rewrite import QueryRewriter
 from events.emitter import RunEmitter
 from events.schema import CitationBlock, TextBlock, TextDelta, Usage
@@ -24,17 +19,6 @@ from ports.llm_client import ChatMessage, LLMClient, StreamingLLMClient
 from retrieval.search import RetrievedArticle, Retriever, article_numbers
 
 logger = logging.getLogger(__name__)
-
-UNCITED_FALLBACK = f"{REFUSAL_PREFIX}: không tạo được câu trả lời có trích dẫn hợp lệ."
-# A streamed answer cannot be taken back, so what could not be checked is marked at its end.
-UNCITED_NOTE = (
-    "\n\nLưu ý: câu trả lời trên không dẫn được điều luật nào nằm trong phần đã tra cứu. "
-    "Hãy đối chiếu với văn bản luật trước khi dựa vào."
-)
-UNGROUNDED_NOTE = (
-    "\n\nLưu ý: {articles} được nhắc trong câu trả lời nhưng không nằm trong phần đã tra cứu, "
-    "nên chưa được xác minh."
-)
 
 
 @dataclass(frozen=True)
@@ -55,27 +39,6 @@ class Answer:
     # The text went to the user while it was written, so it could not be replaced; `text` is
     # the model's own text, and the user also saw a note if it was not fully verified.
     streamed: bool = False
-
-
-@dataclass(frozen=True)
-class _Draft:
-    text: str
-    citations: tuple[Citation, ...]
-    ungrounded: tuple[int, ...]
-
-    @property
-    def acceptable(self) -> bool:
-        return bool(self.citations) or is_refusal(self.text)
-
-
-def _draft(text: str, articles: Sequence[RetrievedArticle]) -> _Draft:
-    known = {article.article_no for article in articles}
-    found = find_citations(text)
-    return _Draft(
-        text=text,
-        citations=tuple(c for c in found if c.article_no in known),
-        ungrounded=tuple(c.article_no for c in found if c.article_no not in known),
-    )
 
 
 @dataclass(frozen=True)
@@ -100,6 +63,7 @@ class AnswerPipeline:
         amendments: PendingAmendments | None = None,
         stream: bool = False,
         system_prompt: str = SYSTEM_PROMPT,
+        flag_unverified: bool = False,
     ) -> None:
         if stream and not isinstance(llm, StreamingLLMClient):
             raise ValueError("streaming needs an LLM client that can stream")
@@ -111,6 +75,7 @@ class AnswerPipeline:
         self.top_k = top_k
         self._stream = stream
         self.system_prompt = system_prompt
+        self.flag_unverified = flag_unverified
 
     async def run(
         self,
@@ -203,7 +168,7 @@ class AnswerPipeline:
                 self._llm, messages, articles, emitter, turn.context.restore, amendment_ids
             )
         response = await self._llm.complete(messages)
-        draft = _draft(response.text, articles)
+        draft = draft_of(response.text, articles)
         usage = Usage(input_tokens=response.input_tokens, output_tokens=response.output_tokens)
         calls = 1
         if not draft.acceptable:
@@ -213,7 +178,7 @@ class AnswerPipeline:
                 ChatMessage(role="user", content=CITATION_REMINDER),
             ]
             response = await self._llm.complete(messages)
-            draft = _draft(response.text, articles)
+            draft = draft_of(response.text, articles)
             usage.input_tokens += response.input_tokens
             usage.output_tokens += response.output_tokens
             calls += 1
@@ -240,10 +205,10 @@ class AnswerPipeline:
         """No second attempt: text already shown cannot be taken back, so it is marked."""
 
         def note(text: str) -> str:
-            return _closing_note(_draft(text, articles))
+            return closing_note(draft_of(text, articles))
 
         streamed = await stream_text(llm, messages, emitter, restore, note)
-        draft = _draft(streamed.text, articles)
+        draft = draft_of(streamed.text, articles)
         if not draft.acceptable:
             logger.warning("streamed answer had no valid citation, shown with a note")
         return Answer(
@@ -280,13 +245,26 @@ class AnswerPipeline:
             )
             async with emitter.block(block):
                 pass
+        if self.flag_unverified:
+            await self._publish_unverified(answer, emitter)
 
-
-def _closing_note(draft: _Draft) -> str:
-    notes = ""
-    if draft.ungrounded:
-        articles = ", ".join(f"Điều {number}" for number in sorted(set(draft.ungrounded)))
-        notes += UNGROUNDED_NOTE.format(articles=articles)
-    if not draft.acceptable:
-        notes += UNCITED_NOTE
-    return notes
+    async def _publish_unverified(self, answer: Answer, emitter: RunEmitter) -> None:
+        """Blocks for what the text cites without having read it, marked as such."""
+        if answer.search is not None and answer.search.reply is not None:
+            return
+        known = {article.article_no for article in answer.retrieved}
+        unverified = unverified_citations(answer.text, known)
+        if not unverified:
+            return
+        numbers = sorted({citation.article_no for citation in unverified})
+        # Numbers only: the sentence around a citation may repeat what the user wrote.
+        logger.warning("unverified citations: %d, articles %s", len(unverified), numbers)
+        for citation in unverified:
+            block = CitationBlock(
+                law_id=self.retriever.law_id,
+                article_no=citation.article_no,
+                clause_no=citation.clause_no,
+                unverified=True,
+            )
+            async with emitter.block(block):
+                pass

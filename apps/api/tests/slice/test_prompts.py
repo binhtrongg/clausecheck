@@ -7,8 +7,9 @@ import pytest
 from adapters.fakes.clock import FixedClock
 from adapters.fakes.event_sink import RecordingEventSink
 from adapters.fakes.llm import ScriptedLLM
-from agent.answer import UNCITED_FALLBACK, AnswerPipeline
+from agent.answer import AnswerPipeline
 from agent.citations import find_citations
+from agent.draft import UNCITED_FALLBACK
 from agent.prompts import (
     PROMPT_VERSION,
     REFUSAL_PREFIX,

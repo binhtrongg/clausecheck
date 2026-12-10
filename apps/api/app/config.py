@@ -29,7 +29,7 @@ _SHIPPING: Mapping[str, bool | str] = {
 
 # What `profile` sets, for each name. A value given on its own (environment, .env, argument)
 # always wins over the profile, so one flag can still be turned off for a run.
-PROFILES: Mapping[Profile, Mapping[str, bool | str]] = {
+PROFILES: Mapping[Profile, Mapping[str, bool | str | int]] = {
     "default": {},
     "shipping": _SHIPPING,
     # What the deployed app runs. Not measured yet.
@@ -38,6 +38,10 @@ PROFILES: Mapping[Profile, Mapping[str, bool | str]] = {
         "persona_dam": True,
         "offtopic_skip": True,
         "followup_context": True,
+        "xref_expand": True,
+        "limit_notice": True,
+        "flag_unverified": True,
+        "max_search_calls": 4,
     },
 }
 
@@ -250,7 +254,15 @@ class Settings(BaseSettings):
     followup_context: bool = False
     # Offers calc_severance, calc_overtime and calc_leave to the planner. Needs `agentic`.
     calc_tools: bool = False
-    agent_max_tool_calls: int = Field(default=3, gt=0)
+    # Search and article reads per question.
+    max_search_calls: int = Field(default=3, gt=0)
+    # Fetches the articles that those found refer to. Needs `agentic` without `planner`.
+    xref_expand: bool = False
+    xref_max_per_call: int = Field(default=3, gt=0)
+    # Says that no search is left instead of "cần tra thêm".
+    limit_notice: bool = False
+    # Sends a citation block marked `unverified` for each cited article that was not read.
+    flag_unverified: bool = False
     # Calculator calls, apart from the search calls above.
     agent_max_calc_calls: int = Field(default=2, ge=0)
     agent_search_top_k: int = Field(default=5, gt=0)  # articles per search_law call

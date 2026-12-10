@@ -13,8 +13,8 @@ from adapters.fakes.clock import FixedClock
 from adapters.fakes.event_sink import RecordingEventSink
 from adapters.fakes.llm import ScriptedLLM
 from agent.agentic import AgenticSearch
-from agent.answer import UNCITED_NOTE
 from agent.context import AttachmentMeta, SearchContext
+from agent.draft import UNCITED_NOTE
 from agent.no_search import (
     NO_SEARCH_NAME,
     OFFTOPIC_ADDENDUM,
@@ -77,8 +77,16 @@ def _text(events: Sequence[Event]) -> str:
     return "".join(d.text for d in deltas if isinstance(d, TextDelta))
 
 
-def test_v2_is_the_frozen_profile_plus_the_two_new_flags() -> None:
-    added = {"persona_dam": True, "offtopic_skip": True, "followup_context": True}
+def test_v2_is_the_frozen_profile_plus_its_own_flags() -> None:
+    added = {
+        "persona_dam": True,
+        "offtopic_skip": True,
+        "followup_context": True,
+        "xref_expand": True,
+        "limit_notice": True,
+        "flag_unverified": True,
+        "max_search_calls": 4,
+    }
     assert PROFILES["shipping_v2"] == {**PROFILES["shipping"], **added}
     assert not set(added) & set(PROFILES["shipping"])
 
@@ -98,7 +106,7 @@ async def test_with_the_flags_on_the_text_is_appended_and_the_tool_offered_once(
     llm.queue((SEARCH,), "xong", "Theo [Điều 2].")
     await container.pipeline.run("nghỉ phép?", _emitter(RecordingEventSink()))
     plan, _, answer = llm.requests
-    base = plan_prompt("plan-v0", 3, True, 2)
+    base = plan_prompt("plan-v0", 4, True, 2)
     assert plan[0].content == f"{base}\n\n{PERSONA_DAM}\n\n{OFFTOPIC_ADDENDUM}"
     assert answer[0].content == f"{SYSTEM_PROMPT}\n\n{PERSONA_DAM}"
     # Not offered once something was searched.
@@ -179,7 +187,7 @@ async def test_the_tool_is_left_out_when_a_file_is_attached() -> None:
     context = SearchContext((), (AttachmentMeta(1, 100),), ())
     await agent.search("xin chào", _emitter(RecordingEventSink()), context)
     assert offered == [OLD_TOOLS]
-    assert llm.requests[0][0].content == plan_prompt("plan-v0", 3, True, 2)
+    assert llm.requests[0][0].content == plan_prompt("plan-v0", 4, True, 2)
 
 
 @pytest.mark.parametrize(

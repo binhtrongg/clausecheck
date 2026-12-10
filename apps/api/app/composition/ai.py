@@ -15,6 +15,7 @@ from agent.planner import Planner, PlannerSettings
 from agent.prompts import SYSTEM_PROMPT
 from agent.rewrite import QueryRewriter
 from agent.tools import GetArticleTool, SearchLawTool, Tool
+from agent.xref import CrossReferences
 from app.config import Settings
 from ports.clock import Clock
 from ports.llm_client import ToolLLMClient
@@ -24,6 +25,7 @@ from retrieval.catalog import ChunkCatalog, load_refs
 from retrieval.hybrid import HybridRetriever, SparseRetriever
 from retrieval.rerank import RerankingRetriever
 from retrieval.search import DenseRetriever, Retriever
+from retrieval.xref import reference_graph
 
 
 def build_sparse_index(settings: Settings) -> SparseIndex:
@@ -58,58 +60,74 @@ def _retriever(
     )
 
 
-def build_agent(
-    settings: Settings, llm: ToolLLMClient, dense: Retriever, catalog: ChunkCatalog
-) -> SearchStrategy | None:
-    """Also used by the eval, to build prompt variants over one container's adapters."""
+def _check_agent_flags(settings: Settings) -> None:
     if settings.calc_tools and not (settings.agentic or settings.planner):
         raise ValueError("calc_tools needs agentic search or the planner, which offer the tools")
     if settings.planner_supplement and not (settings.planner and settings.agentic):
         raise ValueError("planner_supplement needs both planner and agentic")
-    if settings.offtopic_skip and (settings.planner or not settings.agentic):
-        raise ValueError("offtopic_skip needs agentic search without the planner")
-    if settings.followup_context and (settings.planner or not settings.agentic):
-        raise ValueError("followup_context needs agentic search without the planner")
+    for flag in ("offtopic_skip", "followup_context", "xref_expand"):
+        if getattr(settings, flag) and (settings.planner or not settings.agentic):
+            raise ValueError(f"{flag} needs agentic search without the planner")
     if not (settings.agentic or settings.planner):
-        return None
+        return
     plain = settings.retrieval_mode == "dense" and settings.reranker_provider == "none"
     if not plain or settings.rewrite_mode != "off":
         raise ValueError("agentic search only runs on plain dense retrieval, without rewriting")
-    search = SearchLawTool(dense, top_k=settings.agent_search_top_k)
-    article = GetArticleTool(
-        catalog,
-        load_refs(settings.articles_file),
-        law_id=settings.law_id,
-        max_refs=settings.agent_max_refs,
-    )
-    tools: dict[str, Tool] = {search.spec.name: search, article.spec.name: article}
-    if settings.calc_tools:
-        tools.update(build_calc_tools(article.article))
+
+
+def _tool_loop(
+    settings: Settings,
+    llm: ToolLLMClient,
+    dense: Retriever,
+    tools: dict[str, Tool],
+    xref: CrossReferences | None,
+) -> AgenticSearch:
     limits = SearchLimits(
-        max_tool_calls=settings.agent_max_tool_calls,
+        max_tool_calls=settings.max_search_calls,
         max_calc_calls=settings.agent_max_calc_calls,
         max_planner_tokens=settings.agent_max_planner_tokens,
         max_seconds=settings.agent_max_seconds,
         preview_chars=settings.agent_preview_chars,
     )
-    loop = (
-        AgenticSearch(
-            llm,
-            tools,
-            dense,
-            fallback_top_k=settings.top_k,
-            limits=limits,
-            prompt_version=settings.agent_prompt_version,
-            with_calc=settings.calc_tools,
-            extras=PromptExtras(
-                PERSONA_DAM if settings.persona_dam else None,
-                settings.offtopic_skip,
-                settings.followup_context,
-            ),
-        )
-        if settings.agentic
-        else None
+    return AgenticSearch(
+        llm,
+        tools,
+        dense,
+        fallback_top_k=settings.top_k,
+        limits=limits,
+        prompt_version=settings.agent_prompt_version,
+        with_calc=settings.calc_tools,
+        extras=PromptExtras(
+            PERSONA_DAM if settings.persona_dam else None,
+            settings.offtopic_skip,
+            settings.followup_context,
+        ),
+        xref=xref,
+        limit_notice=settings.limit_notice,
     )
+
+
+def build_agent(
+    settings: Settings, llm: ToolLLMClient, dense: Retriever, catalog: ChunkCatalog
+) -> SearchStrategy | None:
+    """Also used by the eval, to build prompt variants over one container's adapters."""
+    _check_agent_flags(settings)
+    if not (settings.agentic or settings.planner):
+        return None
+    search = SearchLawTool(dense, top_k=settings.agent_search_top_k)
+    refs = load_refs(settings.articles_file)
+    article = GetArticleTool(
+        catalog, refs, law_id=settings.law_id, max_refs=settings.agent_max_refs
+    )
+    tools: dict[str, Tool] = {search.spec.name: search, article.spec.name: article}
+    if settings.calc_tools:
+        tools.update(build_calc_tools(article.article))
+    xref = None
+    if settings.xref_expand:
+        xref = CrossReferences(
+            reference_graph(refs), article.article, max_per_call=settings.xref_max_per_call
+        )
+    loop = _tool_loop(settings, llm, dense, tools, xref) if settings.agentic else None
     if not settings.planner:
         return loop
     planner = Planner(
@@ -160,4 +178,5 @@ def build_pipeline(
         system_prompt=with_addenda(SYSTEM_PROMPT, PERSONA_DAM)
         if settings.persona_dam
         else SYSTEM_PROMPT,
+        flag_unverified=settings.flag_unverified,
     )

@@ -7,7 +7,8 @@ import pytest
 
 from adapters.fakes.llm import ScriptedLLM, StreamScript
 from adapters.rule_guard.guard import GuardSettings, RuleInputGuard
-from agent.answer import UNCITED_NOTE, AnswerPipeline
+from agent.answer import AnswerPipeline
+from agent.draft import UNCITED_NOTE
 from app.composition import Container, build_container
 from app.config import Settings
 from events.schema import (
