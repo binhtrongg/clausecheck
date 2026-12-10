@@ -157,3 +157,13 @@ Nếu `check_contract` hoặc `rag` bị cắt, ghi trong DESIGN và README là 
 - Thử parent-child chunking: tìm trên khoản, đưa cả điều vào ngữ cảnh.
 - Đo `xref_agentic` (model có gọi `read_articles` đúng lúc không) và trần 4 theo kế hoạch trong [nhật ký quyết định](rag-decision-log.md).
 - `citations.py` không tách dạng nhóm thành từng citation, FE chỉ hiện chip khi điều đó cũng được trích dạng đơn. Làm khi smoke test cho thấy dạng nhóm xuất hiện thường xuyên.
+
+---
+
+## I. Eval: giữ câu trả lời đã sinh để chấm lại
+
+Chưa làm. Mục đích: đổi judge thì chấm lại được mà không sinh lại bằng DeepSeek.
+
+- Hiện trạng: `shipping_run` và `shipping_test_run` có ghi câu trả lời (`.json`, `.jsonl`) vào `eval/reports/`, nhưng các file này bị gitignore nên chỉ nằm ở checkout đã chạy. Xóa checkout hoặc worktree đó là mất, rồi muốn chấm lại phải sinh lại. Câu trả lời `dev-answers-*` và `dev-oracle-*` thì đã được git theo dõi.
+- Đề xuất: runner luôn lưu câu trả lời ở một nơi bền (git theo dõi, hoặc kho riêng ngoài checkout nếu không muốn đưa vào repo), kèm commit và cấu hình sinh (đã có trong `config` của báo cáo) và mã judge của lần chấm đầu.
+- Trước khi đưa vào git: kiểm câu trả lời không chứa dữ liệu riêng hoặc nội dung file đính kèm.
