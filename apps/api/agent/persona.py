@@ -15,6 +15,15 @@ PERSONA_DAM = (
 )
 
 
+# For the answer step, with `calc_assumptions`.
+ASSUMPTIONS_ADDENDUM = (
+    'Kết quả tính nào có giả định ghi nguồn "mặc định" hoặc "model đặt" thì nêu rõ giả định đó '
+    'ngay cạnh con số, ví dụ "tính theo 26 ngày x 8 giờ; nếu công ty quy đổi khác thì số thay '
+    'đổi" hay "giả định bạn chưa đóng bảo hiểm thất nghiệp; nếu đã đóng thì thấp hơn". Không '
+    'viết "số liệu bạn cung cấp" cho giá trị không có nguồn "người dùng".'
+)
+
+
 def with_addenda(prompt: str, *addenda: str) -> str:
     """The prompt unchanged when there is nothing to add."""
     return "\n\n".join((prompt, *addenda))

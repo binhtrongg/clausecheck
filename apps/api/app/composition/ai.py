@@ -11,7 +11,7 @@ from agent.answer import AnswerPipeline
 from agent.article_links import ArticleLinks
 from agent.calc.tools import build_calc_tools
 from agent.graph import References, SearchLimits
-from agent.persona import PERSONA_DAM, with_addenda
+from agent.persona import ASSUMPTIONS_ADDENDUM, PERSONA_DAM, with_addenda
 from agent.planned_search import PlannedSearch
 from agent.planner import Planner, PlannerSettings
 from agent.prompts import SYSTEM_PROMPT
@@ -74,6 +74,7 @@ def _check_agent_flags(settings: Settings) -> None:
         "followup_context",
         "xref_expand",
         "xref_agentic",
+        "calc_assumptions",
         "reserve_calc_round",
     )
     for flag in loop_only:
@@ -158,7 +159,7 @@ def build_agent(
     )
     tools: dict[str, Tool] = {search.spec.name: search, article.spec.name: article}
     if settings.calc_tools:
-        tools.update(build_calc_tools(article.article))
+        tools.update(build_calc_tools(article.article, assumptions=settings.calc_assumptions))
     references = _references(settings, refs, article, catalog)
     if references.links is not None:
         read = ReadArticlesTool(article.article)
@@ -194,6 +195,13 @@ class RetrievalParts:
     reranker: Reranker
 
 
+def _answer_prompt(settings: Settings) -> str:
+    addenda = [PERSONA_DAM] if settings.persona_dam else []
+    if settings.calc_tools and settings.calc_assumptions:
+        addenda.append(ASSUMPTIONS_ADDENDUM)
+    return with_addenda(SYSTEM_PROMPT, *addenda)
+
+
 def build_pipeline(
     settings: Settings, llm: ToolLLMClient, parts: RetrievalParts, clock: Clock
 ) -> AnswerPipeline:
@@ -211,8 +219,6 @@ def build_pipeline(
         agent=build_agent(settings, llm, parts.dense, parts.catalog),
         amendments=amendments,
         stream=settings.streaming,
-        system_prompt=with_addenda(SYSTEM_PROMPT, PERSONA_DAM)
-        if settings.persona_dam
-        else SYSTEM_PROMPT,
+        system_prompt=_answer_prompt(settings),
         flag_unverified=settings.flag_unverified,
     )

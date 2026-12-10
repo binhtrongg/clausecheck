@@ -82,6 +82,14 @@ def merge_articles(results: Sequence[Sequence[RetrievedArticle]]) -> list[Retrie
     return list(merged.values())
 
 
+def _user_texts(question: str, context: SearchContext | None) -> tuple[str, ...]:
+    """This message and the user's earlier ones; nothing the assistant said."""
+    if context is None:
+        return (question,)
+    history = (m.content for m in context.history if m.role == "user")
+    return (question, *context.recall.questions, *history)
+
+
 class SearchStrategy(Protocol):
     """What the answer pipeline needs of a search: the tool loop and the planner both fit."""
 
@@ -124,7 +132,10 @@ class AgenticSearch:
         offer = self._may_skip(question, context)
         run = SearchRun(emitter, defer_plan=offer, limit_notice=self.limit_notice)
         failure = await self._drive(
-            self._planner_input(question, context), run, self._owes_calc_round(question, context)
+            self._planner_input(question, context),
+            run,
+            self._owes_calc_round(question, context),
+            _user_texts(question, context),
         )
         articles = merge_articles([result.articles for result in run.found])
         # References come after what was searched for, and only if no search returned them.
@@ -205,7 +216,9 @@ class AgenticSearch:
             addenda.append(READ_ADDENDUM.format(max_calls=self.limits.max_read_calls))
         return with_addenda(prompt, *addenda)
 
-    async def _drive(self, question: str, run: SearchRun, reserve_calc: bool) -> StopReason | None:
+    async def _drive(
+        self, question: str, run: SearchRun, reserve_calc: bool, user_texts: tuple[str, ...]
+    ) -> StopReason | None:
         """Consume the graph's stream; return why it was cut short, if it was."""
         prompt = self._system_prompt(run.defer_plan)
         state = SearchState(
@@ -227,6 +240,7 @@ class AgenticSearch:
             discounted_tokens=0,
             reserve_calc=reserve_calc,
             found=(),
+            user_texts=user_texts,
         )
         try:
             async with asyncio.timeout(self.limits.max_seconds):

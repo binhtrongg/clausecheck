@@ -39,6 +39,8 @@ def step_name(name: ToolName) -> StepName:
 class ToolContext:
     # Event block a nested tool (a future sub-agent) would hang its own steps under.
     parent_id: str | None = None
+    # The user's own messages, this one first.
+    user_texts: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -183,6 +185,9 @@ class ReadArticlesTool:
         except ValidationError:
             return None
         return read_request(tuple(dict.fromkeys(ids)))
+
+    def exists(self, number: int) -> bool:
+        return self._fetch(number) is not None
 
     async def run(self, request: ToolRequest, ctx: ToolContext) -> ToolResult:
         found = (self._fetch(number) for number in request.article_ids)

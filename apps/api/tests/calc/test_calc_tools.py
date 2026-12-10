@@ -9,7 +9,8 @@ from adapters.fakes.event_sink import RecordingEventSink
 from adapters.fakes.llm import ScriptedLLM
 from agent.agentic import AgenticSearch
 from agent.answer import AnswerPipeline
-from agent.calc.tools import CalcTool, SeveranceArgs, build_calc_tools
+from agent.calc.arguments import SeveranceArgs
+from agent.calc.tools import CalcTool, build_calc_tools
 from agent.graph import SearchLimits
 from agent.planner_prompt import plan_prompt
 from agent.tools import GetArticleTool, Tool, ToolContext

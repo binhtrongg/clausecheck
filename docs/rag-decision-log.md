@@ -719,3 +719,15 @@ Trung bình 0,0073 USD/câu khi bật, 0,0026 khi tắt (số "tắt" lấy từ
 - Model có thể không gọi `read_articles`, nên mất điều cần thiết (ví dụ Điều 47). Phải kiểm bằng model thật.
 - `get_article` vẫn còn và vẫn tính vào trần tìm kiếm; model có thể dùng nó thay `read_articles`.
 - Đọc toàn văn tối đa 9 điều làm tăng chi phí, độ trễ và có thể chạm trần token sớm hơn. `eval.runners.planner_context` chỉ ước lượng cho `xref_expand`, chưa ước lượng cách này.
+
+## Giả định của công cụ tính, và không rút kết quả vừa đọc (12/2026)
+
+**Vì sao** (smoke test thật trên `3ab7044`). Model tự điền `monthly_working_hours=208` và câu trả lời ghi lương giờ "lấy theo số liệu bạn cung cấp"; tự điền `months_unemployment_insurance=0`. Điều 34 vừa đọc bằng `read_articles` bị rút còn 400 ký tự trước khi bước lập kế hoạch thấy.
+
+**Thiết kế.**
+- Cờ `calc_assumptions` (bật ở `shipping_v2`): tham số tùy chọn được mô tả là chỉ điền khi người dùng đã nêu; công cụ tự đặt mặc định và trả danh sách giả định (tên, giá trị, lý do, nguồn "người dùng", "mặc định" hoặc "model đặt"). Bước trả lời được nối thêm một đoạn yêu cầu nêu giả định cạnh con số. `answer-v3` và planner prompt không đổi.
+- Số giờ mặc định 208 (26 ngày x 8 giờ) là quy ước phổ biến, **chưa đối chiếu văn bản**. [kiểm tra]
+- "Người dùng đã nêu" được đoán bằng mẫu chữ trên câu hỏi và các tin trước của người dùng; không chắc thì coi là chưa nêu.
+- Khi bật `xref_agentic`: kết quả của vòng vừa chạy không bị rút; vòng cũ thì rút kết quả tìm trước, điều đã đọc sau cùng.
+
+**Chưa đo.** Chỉ kiểm bằng model giả.

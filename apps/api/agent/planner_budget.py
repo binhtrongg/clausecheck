@@ -38,6 +38,8 @@ class ToolRead:
     # Lines shown under searched articles, and one after them all.
     notes: Mapping[int, str] = field(default_factory=dict)
     footer: str = ""
+    # The full text of articles the planner asked for.
+    whole: bool = False
 
     def _fetched_text(self, article: RetrievedArticle) -> str:
         if article.article_no not in self.hidden:
@@ -53,7 +55,11 @@ class ToolRead:
 
 
 class PlannerBudget:
-    def __init__(self, max_tokens: int, chars_per_token: float) -> None:
+    def __init__(
+        self, max_tokens: int, chars_per_token: float, *, keep_latest: bool = False
+    ) -> None:
+        """`keep_latest`: results the planner has not seen yet are never shortened."""
+        self._keep_latest = keep_latest
         self._max_tokens = max_tokens
         self._chars_per_token = chars_per_token
 
@@ -98,9 +104,14 @@ class PlannerBudget:
             hidden += 1
             if spent + self.estimate(messages, tools) <= limit:
                 break
-        for index, read in enumerate(kept):
+        latest = _latest_calls(messages) if self._keep_latest else frozenset()
+        # Searches before whole articles, and the oldest first among each.
+        for index in sorted(range(len(kept)), key=lambda i: kept[i].whole):
+            read = kept[index]
             if spent + self.estimate(messages, tools) <= limit:
                 break
+            if read.call_id in latest:
+                continue
             if read.preview_chars > SHORT_PREVIEW_CHARS:
                 kept[index] = replace(read, preview_chars=SHORT_PREVIEW_CHARS)
                 messages = _with_read(messages, kept[index])
@@ -120,6 +131,12 @@ class PlannerBudget:
             if read.fetched
         )
         return math.ceil(chars / self._chars_per_token * DISCOUNT_MARGIN)
+
+
+def _latest_calls(messages: Sequence[ChatMessage]) -> frozenset[str]:
+    """The ids of the calls the planner made last, whose results it is about to read."""
+    asked = next((m.tool_calls for m in reversed(messages) if m.tool_calls), ())
+    return frozenset(call.id for call in asked)
 
 
 def _with_read(messages: list[ChatMessage], read: ToolRead) -> list[ChatMessage]:

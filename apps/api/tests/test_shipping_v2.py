@@ -23,7 +23,7 @@ from agent.no_search import (
     is_pure_courtesy,
     safe_reply,
 )
-from agent.persona import PERSONA_DAM
+from agent.persona import ASSUMPTIONS_ADDENDUM, PERSONA_DAM
 from agent.planner_prompt import plan_prompt
 from agent.prompts import SYSTEM_PROMPT
 from app.composition import Container, build_container
@@ -85,6 +85,7 @@ def test_v2_is_the_frozen_profile_plus_its_own_flags() -> None:
         "offtopic_skip": True,
         "followup_context": True,
         "xref_agentic": True,
+        "calc_assumptions": True,
         "limit_notice": True,
         "flag_unverified": True,
         "max_search_calls": 4,
@@ -112,7 +113,7 @@ async def test_with_the_flags_on_the_text_is_appended_and_the_tool_offered_once(
     base = plan_prompt("plan-v0", 4, True, 2)
     read = READ_ADDENDUM.format(max_calls=3)
     assert plan[0].content == f"{base}\n\n{PERSONA_DAM}\n\n{OFFTOPIC_ADDENDUM}\n\n{read}"
-    assert answer[0].content == f"{SYSTEM_PROMPT}\n\n{PERSONA_DAM}"
+    assert answer[0].content == f"{SYSTEM_PROMPT}\n\n{PERSONA_DAM}\n\n{ASSUMPTIONS_ADDENDUM}"
     # Not offered once something was searched.
     assert offered == [[*V2_TOOLS, NO_SEARCH_NAME], V2_TOOLS]
 

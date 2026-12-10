@@ -12,7 +12,15 @@ from agent.calc.tools import CalcTool
 from agent.planner_budget import ToolRead
 from agent.planner_prompt import BAD_CALL, NO_CALLS_LEFT, UNKNOWN_IDS, tool_result_text
 from agent.progress import Expanded, ToolFinished, ToolStarted
-from agent.tools import READ_NAME, Tool, ToolContext, ToolRequest, ToolResult, read_request
+from agent.tools import (
+    READ_NAME,
+    ReadArticlesTool,
+    Tool,
+    ToolContext,
+    ToolRequest,
+    ToolResult,
+    read_request,
+)
 from agent.xref import CrossReferences
 from ports.llm_client import ChatMessage, ToolCall
 from retrieval.search import RetrievedArticle
@@ -46,12 +54,22 @@ def parse_call(tools: Mapping[str, Tool], call: ToolCall) -> tuple[Tool, ToolReq
     return tool, request
 
 
-async def run_tool(tool: Tool, request: ToolRequest) -> ToolResult:
+async def run_tool(tool: Tool, request: ToolRequest, context: ToolContext) -> ToolResult:
     write = get_stream_writer()
     write(ToolStarted(request))
-    result = await tool.run(request, ToolContext())
+    result = await tool.run(request, context)
     write(ToolFinished(request, result.articles, result.calculation))
     return result
+
+
+def _log_refused(tool: Tool, refused: list[int]) -> None:
+    """Numbers only: what the model asked for is not content."""
+    exists = tool.exists if isinstance(tool, ReadArticlesTool) else lambda _: True
+    logger.warning(
+        "read_articles: refused unknown=%s not_in_earlier_results=%s",
+        [no for no in refused if not exists(no)],
+        [no for no in refused if exists(no)],
+    )
 
 
 @dataclass
@@ -68,6 +86,7 @@ class ActRound:
     linked: tuple[int, ...]
     reads: tuple[ToolRead, ...]
     found: tuple[RetrievedArticle, ...]
+    context: ToolContext
     # False while every call was refused.
     progressed: bool = False
 
@@ -94,7 +113,7 @@ class ActRound:
         parsed = parse_call(self.settings.tools, call)
         if parsed is None:
             return BAD_CALL
-        result = await run_tool(*parsed)
+        result = await run_tool(*parsed, self.context)
         if result.calculation is not None:
             return result.calculation
         return tool_result_text(result.articles, self.settings.preview_chars)
@@ -107,7 +126,9 @@ class ActRound:
         parsed = parse_call(self.settings.tools, call)
         if parsed is None:
             return BAD_CALL
-        found = (await run_tool(*parsed)).articles
+        found = (await run_tool(*parsed, self.context)).articles
+        if parsed[1].name == "get_article" and not found:
+            logger.warning("get_article: refused unknown=[%s]", int(parsed[1].argument))
         text = tool_result_text(found, self.settings.preview_chars)
         if not found:
             return text
@@ -135,15 +156,15 @@ class ActRound:
         refused = [no for no in request.article_ids if no not in allowed]
         footer = ""
         if refused:
-            logger.warning("read_articles: %d unknown article numbers refused", len(refused))
+            _log_refused(tool, refused)
             footer = UNKNOWN_IDS.format(articles=", ".join(f"Điều {no}" for no in refused))
         if not wanted:
             return footer
-        found = (await run_tool(tool, read_request(wanted))).articles
+        found = (await run_tool(tool, read_request(wanted), self.context)).articles
         self.searched += tuple(a.article_no for a in found)
         self.found += found
         # No preview limit: the planner asked for the whole text.
-        read = ToolRead(call.id, found, (), sys.maxsize, footer=footer)
+        read = ToolRead(call.id, found, (), sys.maxsize, footer=footer, whole=True)
         self.reads += (read,)
         return read.text()
 
