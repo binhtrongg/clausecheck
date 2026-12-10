@@ -622,6 +622,32 @@ CI (GitHub Actions): `api` (lint, kiểu, test, kiểm golden set), `api-postgre
 - Văn bản hợp nhất 18/VBHN-VPQH (12/02/2026) có thể lỗi thời với sửa đổi được thông qua hoặc có hiệu lực sau ngày đó. Điều 139 là một dạng của vấn đề: văn bản đã ghi nội dung mới, có hiệu lực từ 01/07/2026, nhưng không còn nội dung trước đó và prompt không thấy mốc hiệu lực.
 - Ghi chú `pending_amendments` so ngày hiệu lực với ngày hiện tại (UTC) và đổi câu trạng thái, nhưng tiêu đề đứng trên ghi chú trong prompt thì cố định ("Sửa đổi sắp có hiệu lực hoặc chưa được cập nhật...", "nói rõ quy định có thể thay đổi"). Sau ngày hiệu lực (sớm nhất 01/03/2027 với dữ liệu hiện có), lời dặn này sẽ không còn đúng.
 
+### 12.4 Giới hạn khác
+
+Dữ liệu và an toàn:
+- Tên người trong câu văn không bị che; số không có nhãn (CCCD, mã số thuế) cũng vậy (mục 10.1).
+- Ảnh và PDF scan gửi nguyên cho DeepSeek để đọc chữ, trước khi có chữ để che.
+- Chính sách lưu và dùng dữ liệu của DeepSeek và Cloudflare chưa được đọc; phải đọc trước khi có người dùng thật.
+- Câu trả lời đang stream chưa được quét PII rò rỉ hay lộ prompt (mục 10.3).
+
+Chất lượng và vận hành:
+- Judge đối chiếu với bản chấm của Claude, chưa có người chấm tay; nhãn dev chưa duyệt.
+- File đính kèm dài quá ngưỡng bị từ chối (422); chưa đo OCR trên ảnh chụp thật.
+- Rate limit nằm trong bộ nhớ, chỉ đúng cho một tiến trình API.
+- Công thức tính còn các điểm **[kiểm tra]** ở mục 3.3 vì chưa đối chiếu nghị định.
+- Kho luật là văn bản hợp nhất 18/VBHN-VPQH (12/02/2026), có thể lỗi thời với sửa đổi được thông qua hoặc có hiệu lực sau ngày đó (ví dụ Điều 139: văn bản ghi nội dung có hiệu lực từ 01/07/2026, không còn nội dung trước đó). Câu trả lời có thể sai hoặc lỗi thời.
+
+`shipping_v2` (chưa đo, kể cả chi phí):
+- Câu lạc đề do agent tự quyết, chưa có số đo độ chính xác.
+- Trong hội thoại, chỉ câu cảm ơn, tạm biệt, chào thuần túy mới được bỏ tra cứu.
+- Ở `shipping` (v1), bước lập kế hoạch không đọc lịch sử, nên câu nối tiếp ngắn ("ví dụ đi", "vậy thì sao?") thường không tìm được điều nào và bị trả lời "không đủ căn cứ".
+- `followup_context` chưa đo trên dev (bộ câu dev không có câu nào có lịch sử), mới thử tay. Lượt nối tiếp có tra cứu nên tốn hơn.
+- Bước trả lời chỉ tin căn cứ của lượt hiện tại: hỏi "giải thích thêm" mà lượt này không tìm lại đúng điều cũ thì câu trả lời có thể rút lại ý đã nêu trước đó.
+
+Có thể làm tiếp:
+- Hội thoại rất dài: bước lập kế hoạch chỉ nhớ 4 tin người dùng gần nhất. Cần một công cụ tra lại phần lịch sử cũ hơn cửa sổ, chưa làm.
+- Đo `followup_context` bằng một bộ câu nhiều lượt có nhãn.
+
 ## 13. Câu hỏi mở cần kiểm tra
 
 1. ~~Model vision cụ thể cho OCR.~~ Đã trả lời: `deepseek-flash`, Tesseract dự phòng (mới đo trên ảnh render).
@@ -660,10 +686,11 @@ clausecheck/
     web/            React (src/: chat, components, sse, api, ...)
   eval/             golden/, judge/, metrics/, runners/, reports/
   data/laws/        raw, parsed, notes
-  docs/             DESIGN.md, BACKEND.md, DESIGN-UI.md, BACKLOG.md, rag-decision-log.md
+  docs/             DESIGN.md, BACKEND.md, DESIGN-UI.md, BACKLOG.md, DEVELOPMENT.md, rag-decision-log.md
   scripts/          nạp luật, kiểm và đóng băng golden set, check_edge.sh
   deploy/           docker-compose, Caddyfile
   README.md
+  LICENSE           MIT, chỉ cho mã nguồn
 ```
 
 ## 15. Thứ tự việc
