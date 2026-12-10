@@ -44,6 +44,7 @@ ApiErrorCode = Literal[
     "input_blocked",
     "rate_limited",
     "quota_exceeded",
+    "consent_required",
     "internal_error",
 ]
 
@@ -58,11 +59,29 @@ class Quota(BaseModel):
     uploads_remaining: int = Field(ge=0)
 
 
+class DataNotice(BaseModel):
+    version: str
+    text: str
+    policy_url: str
+
+
+class ConsentStatus(BaseModel):
+    notice: DataNotice
+    # Whether this caller accepted this version; POST /api/chat and /api/upload need it.
+    accepted: bool
+
+
+class ConsentRequest(BaseModel):
+    # The version that was shown; any other than the current one is refused with 409.
+    notice_version: str
+
+
 class Me(BaseModel):
     kind: Literal["guest", "user"]
     email: str | None
     name: str | None
     quota: Quota
+    consent: ConsentStatus
 
 
 class ChatRequest(BaseModel):

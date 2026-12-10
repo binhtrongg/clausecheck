@@ -13,14 +13,17 @@ import {
 interface Props {
   draft: string;
   onDraftChange: (draft: string) => void;
+  /** False until the data notice is accepted. */
+  canAsk: boolean;
   busy: boolean;
   attachments: Attachments;
   onSend: (question: string) => void;
   onCancel: () => void;
 }
 
-export function Composer({ draft, onDraftChange, busy, attachments, onSend, onCancel }: Props) {
-  const canSend = !busy && !attachments.hasPending && draft.trim() !== "";
+export function Composer(props: Props) {
+  const { draft, onDraftChange, canAsk, busy, attachments, onSend, onCancel } = props;
+  const canSend = canAsk && !busy && !attachments.hasPending && draft.trim() !== "";
 
   const submit = (event?: FormEvent) => {
     event?.preventDefault();

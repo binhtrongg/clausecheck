@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./consent";
 
 const CLAUSES = ["1", "2", "3", "4", "5", "6"];
 

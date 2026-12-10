@@ -10,6 +10,7 @@ from contract.export import openapi_document
 from contract.mock.app import create_mock_app
 from contract.mock.state import FORBIDDEN_ORIGIN
 from contract.models import Conversation, ErrorBody
+from tests.consent_support import accept_notice
 
 PDF = ("hop-dong.pdf", b"%PDF-", "application/pdf")
 SIGNED_IN = {"X-Mock-User": "user"}
@@ -26,6 +27,7 @@ WRITE_ENDPOINTS = [
 async def client() -> AsyncIterator[httpx.AsyncClient]:
     transport = httpx.ASGITransport(app=create_mock_app())
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as http:
+        await accept_notice(http)
         yield http
 
 

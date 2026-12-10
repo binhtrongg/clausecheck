@@ -11,6 +11,7 @@ from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import SettingsConfigDict
 
 from app.judge_config import JudgeSettings
+from contract.notice import DEFAULT_POLICY_URL
 
 Profile = Literal["default", "shipping", "shipping_v2"]
 
@@ -138,6 +139,8 @@ class Settings(JudgeSettings):
     guest_ttl_days: int = Field(default=30, gt=0)
     cookie_secure: bool = True
     after_login_path: str = "/"
+    # Where the data notice links to.
+    data_policy_url: str = DEFAULT_POLICY_URL
     # Browser writes from any other Origin are refused with 403; no Origin passes.
     allowed_origins: tuple[str, ...] = ("http://localhost:5173",)
     # A guest is counted by cookie and by address; the address allows more, since it may be shared.

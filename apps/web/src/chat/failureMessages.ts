@@ -16,6 +16,7 @@ const BY_CODE: Record<ErrorCode, string> = {
   unsupported_file: "Định dạng tệp không được hỗ trợ (chỉ PDF hoặc ảnh).",
   input_blocked: "Nội dung bị từ chối vì không được phép.",
   rate_limited: "Bạn thao tác quá nhanh.",
+  consent_required: "Bạn cần đồng ý với thông báo dữ liệu trước khi gửi.",
   quota_exceeded: "Bạn đã hết lượt hỏi hôm nay.",
   internal_error: "Hệ thống gặp lỗi. Vui lòng thử lại sau.",
 };

@@ -15,13 +15,19 @@ SubjectDependency = Callable[[Request, Response], Awaitable[Subject]]
 
 
 def upload_router(
-    service: UploadService, current_subject: SubjectDependency, max_bytes: int
+    service: UploadService,
+    subjects: tuple[SubjectDependency, SubjectDependency],
+    max_bytes: int,
 ) -> APIRouter:
+    """`subjects`: whoever is calling, and the same once they accepted the data notice."""
+    current_subject, consented_subject = subjects
     router = APIRouter()
     CurrentSubject = Annotated[Subject, Depends(current_subject)]  # noqa: N806  # a type alias
 
+    ConsentedSubject = Annotated[Subject, Depends(consented_subject)]  # noqa: N806  # a type alias
+
     @router.post("/api/upload", status_code=202)
-    async def upload(file: UploadFile, request: Request, subject: CurrentSubject) -> Document:
+    async def upload(file: UploadFile, request: Request, subject: ConsentedSubject) -> Document:
         # Read one byte past the limit: enough to know it is too big, without keeping it all.
         data = await file.read(max_bytes + 1)
         if len(data) > max_bytes:

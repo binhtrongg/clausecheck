@@ -225,6 +225,30 @@ export interface Citation {
 }
 /**
  * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "ConsentRequest".
+ */
+export interface ConsentRequest {
+  notice_version: string;
+}
+/**
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "ConsentStatus".
+ */
+export interface ConsentStatus {
+  accepted: boolean;
+  notice: DataNotice;
+}
+/**
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "DataNotice".
+ */
+export interface DataNotice {
+  policy_url: string;
+  text: string;
+  version: string;
+}
+/**
+ * This interface was referenced by `ApiContract`'s JSON-Schema
  * via the `definition` "Conversation".
  */
 export interface Conversation {
@@ -302,6 +326,7 @@ export interface ErrorBody {
     | "input_blocked"
     | "rate_limited"
     | "quota_exceeded"
+    | "consent_required"
     | "internal_error";
   request_id: string;
 }
@@ -404,6 +429,7 @@ export interface FeedbackRequest {
  * via the `definition` "Me".
  */
 export interface Me {
+  consent: ConsentStatus;
   email: string | null;
   kind: "guest" | "user";
   name: string | null;

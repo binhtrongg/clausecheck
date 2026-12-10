@@ -5,6 +5,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.consent.errors import ConsentRequiredError, NoticeOutdatedError
 from app.conversation.errors import ConversationBusyError, ConversationNotFoundError
 from app.feedback.errors import RunNotFoundError
 from app.http.request_context import current_request_id
@@ -13,6 +14,7 @@ from app.upload.errors import AttachmentsTooLargeError, DocumentNotFoundError, D
 from contract.models import RETRY_AFTER_HEADER, ApiErrorCode, ErrorBody
 from ports.conversation_repository import InvalidCursorError
 
+FORBIDDEN = 403
 NOT_FOUND = 404
 CONFLICT = 409
 UNPROCESSABLE = 422
@@ -58,6 +60,14 @@ async def _document_not_ready(request: Request, exc: Exception) -> JSONResponse:
     return error_response(CONFLICT, "document_not_ready")
 
 
+async def _consent_required(request: Request, exc: Exception) -> JSONResponse:
+    return error_response(FORBIDDEN, "consent_required")
+
+
+async def _notice_outdated(request: Request, exc: Exception) -> JSONResponse:
+    return error_response(CONFLICT, "consent_required")
+
+
 async def _http_error(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, StarletteHTTPException)  # registered for it only
     if exc.status_code == NOT_FOUND:
@@ -71,6 +81,8 @@ async def _unexpected(request: Request, exc: Exception) -> JSONResponse:
 
 def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(ApiError, _api_error)
+    app.add_exception_handler(ConsentRequiredError, _consent_required)
+    app.add_exception_handler(NoticeOutdatedError, _notice_outdated)
     app.add_exception_handler(RequestValidationError, _invalid)
     app.add_exception_handler(InvalidCursorError, _invalid)
     app.add_exception_handler(ConversationNotFoundError, _not_found)

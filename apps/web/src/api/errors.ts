@@ -37,11 +37,17 @@ const ERROR_CODES: ReadonlySet<string> = new Set<ErrorCode>([
   "input_blocked",
   "rate_limited",
   "quota_exceeded",
+  "consent_required",
   "internal_error",
 ]);
 
 function isErrorCode(value: unknown): value is ErrorCode {
   return typeof value === "string" && ERROR_CODES.has(value);
+}
+
+/** The server has no acceptance of the current notice for this caller. */
+export function isConsentRequired(error: unknown): boolean {
+  return error instanceof ApiError && error.code === "consent_required";
 }
 
 /** Retry-After may be delta-seconds or an HTTP date; both become seconds from now. */

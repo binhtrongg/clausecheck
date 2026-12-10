@@ -6,6 +6,7 @@ import pytest
 
 from adapters.fakes.activity import InMemoryRunLog
 from app.composition.container import Container
+from tests.consent_support import accept_notice
 from tests.http_support import chat_app, client_for
 
 
@@ -19,7 +20,7 @@ async def test_a_run_is_logged_as_running_and_can_be_rated_before_it_ends(
     run_log = container.repositories.run_log
     assert isinstance(run_log, InMemoryRunLog)
     async with client_for(app) as client:
-        await client.get("/api/me")  # a guest cookie, kept for the next requests
+        await accept_notice(client)  # one guest cookie, kept for the next requests
         running = asyncio.create_task(client.post("/api/chat", json={"question": "hỏi"}))
         async with asyncio.timeout(2):
             await reached.wait()
@@ -41,6 +42,7 @@ async def test_a_run_turned_away_for_quota_is_logged_once_with_its_final_status(
     run_log = container.repositories.run_log
     assert isinstance(run_log, InMemoryRunLog)
     async with client_for(app) as client:
+        await accept_notice(client)
         for _ in range(6):
             await client.post("/api/chat", json={"question": "hỏi"})
     statuses = sorted(run.status for run in run_log.runs.values())

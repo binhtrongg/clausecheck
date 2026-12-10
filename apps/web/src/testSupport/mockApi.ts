@@ -1,14 +1,23 @@
 import { vi } from "vitest";
-import type { Article, ConversationList, Me } from "../api/types";
+import type { Article, ConsentStatus, ConversationList, Me } from "../api/types";
 import { chunkedStream, fixtureText, type FixtureName } from "./fixtures";
 
+export const NOTICE: ConsentStatus["notice"] = {
+  version: "v1",
+  text: "Nội dung thông báo.",
+  policy_url: "https://example.com/policy",
+};
+const ACCEPTED: ConsentStatus = { notice: NOTICE, accepted: true };
+
 export const GUEST: Me = {
+  consent: ACCEPTED,
   kind: "guest",
   email: null,
   name: null,
   quota: { questions_remaining: 5, uploads_remaining: 0 },
 };
 export const USER: Me = {
+  consent: ACCEPTED,
   kind: "user",
   email: "user@example.com",
   name: "Mock User",

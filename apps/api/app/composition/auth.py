@@ -11,6 +11,7 @@ from app.auth.router import AuthModule, CookieConfig, build_auth_module
 from app.auth.service import AuthDependencies, AuthService, AuthTimes
 from app.auth.tokens import Tokens
 from app.config import Settings
+from app.consent.service import ConsentService
 from app.quota.policy import QuotaLimits
 from app.quota.service import QuotaService
 from ports.clock import Clock
@@ -73,14 +74,14 @@ def build_auth(
     settings: Settings,
     clock: Clock,
     identity: IdentityProvider,
-    parts: tuple[UserRepository, QuotaService, str],
+    parts: tuple[UserRepository, QuotaService, ConsentService, str],
 ) -> AuthModule:
-    users, quota, secret = parts
+    users, quota, consent, secret = parts
     times = AuthTimes(
         timedelta(days=settings.session_ttl_days), timedelta(days=settings.guest_ttl_days)
     )
     service = AuthService(
-        AuthDependencies(identity, users, quota, Tokens(secret, clock), clock), times
+        AuthDependencies(identity, users, quota, consent, Tokens(secret, clock), clock), times
     )
     cookies = CookieConfig(
         settings.cookie_secure, times.session_ttl, times.guest_ttl, settings.after_login_path

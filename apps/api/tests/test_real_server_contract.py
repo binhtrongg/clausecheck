@@ -31,6 +31,7 @@ from contract.models import (
     Ready,
 )
 from events.schema import Event, RunStart
+from tests.consent_support import accept_notice
 from tests.http_support import chat_app, client_for
 from tests.upload_support import LONG_TEXT, text_pdf
 
@@ -83,12 +84,14 @@ def events_of(reply: httpx.Response) -> list[Event]:
 @pytest.fixture
 async def client(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[httpx.AsyncClient]:
     async with client_for(chat_app(monkeypatch)) as http:
+        await accept_notice(http)
         yield http
 
 
 async def sign_in(client: httpx.AsyncClient) -> None:
     started = await client.get("/api/auth/google/login")
     await client.get(started.headers["location"])
+    await accept_notice(client)
 
 
 async def wait_until_ready(client: httpx.AsyncClient, doc_id: str) -> Document:
@@ -284,6 +287,7 @@ async def test_a_busy_conversation_is_409_before_the_stream_opens(
 ) -> None:
     gate, reached = asyncio.Event(), asyncio.Event()
     async with client_for(chat_app(monkeypatch, gate, reached)) as client:
+        await accept_notice(client)
         gate.set()
         first = events_of(await client.post("/api/chat", json={"question": "câu một"}))[0]
         assert isinstance(first, RunStart) and first.conversation_id

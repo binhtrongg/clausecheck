@@ -15,6 +15,7 @@ from app.composition import (
     build_container,
     build_quota,
     chat_service,
+    consent_service,
     conversation_service,
     feedback_service,
     title_service,
@@ -22,6 +23,7 @@ from app.composition import (
 )
 from app.composition.container import Container
 from app.config import Settings
+from app.consent.router import consent_router, consented
 from app.conversation.cleanup import run_cleanup
 from app.conversation.router import conversation_router
 from app.feedback.router import feedback_router
@@ -41,6 +43,8 @@ from app.upload.router import upload_router
 def _rate_rules(settings: Settings) -> tuple[RateRule, ...]:
     return (
         RateRule("/api/auth/", per_ip=settings.rate_limit_auth_per_ip),
+        # Each acceptance stores a row, and a caller without a cookie is a new one every time.
+        RateRule("/api/consent", per_ip=settings.rate_limit_auth_per_ip, methods=("POST",)),
         RateRule(
             "/api/chat",
             per_ip=settings.rate_limit_chat_per_ip,
@@ -95,9 +99,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="Labour law assistant API", version="0.1.0", lifespan=lifespan)
     app.state.container = container
     secret = app_secret(settings)
-    parts = (container.repositories.users, quota, secret)
+    consent = consent_service(container, settings)
+    parts = (container.repositories.users, quota, consent, secret)
     auth = build_auth(settings, container.clock, container.identity, parts)
     app.include_router(auth.router)
+    app.include_router(consent_router(consent, auth.current_subject))
+    with_consent = consented(consent, auth.current_subject)
     titler = title_service(container, conversations, settings)
     chat = chat_service(
         container,
@@ -108,8 +115,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         titler,
         settings.title_temp_chars,
     )
-    app.include_router(chat_router(chat, auth.current_subject))
-    app.include_router(upload_router(uploads, auth.current_subject, settings.upload_max_bytes))
+    app.include_router(chat_router(chat, with_consent))
+    subjects = (auth.current_subject, with_consent)
+    app.include_router(upload_router(uploads, subjects, settings.upload_max_bytes))
     app.include_router(conversation_router(conversations, auth.current_subject))
     app.include_router(feedback_router(feedback_service(container), auth.current_subject))
     health = HealthService(container.readiness, settings.ready_timeout_s)

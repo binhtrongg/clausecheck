@@ -438,6 +438,36 @@
         "title": "Clause",
         "type": "object"
       },
+      "ConsentRequest": {
+        "properties": {
+          "notice_version": {
+            "title": "Notice Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "notice_version"
+        ],
+        "title": "ConsentRequest",
+        "type": "object"
+      },
+      "ConsentStatus": {
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "boolean"
+          },
+          "notice": {
+            "$ref": "#/components/schemas/DataNotice"
+          }
+        },
+        "required": [
+          "notice",
+          "accepted"
+        ],
+        "title": "ConsentStatus",
+        "type": "object"
+      },
       "Conversation": {
         "properties": {
           "created_at": {
@@ -561,6 +591,29 @@
         "title": "ConversationSummary",
         "type": "object"
       },
+      "DataNotice": {
+        "properties": {
+          "policy_url": {
+            "title": "Policy Url",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "text",
+          "policy_url"
+        ],
+        "title": "DataNotice",
+        "type": "object"
+      },
       "Document": {
         "properties": {
           "doc_id": {
@@ -646,6 +699,7 @@
               "input_blocked",
               "rate_limited",
               "quota_exceeded",
+              "consent_required",
               "internal_error"
             ],
             "title": "Code",
@@ -816,6 +870,9 @@
       },
       "Me": {
         "properties": {
+          "consent": {
+            "$ref": "#/components/schemas/ConsentStatus"
+          },
           "email": {
             "anyOf": [
               {
@@ -854,7 +911,8 @@
           "kind",
           "email",
           "name",
-          "quota"
+          "quota",
+          "consent"
         ],
         "title": "Me",
         "type": "object"
@@ -1583,6 +1641,22 @@
         "parameters": [
           {
             "in": "cookie",
+            "name": "mock_consent",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Mock Consent"
+            }
+          },
+          {
+            "in": "cookie",
             "name": "mock_session",
             "required": false,
             "schema": {
@@ -1683,6 +1757,57 @@
           }
         },
         "summary": "Chat"
+      }
+    },
+    "/api/consent": {
+      "post": {
+        "operationId": "accept_api_consent_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Accept"
       }
     },
     "/api/conversations": {
@@ -2204,6 +2329,22 @@
               ],
               "title": "Mock Session"
             }
+          },
+          {
+            "in": "cookie",
+            "name": "mock_consent",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Mock Consent"
+            }
           }
         ],
         "responses": {
@@ -2235,6 +2376,22 @@
       "post": {
         "operationId": "upload_api_upload_post",
         "parameters": [
+          {
+            "in": "cookie",
+            "name": "mock_consent",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Mock Consent"
+            }
+          },
           {
             "in": "cookie",
             "name": "mock_session",

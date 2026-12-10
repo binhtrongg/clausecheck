@@ -27,15 +27,11 @@ def chat_router(service: ChatService, current_subject: SubjectDependency) -> API
     async def chat(
         body: ChatBody,
         request: Request,
-        pending: Response,
         subject: Annotated[Subject, Depends(current_subject)],
     ) -> EventSourceResponse:
         caller = Caller(subject, request_address(request))
         # Raises before any byte is sent, so a bad or busy conversation is a plain HTTP error.
         opened = await service.open(body.question, caller, body.conversation_id, body.document_ids)
-        stream = EventSourceResponse(_sse(service, opened))
-        # A returned response does not pick up headers set on `pending`, such as a new guest cookie.
-        stream.headers.raw.extend(pending.headers.raw)
-        return stream
+        return EventSourceResponse(_sse(service, opened))
 
     return router
