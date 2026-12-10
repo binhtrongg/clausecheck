@@ -555,3 +555,27 @@ Báo cáo: `eval/reports/dev-shipping-{default,planner,lowreason}-*.md`. Điều
 ## 2026-12-09: PR #49, nhãn bước và payload SSE
 
 PR #49 sau khi chạy test đóng băng, chỉ đổi nhãn/payload, không đổi hành vi. Kiểm bằng `git diff`: không đổi prompt (`answer-v3`, planner, judge), lược đồ công cụ, thứ tự hay số lần gọi LLM, cấu hình shipping, logic eval hay tập test. `shipping_test_run` ở chế độ kiểm cờ (không `--run`) không báo lý do từ chối nào. Ngoài nhãn và payload, PR chỉ thêm hàm `article_numbers` (không đổi hành vi) và để `graph.py` đọc vai trò tin nhắn để chọn nhãn bước đánh giá.
+
+## Kết quả chạy tập test đóng băng (một lần, 24 câu)
+
+Cấu hình đã đóng băng ở trên, commit `244750e`, judge-v2 (Cerebras `gpt-oss-120b`), chấm đủ 24/24. Báo cáo: `eval/reports/test-shipping-frozen-20261209T142350Z.md`. Số ghi nguyên văn, không chỉnh gì sau khi thấy kết quả.
+
+| chỉ số | test (24 câu) |
+|---|---|
+| điểm mềm | 0,745 |
+| behavior_ok | 21/24 |
+| đạt tổng thể | 15/24 |
+| recall@5 (xếp hạng dense) | 0,576 |
+| recall của ngữ cảnh | 0,844 |
+| lần gọi LLM mỗi câu | 3,33 |
+| chữ đầu tiên p50 / p95 (giây) | 7,9 / 16,6 |
+| tổng p50 / p95 (giây) | 9,3 / 18,7 |
+| chi phí sinh mỗi 1000 câu (USD) | 3,60 |
+| câu chạm trần 3 lần tìm | 12/24 |
+| câu nhóm B gọi công cụ tính | 3/4 |
+| câu nhóm D dùng pending_amendments | 0/3 |
+
+Theo nhóm (behavior_ok, điểm mềm): A 6/6, 0,778; B 4/4, 0,906; C 7/7, 0,750; D 0/3, 0,222; E 4/4, 0,917.
+
+- Test thấp hơn dev (điểm mềm 0,745 so với 0,868 của điều kiện A). Số dev đã được báo trước là lạc quan.
+- **Hạn chế đã biết:** `pending_amendments` 0/3 ở nhóm D test, so với 2/2 trên dev. Không sửa trước khi báo cáo. Nếu sửa về sau thì số test này không còn đo cấu hình mới, và không được dùng tập test để chỉnh.
