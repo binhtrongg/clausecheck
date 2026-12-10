@@ -426,7 +426,10 @@ Số đo ở commit `244750e`. Báo cáo ghi `244750e-dirty` chỉ do file chưa
 - Hợp đồng chứa thông tin cá nhân: chỉ đính kèm khi đã đăng nhập, tự xóa sau thời hạn, không ghi nội dung vào log hay Langfuse, nhắc người dùng che thông tin nhạy cảm.
 - Truy vấn kho đính kèm luôn lọc `user_id` (có test).
 - Khóa LLM chỉ ở server. Client không bao giờ thấy.
-- Nội dung hợp đồng rời khỏi server của mình: tới **DeepSeek** (đọc ảnh, sinh câu trả lời) và **Cloudflare** (embedding, rerank khi bật). **Phải đọc chính sách lưu và dùng dữ liệu của cả hai trước khi có người dùng thật** **[kiểm tra]**, và nói rõ trong chính sách hiển thị trên giao diện. Cerebras chỉ dùng cho eval.
+- Nội dung hợp đồng và câu hỏi rời khỏi server của mình: tới **DeepSeek** (đọc ảnh, lập kế hoạch, sinh câu trả lời, đặt tên hội thoại) và **Cloudflare** (embedding truy vấn tìm kiếm; rerank khi bật). Chế độ `direct` không nhúng nội dung file. Cerebras chỉ dùng cho eval. Chính sách đọc ngày 11/12/2026:
+  - **DeepSeek** ([chính sách riêng tư](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html) cập nhật 10/02/2026, [điều khoản Open Platform](https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html) hiệu lực 29/04/2026): lưu và xử lý tại **Trung Quốc**; dữ liệu nhập được giữ chừng nào còn tài khoản, không có thời hạn cố định; có nêu mục đích huấn luyện model, muốn từ chối thì gửi email tới privacy@deepseek.com. Không văn bản nào nói rõ dữ liệu gửi qua API **có hay không** dùng để huấn luyện (chính sách riêng tư còn loại dữ liệu người dùng cuối của ứng dụng bên thứ ba ra khỏi phạm vi), nên **coi như có thể bị dùng**. Điều khoản yêu cầu bên làm ứng dụng công bố cách xử lý dữ liệu cho người dùng cuối, xin đồng ý hoặc có căn cứ pháp lý khác, và nói rõ nội dung do AI tạo.
+  - **Cloudflare Workers AI** ([Data usage](https://developers.cloudflare.com/workers-ai/platform/data-usage/), sửa 16/10/2026): không dùng Customer Content để huấn luyện model; không giữ đầu vào và đầu ra sau khi xử lý xong (trừ khi dùng tính năng lưu trữ như AI Gateway, Vectorize, R2); vẫn có thể giữ siêu dữ liệu (thời điểm, kích thước, số token). Trang này không nói nơi xử lý dữ liệu.
+  - Phải nói các điểm trên trong chính sách hiển thị trên giao diện trước khi có người dùng thật (**chưa làm**).
 - Tài liệu mẫu hiện nay (`eval/golden/attachments/`) là tài liệu giả lập, không chứa dữ liệu của người thật.
 - Nội dung hội thoại lưu trong Postgres (khách 7 ngày, người đăng nhập 30 ngày) và xóa được; giao diện phải nói rõ vì câu trả lời có thể nhắc lại chi tiết hợp đồng.
 - Rate limit theo IP và theo người dùng, giới hạn dung lượng và số trang, hạn mức chi phí toàn cục mỗi ngày.
@@ -603,7 +606,7 @@ CI (GitHub Actions): `api` (lint, kiểu, test, kiểm golden set), `api-postgre
 
 - Hợp đồng chứa PII và được gửi tới nhà cung cấp bên thứ ba (DeepSeek, Cloudflare), nên che PII trước khi gửi (mục 10.1e). Che đã xây và bật, nhưng chỉ theo quy tắc và nhãn: tên người trong câu văn và số không nhãn (CCCD, MST) vẫn lọt.
 - OCR bằng DeepSeek nhận ảnh gốc nên PII đã tới nhà cung cấp trước khi che; che chỉ áp dụng cho văn bản sau OCR và các lượt gọi LLM sau đó.
-- Chính sách lưu và dùng dữ liệu của DeepSeek và Cloudflare: **chưa đọc [kiểm tra]**. Phải đọc xong trước khi có người dùng thật.
+- Chính sách dữ liệu đã đọc (mục 10): DeepSeek lưu tại Trung Quốc, không có thời hạn xóa cố định và không loại trừ việc huấn luyện bằng dữ liệu API; Cloudflare không giữ và không huấn luyện. Giao diện chưa nói cho người dùng.
 
 ### 12.3 Giới hạn đã biết (đo trên test)
 
@@ -634,7 +637,7 @@ Judge thứ hai (tùy chọn, cho eval):
 Dữ liệu và an toàn:
 - Tên người trong câu văn không bị che; số không có nhãn (CCCD, mã số thuế) cũng vậy (mục 10.1).
 - Ảnh và PDF scan gửi nguyên cho DeepSeek để đọc chữ, trước khi có chữ để che.
-- Chính sách lưu và dùng dữ liệu của DeepSeek và Cloudflare chưa được đọc; phải đọc trước khi có người dùng thật.
+- DeepSeek lưu dữ liệu tại Trung Quốc và không cam kết không huấn luyện bằng dữ liệu API (mục 10); giao diện chưa nói cho người dùng.
 - Câu trả lời đang stream chưa được quét PII rò rỉ hay lộ prompt (mục 10.3).
 
 Chất lượng và vận hành:
@@ -660,7 +663,7 @@ Có thể làm tiếp:
 
 1. ~~Model vision cụ thể cho OCR.~~ Đã trả lời: `deepseek-flash`, Tesseract dự phòng (mới đo trên ảnh render).
 2. ~~Model embedding, rerank và nhà cung cấp.~~ Đã trả lời: `bge-m3` trên Cloudflare; rerank tắt. Chưa so với model embedding khác.
-3. Chính sách lưu và dùng dữ liệu của DeepSeek và Cloudflare.
+3. ~~Chính sách lưu và dùng dữ liệu của DeepSeek và Cloudflare.~~ Đã đọc (mục 10). Còn mở: có dùng DeepSeek cho hợp đồng của người dùng thật không, và nội dung thông báo trên giao diện.
 4. ~~Bộ tách từ cho BM25.~~ Đã đo (âm tiết và `pyvi`), hybrid không giúp, giữ dense (mục 6.4).
 5. Công thức 3 công cụ tính: đối chiếu từng điều trong văn bản hợp nhất.
 6. Giấy phép và định dạng các bộ dữ liệu tiếng Việt định mượn làm một phần golden set.
@@ -710,6 +713,6 @@ clausecheck/
 2. Quét PII rò rỉ và lộ prompt trên câu trả lời đang stream.
 3. `check_contract`, `search_attachment` và chế độ `rag`.
 4. Langfuse, bộ ca thử của guard, ngưỡng hồi quy trong CI.
-5. Đọc chính sách dữ liệu của nhà cung cấp trước khi có người dùng thật; deploy lên domain; ảnh chụp hoặc GIF cho README.
+5. Đưa thông báo dữ liệu gửi cho nhà cung cấp lên giao diện trước khi có người dùng thật; deploy lên domain; ảnh chụp hoặc GIF cho README.
 
 Thứ tự cắt nếu trễ: trang Độ tin cậy (đưa vào README), thí nghiệm parent-child, ảnh (chỉ giữ PDF), `check_contract` chạy tuần tự thay vì song song. Không cắt eval.
