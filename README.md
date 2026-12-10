@@ -129,6 +129,8 @@ hỏi trước, nên câu nối tiếp được tra cứu). Docker Compose dùng
 - Ở `shipping` (v1), bước lập kế hoạch không đọc lịch sử, nên câu nối tiếp ngắn ("ví dụ đi", "vậy thì sao?") thường không tìm được điều nào và bị trả lời "không đủ căn cứ".
 - `followup_context` **chưa đo trên dev** (bộ câu dev không có câu nào có lịch sử), mới thử tay. Lượt nối tiếp có tra cứu nên tốn hơn.
 - Bước trả lời chỉ tin căn cứ của lượt hiện tại: hỏi "giải thích thêm" mà lượt này không tìm lại đúng điều cũ thì câu trả lời có thể rút lại ý đã nêu trước đó.
+- Câu nối tiếp mơ hồ cho kết quả không ổn định: cùng một kịch bản thử tay, "ví dụ đi" sau câu "làm 8 tháng thì sao?" có lần lấy 8 tháng, có lần quay về 3 năm đã nêu lúc đầu.
+- Nhắn "ok" giữa cuộc trò chuyện không được tính là câu xã giao, nên câu đáp còn kèm dòng cảnh báo "không dẫn được điều luật nào".
 
 ### Có thể làm tiếp
 
