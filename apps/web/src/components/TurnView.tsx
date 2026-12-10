@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { citationsWithoutMarker } from "../chat/citationMarkers";
+import { stepIds } from "../chat/steps";
 import { answerText, citations, outcome } from "../chat/selectors";
 import { isSaved, turnRunId, type Turn } from "../chat/turns";
 import { useBriefFlag } from "../hooks/useBriefFlag";
@@ -42,7 +43,9 @@ export function TurnView({ turn, isLast, canRetry, onRetry, onOpenCitation, regi
   const runId = turnRunId(turn);
   const scope = useMemo(() => ({ turnId: turn.id, registerChip }), [turn.id, registerChip]);
   const waiting = run.status === "running" && text === "" && run.rootIds.length === 0;
-  const celebrating = useBriefFlag(stored === null && run.status === "complete", DONE_FACE_MS);
+  // A reply with no step needed no search (small talk): nothing to be pleased about.
+  const answered = run.status === "complete" && stepIds(run).length > 0;
+  const celebrating = useBriefFlag(stored === null && answered, DONE_FACE_MS);
   const mood = moodOf({ turn, hasText: text !== "", waiting, celebrating });
   return (
     <CitationScope value={scope}>

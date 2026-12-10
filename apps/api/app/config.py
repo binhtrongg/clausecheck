@@ -10,25 +10,30 @@ from typing import Literal, Self
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-Profile = Literal["default", "shipping"]
+Profile = Literal["default", "shipping", "shipping_v2"]
+
+# Frozen: measured on the test split at commit 244750e. Changes go in a new profile.
+_SHIPPING: Mapping[str, bool | str] = {
+    "agentic": True,
+    "calc_tools": True,
+    "pending_amendments": True,
+    "input_guard": True,
+    "pii_masking": True,
+    "streaming": True,
+    "auto_title": True,
+    "planner": False,
+    "planner_supplement": False,
+    "reranker_provider": "none",
+    "retrieval_mode": "dense",
+}
 
 # What `profile` sets, for each name. A value given on its own (environment, .env, argument)
 # always wins over the profile, so one flag can still be turned off for a run.
 PROFILES: Mapping[Profile, Mapping[str, bool | str]] = {
     "default": {},
-    "shipping": {
-        "agentic": True,
-        "calc_tools": True,
-        "pending_amendments": True,
-        "input_guard": True,
-        "pii_masking": True,
-        "streaming": True,
-        "auto_title": True,
-        "planner": False,
-        "planner_supplement": False,
-        "reranker_provider": "none",
-        "retrieval_mode": "dense",
-    },
+    "shipping": _SHIPPING,
+    # What the deployed app runs. Not measured yet.
+    "shipping_v2": {**_SHIPPING, "persona_dam": True, "offtopic_skip": True},
 }
 
 
@@ -231,6 +236,11 @@ class Settings(BaseSettings):
     # without sending it. 2.63 is the first measurement (28 streamed calls, dev set,
     # 12/2026); the real figure depends on the question and the model, so keep measuring it.
     llm_reasoning_token_factor: float = Field(default=2.63, ge=1)
+    # Appends the assistant's name and tone to the prompts.
+    persona_dam: bool = False
+    # Lets the first planning round reply to small talk and off-topic messages without a
+    # search. Needs `agentic` without `planner`.
+    offtopic_skip: bool = False
     # Offers calc_severance, calc_overtime and calc_leave to the planner. Needs `agentic`.
     calc_tools: bool = False
     agent_max_tool_calls: int = Field(default=3, gt=0)

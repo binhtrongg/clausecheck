@@ -1,6 +1,6 @@
 """What a run carries besides the question: the user's side of the request."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 
 from agent.attachments import AttachmentText
@@ -15,6 +15,8 @@ class RunContext:
     attachments: tuple[AttachmentText, ...] = ()
     # Rule codes of the guard. Codes only, never the text that matched.
     flags: tuple[str, ...] = ()
+    # Awaited, before the run ends, when the turn needed no search.
+    on_no_search: Callable[[], Awaitable[None]] | None = None
 
 
 @dataclass(frozen=True)

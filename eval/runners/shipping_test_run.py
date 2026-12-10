@@ -39,6 +39,8 @@ FROZEN_FLAGS: dict[str, bool | str] = {
     "retrieval_mode": "dense",
     "rewrite_mode": "off",
     "tool_step_reasoning": "default",
+    "persona_dam": False,
+    "offtopic_skip": False,
 }
 
 

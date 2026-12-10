@@ -19,6 +19,8 @@ class PlanFinished:
     input_tokens: int
     output_tokens: int
     evaluating: bool = False
+    # Set when the model said that nothing has to be searched: the reply to the user.
+    reply: str | None = None
 
 
 @dataclass(frozen=True)

@@ -98,6 +98,7 @@ class AnswerPipeline:
         agent: SearchStrategy | None = None,
         amendments: PendingAmendments | None = None,
         stream: bool = False,
+        system_prompt: str = SYSTEM_PROMPT,
     ) -> None:
         if stream and not isinstance(llm, StreamingLLMClient):
             raise ValueError("streaming needs an LLM client that can stream")
@@ -108,6 +109,7 @@ class AnswerPipeline:
         self._llm = llm
         self.top_k = top_k
         self._stream = stream
+        self.system_prompt = system_prompt
 
     async def run(
         self,
@@ -138,9 +140,12 @@ class AnswerPipeline:
             emitter,
             SearchContext(turn.history, attachment_meta(context.attachments), context.flags),
         )
-        answer = await self._generate(
-            replace(turn, calculations=found.calculations), list(found.articles), emitter
-        )
+        if found.reply is not None:
+            answer = await self._reply_without_search(found.reply, context)
+        else:
+            answer = await self._generate(
+                replace(turn, calculations=found.calculations), list(found.articles), emitter
+            )
         usage = Usage(
             input_tokens=answer.usage.input_tokens + found.input_tokens,
             output_tokens=answer.usage.output_tokens + found.output_tokens,
@@ -148,6 +153,15 @@ class AnswerPipeline:
         return replace(
             answer, usage=usage, llm_calls=answer.llm_calls + found.planner_calls, search=found
         )
+
+    async def _reply_without_search(self, reply: str, context: RunContext) -> Answer:
+        """No article was read, so any article the reply names is marked as unchecked."""
+        draft = _draft(reply, ())
+        text = reply + (_closing_note(draft) if draft.ungrounded else "")
+        if context.on_no_search is not None:
+            await context.on_no_search()
+        usage = Usage(input_tokens=0, output_tokens=0)
+        return Answer(text, (), (), usage, llm_calls=0, ungrounded=draft.ungrounded)
 
     async def _rewrite(self, question: str, emitter: RunEmitter) -> str:
         if self.rewriter is None:
@@ -169,7 +183,7 @@ class AnswerPipeline:
             turn.question, articles, notices, turn.calculations, turn.context.attachments
         )
         return [
-            ChatMessage(role="system", content=SYSTEM_PROMPT),
+            ChatMessage(role="system", content=self.system_prompt),
             *turn.history,
             ChatMessage(role="user", content=prompt),
         ]

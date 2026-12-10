@@ -166,13 +166,19 @@ class ChatService:
             await asyncio.gather(*self._tasks, return_exceptions=True)
 
     async def _answer(self, emitter: RunEmitter, run: Run, screened: Screened) -> None:
+        async def give_back() -> None:
+            """Small talk does not count against the daily questions; rate limits still apply."""
+            if run.ticket is not None:
+                ticket, run.ticket = run.ticket, None
+                await emitter.quota_update(await self._deps.quota.refund(ticket))
+
         try:
             async with asyncio.timeout(self._deps.run_max_seconds):
                 run.answer = await self._deps.pipeline.run(
                     screened.question,
                     emitter,
                     screened.history,
-                    RunContext(screened.restore, screened.attachments, screened.flags),
+                    RunContext(screened.restore, screened.attachments, screened.flags, give_back),
                 )
         except TimeoutError:
             logger.error(

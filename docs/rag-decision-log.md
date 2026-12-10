@@ -581,3 +581,21 @@ Theo nhóm (behavior_ok, điểm mềm): A 6/6, 0,778; B 4/4, 0,906; C 7/7, 0,75
 - **Hạn chế đã biết:** `pending_amendments` 0/3 ở nhóm D test, so với 2/2 trên dev. Không sửa trước khi báo cáo. Nếu sửa về sau thì số test này không còn đo cấu hình mới, và không được dùng tập test để chỉnh.
 
 Bổ sung (sau lần chạy test): đã chấm nốt 5 câu còn lại của lượt B (planner), đủ 28/28: điểm mềm 0,759, `behavior_ok` 27/28, đạt tổng thể 15/28. Điều kiện A trên 28 câu: điểm mềm 0,868, `behavior_ok` 28/28. Quyết định chọn A không đổi.
+
+## `shipping_v2`: tên trợ lý và câu xã giao (12/2026)
+
+**Vì sao.** "xin chào" chạy đủ guard, lập kế hoạch, tìm 5 điều, đọc (khoảng 9 giây) rồi còn hiện dòng "Lưu ý... không dẫn điều luật"; model cũng không biết mình là Đam.
+
+**Hai cấu hình.** `shipping` (v1): đã đo ở `244750e`, 0,745 trên test, giữ nguyên để tái hiện (tag `eval-frozen-244750e`). `shipping_v2` (chạy thật) = v1 + `persona_dam` + `offtopic_skip`: **chưa đo lại, sẽ đo khi có kinh phí**. Prompt `answer-v3` và planner không sửa chữ nào; cờ tắt thì prompt và danh sách công cụ giống hệt trước (có test).
+
+**Một thay đổi so với mô tả công cụ.** Công cụ là `no_search_needed(reason, reply)`, không chỉ `reason`: thử thật 4/4 lần DeepSeek không viết chữ nào cạnh lời gọi công cụ, nên câu trả lời phải nằm trong tham số để lượt đó chỉ tốn một lần gọi.
+
+**Thử tay (20 câu, không lấy từ golden, một lượt mỗi câu).** 10/10 câu xã giao hoặc lạc đề gọi công cụ; 0/10 câu luật ngắn hoặc mơ hồ gọi nhầm. Câu xã giao: 1 lần gọi, 1,5 đến 2,5 giây, khoảng 0,0012 USD. Đây là thử tay, không phải số đo độ chính xác.
+
+Quan sát, chưa sửa:
+- 8/10 câu trả lời luật mở đầu bằng tự giới thiệu "Mr. Đam... không phải luật sư", làm câu trả lời dài thêm.
+- Câu lạc đề đôi khi vẫn làm giúp một phần (đưa mẹo đảo chuỗi Python), hoặc nhắc "Điều 98" không trong ngoặc vuông khi kể chuyện cười; kiểm trích dẫn chỉ bắt dạng `[Điều N]`.
+- Một lượt "sếp nợ lương 2 tháng rồi" lỗi vì chạm trần token đầu ra (`finish_reason=length`); chạy lại thì xong, v1 cũng xong. Chưa rõ có do v2 hay không.
+- Planner chỉ đọc câu hiện tại, không đọc lịch sử, nên câu nối tiếp ngắn có thể bị coi là xã giao. Chưa thử.
+
+**Đo lại sau này.** Tập test 24 câu đã dùng một lần, đo lại trên đó phải ghi "sau khi đã thấy kết quả"; cân nhắc tập test mới. Đo dev (28 câu) rẻ hơn, nên so v1 với v2 về điểm mềm, độ dài câu trả lời và hành vi từ chối (`eval.runners.shipping_run --profile shipping_v2`, báo cáo ghi "chưa đo trên test").

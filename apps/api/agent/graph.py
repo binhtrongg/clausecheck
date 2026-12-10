@@ -14,6 +14,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
 from agent.calc.tools import CalcTool
+from agent.no_search import NO_SEARCH_NAME, NO_SEARCH_SPEC, parse_reply
 from agent.planner_prompt import BAD_CALL, NO_CALLS_LEFT, tool_result_text
 from agent.progress import PlanFinished, PlanStarted, ToolFinished, ToolStarted
 from agent.tools import Tool, ToolContext
@@ -42,6 +43,8 @@ class SearchState(TypedDict):
     # False when a round did nothing (every call was refused), so that the loop can end.
     progressed: bool
     planner_tokens: int
+    # Whether the first round may end the turn without a search.
+    offer_no_search: bool
 
 
 SearchGraph = CompiledStateGraph[SearchState, None, SearchState, SearchState]
@@ -59,21 +62,31 @@ class _Nodes:
         evaluating = any(message.role == "tool" for message in state["messages"])
         write(PlanStarted(evaluating))
         specs = [tool.spec for tool in self._tools.values()]
+        offered = state["offer_no_search"] and not evaluating
+        if offered:
+            specs.append(NO_SEARCH_SPEC)
         response = await self._llm.choose_tools(state["messages"], specs)
+        calls, reply = _split_no_search(response.tool_calls) if offered else (None, None)
+        calls = response.tool_calls if calls is None else calls
         write(
             PlanFinished(
-                len(response.tool_calls), response.input_tokens, response.output_tokens, evaluating
+                len(calls),
+                response.input_tokens,
+                response.output_tokens,
+                evaluating,
+                reply=reply,
             )
         )
         # The planner's own text is never shown or kept for the answer.
-        asked = ChatMessage(role="assistant", content="", tool_calls=response.tool_calls)
+        asked = ChatMessage(role="assistant", content="", tool_calls=calls)
         return SearchState(
             messages=[*state["messages"], asked],
-            pending=response.tool_calls,
+            pending=calls,
             calls_used=state["calls_used"],
             calc_used=state["calc_used"],
             progressed=True,
             planner_tokens=state["planner_tokens"] + response.input_tokens + response.output_tokens,
+            offer_no_search=state["offer_no_search"],
         )
 
     def _is_calc(self, call: ToolCall) -> bool:
@@ -108,6 +121,7 @@ class _Nodes:
             calc_used=calcs,
             progressed=progressed,
             planner_tokens=state["planner_tokens"],
+            offer_no_search=state["offer_no_search"],
         )
 
     async def _call(self, call: ToolCall) -> str:
@@ -133,6 +147,23 @@ class _Nodes:
         out_of_tokens = state["planner_tokens"] >= self._limits.max_planner_tokens
         finished = (searches_spent and calcs_spent) or not state["progressed"] or out_of_tokens
         return "__end__" if finished else "plan"
+
+
+def _split_no_search(
+    calls: tuple[ToolCall, ...],
+) -> tuple[tuple[ToolCall, ...] | None, str | None]:
+    """What is left to run, and the reply that ends the turn.
+
+    A search asked for in the same round wins: when in doubt, search. Unreadable arguments
+    leave the calls as they are, so the model is told the call was bad.
+    """
+    others = tuple(call for call in calls if call.name != NO_SEARCH_NAME)
+    if others:
+        return others, None
+    for call in calls:
+        if reply := parse_reply(call.arguments):
+            return (), reply
+    return None, None
 
 
 def build_search_graph(

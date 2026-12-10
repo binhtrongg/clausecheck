@@ -32,6 +32,19 @@ gọi dịch vụ trả phí: đặt khóa trong `.env` và tự quyết định
 
 Dừng: `docker compose --env-file .env -f deploy/docker-compose.yml down` (thêm `-v` để xóa cả dữ liệu).
 
+## Hai cấu hình
+
+| Profile | Dùng cho | Số đo |
+|---|---|---|
+| `shipping` (v1) | tái hiện số đã đo; mặc định của runner eval | đã đo ở commit `244750e` (tag `eval-frozen-244750e`): điểm mềm 0,745 trên test |
+| `shipping_v2` | bản chạy thật và demo | **chưa đo lại**, sẽ đo khi có kinh phí |
+
+`shipping_v2` = `shipping` + `persona_dam` (trợ lý xưng là Mr. Đam) + `offtopic_skip` (chào hỏi,
+câu lạc đề được trả lời ngay, không tra cứu). Docker Compose dùng `shipping_v2` trừ khi đặt
+`CLAUSECHECK_PROFILE` trong `.env`. Chạy ngoài Docker thì tự đặt biến này.
+
+**Giới hạn:** câu lạc đề do agent tự quyết, chưa có số đo độ chính xác.
+
 ## Kiểm tra lối vào (Caddy -> API)
 
 ```bash
