@@ -1,6 +1,6 @@
 """Prompt of the plan node. No article numbers or titles, and nothing taken from golden labels."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Literal
 
 from retrieval.search import RetrievedArticle
@@ -59,12 +59,23 @@ def plan_prompt(
 NO_CALLS_LEFT = "Đã hết lượt gọi công cụ."
 BAD_CALL = "Lời gọi công cụ không hợp lệ."
 NOTHING_FOUND = "Không tìm thấy điều nào."
+UNKNOWN_IDS = (
+    "Không đọc {articles}: chỉ đọc được điều đã có trong kết quả tìm hoặc trong dòng Dẫn tới."
+)
 
 
-def tool_result_text(articles: Sequence[RetrievedArticle], max_chars: int) -> str:
-    """What the planner reads: each article cut short, to keep its context small."""
+def tool_result_text(
+    articles: Sequence[RetrievedArticle],
+    max_chars: int,
+    notes: Mapping[int, str] | None = None,
+) -> str:
+    """What the planner reads: each article cut short, to keep its context small. A note is
+    added after the cut, so that it is never lost."""
     if not articles:
         return NOTHING_FOUND
-    return "\n\n".join(
-        "\n".join(chunk.text for chunk in article.chunks)[:max_chars] for article in articles
-    )
+    texts: list[str] = []
+    for article in articles:
+        text = "\n".join(chunk.text for chunk in article.chunks)[:max_chars]
+        note = (notes or {}).get(article.article_no)
+        texts.append(f"{text}\n{note}" if note else text)
+    return "\n\n".join(texts)

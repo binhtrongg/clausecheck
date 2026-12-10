@@ -12,7 +12,7 @@ from agent.progress import (
     ToolFinished,
     ToolStarted,
 )
-from agent.tools import step_name
+from agent.tools import READ_NAME, step_name
 from events.emitter import RunEmitter
 from events.step_labels import OUT_OF_SEARCHES_DETAIL, StepName, evaluate_detail, plan_detail
 from retrieval.search import RetrievedArticle, article_numbers
@@ -38,6 +38,13 @@ class SearchRun:
     open_block: str | None = None
     # Calculator calls asked for in the round kept for them; None when there was no such round.
     calc_round_calls: int | None = None
+
+    @property
+    def search_count(self) -> int:
+        """Calls that count against the search limit: not calculations, not read_articles."""
+        return sum(
+            1 for done in self.found if done.calculation is None and done.request.name != READ_NAME
+        )
 
     async def handle(self, progress: Progress) -> None:
         match progress:

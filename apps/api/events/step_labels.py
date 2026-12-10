@@ -14,7 +14,16 @@ from typing import Literal
 from events.schema import StepKind
 
 StepName = Literal[
-    "guard", "plan", "search", "evaluate", "calc", "rewrite", "article", "search_direct", "xref"
+    "guard",
+    "plan",
+    "search",
+    "evaluate",
+    "calc",
+    "rewrite",
+    "article",
+    "search_direct",
+    "xref",
+    "read",
 ]
 
 QUERY_LABEL_CHARS = 70
@@ -68,6 +77,7 @@ VARIANTS: Mapping[StepName, tuple[Variant, ...]] = {
     # Steps with one wording: nothing was asked to vary them.
     "rewrite": (Variant("Đang diễn đạt lại câu hỏi", "Đã diễn đạt lại câu hỏi"),),
     "article": (Variant("Đang đọc {subject}", "Đã đọc {subject}"),),
+    "read": (Variant("Đang đọc toàn văn {subject}", "Đã đọc toàn văn {subject}"),),
     "search_direct": (Variant("Đang tìm điều luật liên quan", "Đã tìm điều luật liên quan"),),
     "xref": (
         Variant("Đang lấy thêm {subject} (được dẫn tới)", "Lấy thêm {subject} (được dẫn tới)"),
@@ -85,6 +95,7 @@ STEP_KINDS: Mapping[StepName, StepKind] = {
     "article": "get_article",
     "search_direct": "search_law",
     "xref": "get_article",
+    "read": "read",
 }
 
 # Fixed sentences: no variants for failures, refusals and warnings.
@@ -98,6 +109,7 @@ ERROR_LABELS: Mapping[StepName, str] = {
     "article": "Không đọc được điều luật",
     "search_direct": "Tra cứu không thành công",
     "xref": "Không đọc được điều luật",
+    "read": "Không đọc được điều luật",
 }
 GUARD_BLOCKED_LABEL = "Câu hỏi bị chặn"
 GUARD_FLAGGED_LABEL = "Câu hỏi được gắn cờ để kiểm tra thêm"

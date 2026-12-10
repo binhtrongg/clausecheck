@@ -38,7 +38,7 @@ PROFILES: Mapping[Profile, Mapping[str, bool | str | int]] = {
         "persona_dam": True,
         "offtopic_skip": True,
         "followup_context": True,
-        "xref_expand": True,
+        "xref_agentic": True,
         "limit_notice": True,
         "flag_unverified": True,
         "max_search_calls": 4,
@@ -265,6 +265,11 @@ class Settings(BaseSettings):
     xref_max_per_call: int = Field(default=3, gt=0)
     # A fetched article longer than this is cut to some of its clauses.
     xref_max_chars: int = Field(default=3000, gt=0)
+    # Instead of fetching references: search results name them and the planner reads the ones it
+    # wants with read_articles. Needs `agentic` without `planner`; not with `xref_expand`.
+    xref_agentic: bool = False
+    xref_max_links: int = Field(default=4, gt=0)  # references named under each search hit
+    agent_max_article_reads: int = Field(default=3, ge=0)  # read_articles calls per question
     # Says that no search is left instead of "cần tra thêm".
     limit_notice: bool = False
     # Sends a citation block marked `unverified` for each cited article that was not read.

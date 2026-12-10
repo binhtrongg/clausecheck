@@ -17,7 +17,7 @@ from app.config import Settings
 from ports.llm_client import ChatMessage
 from retrieval.catalog import ChunkCatalog
 from retrieval.search import RetrievedArticle
-from tests.slice.test_xref_agent import container_for, read, run_search, tool_texts
+from tests.slice.test_xref_agent import expanding_container, read, run_search, tool_texts
 
 SIZES = lengths()
 LONGEST = sorted(SIZES, key=lambda no: -SIZES[no])
@@ -140,7 +140,7 @@ async def test_four_sequential_searches_at_worst_lose_the_calculation_either_way
 
 
 async def test_the_answer_still_gets_what_the_planner_was_not_shown() -> None:
-    container, llm = await container_for("shipping_v2", agent_max_planner_tokens=3000)
+    container, llm = await expanding_container(agent_max_planner_tokens=3000)
     llm.queue((read(1, 42),), "xong")
     outcome = await run_search(container, RecordingEventSink())
     seen = tool_texts(llm.requests[1])[0]

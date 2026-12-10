@@ -5,7 +5,7 @@ const STEP_TYPES: ReadonlySet<string> = new Set(["step", "tool_call", "subagent"
 /** What a step is doing, for the face of the assistant. Unknown kinds fall in "other". */
 export type StepGroup = "search" | "evaluate" | "other";
 
-const SEARCH_KINDS: ReadonlySet<string> = new Set(["search_law", "get_article"]);
+const SEARCH_KINDS: ReadonlySet<string> = new Set(["search_law", "get_article", "read"]);
 
 export function stepGroup(block: BlockNode): StepGroup {
   const { spec } = block;

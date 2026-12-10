@@ -1,5 +1,6 @@
 """Retrieval, the search agent and the answer pipeline."""
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from adapters.bm25 import BM25Index, syllables
@@ -7,14 +8,15 @@ from adapters.fakes.sparse_index import InMemorySparseIndex
 from agent.agentic import AgenticSearch, PromptExtras, SearchStrategy
 from agent.amendments import PendingAmendments, load_pending
 from agent.answer import AnswerPipeline
+from agent.article_links import ArticleLinks
 from agent.calc.tools import build_calc_tools
-from agent.graph import SearchLimits
+from agent.graph import References, SearchLimits
 from agent.persona import PERSONA_DAM, with_addenda
 from agent.planned_search import PlannedSearch
 from agent.planner import Planner, PlannerSettings
 from agent.prompts import SYSTEM_PROMPT
 from agent.rewrite import QueryRewriter
-from agent.tools import GetArticleTool, SearchLawTool, Tool
+from agent.tools import GetArticleTool, ReadArticlesTool, SearchLawTool, Tool
 from agent.xref import CrossReferences
 from app.config import Settings
 from ports.clock import Clock
@@ -65,7 +67,16 @@ def _check_agent_flags(settings: Settings) -> None:
         raise ValueError("calc_tools needs agentic search or the planner, which offer the tools")
     if settings.planner_supplement and not (settings.planner and settings.agentic):
         raise ValueError("planner_supplement needs both planner and agentic")
-    for flag in ("offtopic_skip", "followup_context", "xref_expand", "reserve_calc_round"):
+    if settings.xref_expand and settings.xref_agentic:
+        raise ValueError("xref_expand and xref_agentic are two ways to do one thing: choose one")
+    loop_only = (
+        "offtopic_skip",
+        "followup_context",
+        "xref_expand",
+        "xref_agentic",
+        "reserve_calc_round",
+    )
+    for flag in loop_only:
         if getattr(settings, flag) and (settings.planner or not settings.agentic):
             raise ValueError(f"{flag} needs agentic search without the planner")
     if not (settings.agentic or settings.planner):
@@ -80,11 +91,12 @@ def _tool_loop(
     llm: ToolLLMClient,
     dense: Retriever,
     tools: dict[str, Tool],
-    xref: CrossReferences | None,
+    references: References,
 ) -> AgenticSearch:
     limits = SearchLimits(
         max_tool_calls=settings.max_search_calls,
         max_calc_calls=settings.agent_max_calc_calls,
+        max_read_calls=settings.agent_max_article_reads,
         max_planner_tokens=settings.agent_max_planner_tokens,
         max_seconds=settings.agent_max_seconds,
         preview_chars=settings.agent_preview_chars,
@@ -103,10 +115,33 @@ def _tool_loop(
             settings.offtopic_skip,
             settings.followup_context,
         ),
-        xref=xref,
+        references=references,
         limit_notice=settings.limit_notice,
         reserve_calc_round=settings.reserve_calc_round,
     )
+
+
+def _references(
+    settings: Settings,
+    refs: Mapping[int, Sequence[int]],
+    article: GetArticleTool,
+    catalog: ChunkCatalog,
+) -> References:
+    xref = None
+    if settings.xref_expand:
+        xref = CrossReferences(
+            reference_graph(refs),
+            article.article,
+            max_per_call=settings.xref_max_per_call,
+            max_chars=settings.xref_max_chars,
+        )
+    links = None
+    if settings.xref_agentic:
+        titles = {
+            c.article_no: c.article_title for c in catalog.chunks if c.law_id == settings.law_id
+        }
+        links = ArticleLinks(reference_graph(refs), titles, max_links=settings.xref_max_links)
+    return References(xref, links)
 
 
 def build_agent(
@@ -124,15 +159,11 @@ def build_agent(
     tools: dict[str, Tool] = {search.spec.name: search, article.spec.name: article}
     if settings.calc_tools:
         tools.update(build_calc_tools(article.article))
-    xref = None
-    if settings.xref_expand:
-        xref = CrossReferences(
-            reference_graph(refs),
-            article.article,
-            max_per_call=settings.xref_max_per_call,
-            max_chars=settings.xref_max_chars,
-        )
-    loop = _tool_loop(settings, llm, dense, tools, xref) if settings.agentic else None
+    references = _references(settings, refs, article, catalog)
+    if references.links is not None:
+        read = ReadArticlesTool(article.article)
+        tools[read.spec.name] = read
+    loop = _tool_loop(settings, llm, dense, tools, references) if settings.agentic else None
     if not settings.planner:
         return loop
     planner = Planner(

@@ -1,4 +1,4 @@
-"""shipping_v2 end to end with a scripted model over the real law: references are fetched,
+"""`xref_expand` end to end with a scripted model over the real law: references are fetched,
 they cost no search call, and the labels say what happened. No service is called."""
 
 import logging
@@ -47,6 +47,12 @@ async def container_for(profile: Profile, **overrides: object) -> tuple[Containe
     return container, llm
 
 
+async def expanding_container(**overrides: object) -> tuple[Container, ScriptedLLM]:
+    """shipping_v2 with the references fetched for the planner, which it no longer does."""
+    flags = {"xref_expand": True, "xref_agentic": False, **overrides}
+    return await container_for("shipping_v2", **flags)
+
+
 def emitter(sink: RecordingEventSink) -> RunEmitter:
     return RunEmitter(sink, FixedClock(datetime(2026, 12, 10, tzinfo=UTC)), "r")
 
@@ -73,7 +79,7 @@ def tool_texts(messages: Sequence[ChatMessage]) -> list[str]:
 
 
 async def test_finding_article_42_brings_article_47_in() -> None:
-    container, llm = await container_for("shipping_v2")
+    container, llm = await expanding_container()
     llm.queue((read(1, 42),), "xong")
     sink = RecordingEventSink()
     outcome = await run_search(container, sink)
@@ -91,7 +97,7 @@ async def test_finding_article_42_brings_article_47_in() -> None:
 
 
 async def test_fetched_references_use_no_search_call() -> None:
-    container, llm = await container_for("shipping_v2")
+    container, llm = await expanding_container()
     # Four reads fill the budget although the first one also fetched two articles.
     llm.queue(*[(read(n, no),) for n, no in enumerate((42, 5, 6, 7), start=1)], "xong")
     outcome = await run_search(container, RecordingEventSink())
@@ -100,7 +106,7 @@ async def test_fetched_references_use_no_search_call() -> None:
 
 
 async def test_references_of_a_fetched_article_are_not_followed() -> None:
-    container, llm = await container_for("shipping_v2")
+    container, llm = await expanding_container()
     llm.queue((read(1, 42),), (read(2, 5),), "xong")
     outcome = await run_search(container, RecordingEventSink())
     # Điều 47 refers to Điều 34, which stays out: 47 was fetched, not searched for.
@@ -108,14 +114,14 @@ async def test_references_of_a_fetched_article_are_not_followed() -> None:
 
 
 async def test_one_call_adds_at_most_three_articles() -> None:
-    container, llm = await container_for("shipping_v2")
+    container, llm = await expanding_container()
     llm.queue((read(1, 63),), "xong")
     outcome = await run_search(container, RecordingEventSink())
     assert len(outcome.expanded) == 3
 
 
 async def test_the_direct_search_after_a_failed_plan_fetches_references_too() -> None:
-    container, llm = await container_for("shipping_v2")
+    container, llm = await expanding_container()
 
     async def failing(messages: Sequence[ChatMessage], tools: Sequence[ToolSpec]) -> LLMResponse:
         raise PortError("down")
@@ -142,7 +148,7 @@ async def test_a_search_wanted_after_the_last_one_is_not_announced_as_coming() -
 async def test_the_number_of_searches_is_logged_without_content(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    container, llm = await container_for("shipping_v2")
+    container, llm = await expanding_container()
     llm.queue((search(1, "lương của tôi"),), "xong")
     with caplog.at_level(logging.INFO):
         await run_search(container, RecordingEventSink())
@@ -158,7 +164,7 @@ def citation_blocks(sink: RecordingEventSink) -> list[CitationBlock]:
 async def test_a_citation_of_an_article_not_read_is_marked_and_logged(
     streaming: bool, caplog: pytest.LogCaptureFixture
 ) -> None:
-    container, llm = await container_for("shipping_v2", streaming=streaming)
+    container, llm = await expanding_container(streaming=streaming)
     llm.queue((read(1, 42),), "xong", "Bí mật [Điều 47, khoản 1], [Điều 99] và [Điều 98 và 42].")
     sink = RecordingEventSink()
     await container.pipeline.run("hỏi", emitter(sink))
@@ -169,7 +175,7 @@ async def test_a_citation_of_an_article_not_read_is_marked_and_logged(
 
 
 async def test_an_unverified_citation_is_not_stored_with_the_answer() -> None:
-    container, llm = await container_for("shipping_v2")
+    container, llm = await expanding_container()
     llm.queue((read(1, 42),), "xong", "Theo [Điều 42] và [Điều 99].")
     service = chat_for(container)
     events = await ask(service, "hỏi")
@@ -184,9 +190,10 @@ async def test_an_unverified_citation_is_not_stored_with_the_answer() -> None:
 def test_the_two_profiles_differ_in_the_number_of_searches() -> None:
     assert Settings(profile="shipping").max_search_calls == 3
     assert Settings(profile="shipping_v2").max_search_calls == 4
-    new = ("xref_expand", "limit_notice", "flag_unverified", "max_search_calls")
+    new = ("xref_agentic", "limit_notice", "flag_unverified", "max_search_calls")
     assert not set(new) & set(PROFILES["shipping"])
     off = Settings(profile="shipping")
+    assert not off.xref_agentic
     assert (off.xref_expand, off.limit_notice, off.flag_unverified) == (False, False, False)
 
 

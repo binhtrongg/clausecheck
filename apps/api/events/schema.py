@@ -15,6 +15,7 @@ StepKind = Literal[
     "evaluate",
     "search_law",
     "get_article",
+    "read",
     "search_attachment",
     "calc",
     "verify",
