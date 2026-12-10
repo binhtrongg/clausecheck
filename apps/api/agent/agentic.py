@@ -9,7 +9,7 @@ from typing import Literal, Protocol
 
 from agent.context import SearchContext
 from agent.graph import SearchLimits, SearchState, build_search_graph
-from agent.no_search import NO_SEARCH_INTENT, OFFTOPIC_ADDENDUM
+from agent.no_search import NO_SEARCH_INTENT, OFFTOPIC_ADDENDUM, is_pure_courtesy
 from agent.persona import with_addenda
 from agent.planner_prompt import PlanPromptVersion, plan_prompt
 from agent.progress import PlanFinished, PlanStarted, Progress, ToolFinished, ToolStarted
@@ -166,9 +166,8 @@ class AgenticSearch:
     async def search(
         self, question: str, emitter: RunEmitter, context: SearchContext | None = None
     ) -> SearchOutcome:
-        """This loop reads the question, and of `context` only whether files came with it."""
-        # With a file attached the message is about the file, so it is always searched.
-        offer = self.extras.offtopic_skip and not (context and context.attachments)
+        """This loop reads the question; `context` only decides whether a search may be skipped."""
+        offer = self._may_skip(question, context)
         run = _Run(emitter, defer_plan=offer)
         failure = await self._drive(question, run)
         articles = merge_articles([result.articles for result in run.found])
@@ -196,6 +195,18 @@ class AgenticSearch:
             return outcome
         logger.info("no_search_needed: answered without a search")
         return replace(outcome, intent=NO_SEARCH_INTENT, reply=run.reply)
+
+    def _may_skip(self, question: str, context: SearchContext | None) -> bool:
+        if not self.extras.offtopic_skip:
+            return False
+        if context is None:
+            return True
+        # With a file attached the message is about the file.
+        if context.attachments:
+            return False
+        # In a conversation a short follow-up reads like small talk, and the planner does not
+        # see what came before it: only a bare courtesy may skip the search there.
+        return not context.history or is_pure_courtesy(question)
 
     async def _drive(self, question: str, run: _Run) -> StopReason | None:
         """Consume the graph's stream; return why it was cut short, if it was."""

@@ -1,5 +1,7 @@
 """shipping_v2: the assistant's name, and small talk answered without a search."""
 
+import json
+import unicodedata
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
@@ -13,7 +15,13 @@ from adapters.fakes.llm import ScriptedLLM
 from agent.agentic import AgenticSearch
 from agent.answer import UNCITED_NOTE
 from agent.context import AttachmentMeta, SearchContext
-from agent.no_search import NO_SEARCH_NAME, OFFTOPIC_ADDENDUM
+from agent.no_search import (
+    NO_SEARCH_NAME,
+    OFFTOPIC_ADDENDUM,
+    SAFE_REPLIES,
+    is_pure_courtesy,
+    safe_reply,
+)
 from agent.persona import PERSONA_DAM
 from agent.planner_prompt import plan_prompt
 from agent.prompts import SYSTEM_PROMPT
@@ -135,12 +143,32 @@ async def test_law_content_without_a_search_or_the_tool_still_gets_the_warning()
     assert UNCITED_NOTE in _text(sink.events)
 
 
-async def test_an_article_named_without_a_search_is_marked_unchecked() -> None:
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Xem Điều 98 nhé.",
+        "Theo khoản 2 thì được.",
+        "Bộ luật số 45/2019/QH14 quy định.",
+        "Bộ luật Lao động 2012 nói vậy.",
+        unicodedata.normalize("NFD", "xem điều 98"),
+    ],
+)
+async def test_a_reply_naming_law_without_a_search_is_replaced(
+    reply: str, caplog: pytest.LogCaptureFixture
+) -> None:
     container, llm, _ = await _container("shipping_v2")
-    llm.queue((ToolCall("c1", NO_SEARCH_NAME, '{"reason": "x", "reply": "Xem [Điều 2]."}'),))
+    arguments = json.dumps({"reason": "x", "reply": reply})
+    llm.queue((ToolCall("c1", NO_SEARCH_NAME, arguments),))
     sink = RecordingEventSink()
     await container.pipeline.run("xin chào", _emitter(sink))
-    assert "chưa được xác minh" in _text(sink.events)
+    assert _text(sink.events) in SAFE_REPLIES
+    assert "replaced" in caplog.text and reply not in caplog.text
+
+
+def test_the_safe_replies_and_the_law_s_own_name_pass_the_check() -> None:
+    named = "Mình tra Bộ luật Lao động 2019 (văn bản hợp nhất 18/VBHN-VPQH)."
+    for reply in (named, *SAFE_REPLIES):
+        assert safe_reply(reply) == reply
 
 
 async def test_the_tool_is_left_out_when_a_file_is_attached() -> None:
@@ -152,6 +180,45 @@ async def test_the_tool_is_left_out_when_a_file_is_attached() -> None:
     await agent.search("xin chào", _emitter(RecordingEventSink()), context)
     assert offered == [OLD_TOOLS]
     assert llm.requests[0][0].content == plan_prompt("plan-v0", 3, True, 2)
+
+
+@pytest.mark.parametrize(
+    "message",
+    ["cảm ơn", "Cảm ơn bạn nhiều nhé!", "ok cảm ơn", "tạm biệt Đam", "xin chào 😊", "thanks"],
+)
+def test_a_bare_courtesy_is_recognised(message: str) -> None:
+    assert is_pure_courtesy(message)
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "còn gì nữa không?",
+        "vậy thì sao?",
+        "ok",
+        "giải thích thêm",
+        "ví dụ đi",
+        "thế còn người khác?",
+        "cảm ơn, còn thử việc?",
+        "chào bạn, tôi bị sa thải thì sao",
+    ],
+)
+def test_anything_more_than_a_courtesy_is_not_one(message: str) -> None:
+    assert not is_pure_courtesy(message)
+
+
+@pytest.mark.parametrize(("question", "offered_tool"), [("ví dụ đi", False), ("cảm ơn", True)])
+async def test_in_a_conversation_only_a_courtesy_may_skip_the_search(
+    question: str, offered_tool: bool
+) -> None:
+    container, llm, offered = await _container("shipping_v2")
+    llm.queue("xong")
+    agent = container.pipeline.agent
+    assert isinstance(agent, AgenticSearch)
+    history = (ChatMessage("user", "hỏi"), ChatMessage("assistant", "đáp [Điều 2]"))
+    context = SearchContext(history, (), ())
+    await agent.search(question, _emitter(RecordingEventSink()), context)
+    assert (NO_SEARCH_NAME in offered[0]) is offered_tool
 
 
 async def test_small_talk_does_not_use_up_a_daily_question_and_is_counted() -> None:

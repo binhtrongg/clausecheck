@@ -8,6 +8,10 @@ class PortError(Exception):
     retryable = True
 
 
+class OutputTruncatedError(PortError):
+    """The model stopped at its output limit, so what it wrote is not whole."""
+
+
 class VectorStoreError(PortError):
     """The vector store failed. The text is fixed per reason so that no internal detail leaks."""
 

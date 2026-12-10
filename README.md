@@ -27,7 +27,7 @@ API chạy `alembic upgrade head` rồi mới phục vụ.
 docker compose --env-file .env -f deploy/docker-compose.yml --profile index run --rm index
 ```
 
-Với embedder `fake` việc này miễn phí nhưng câu trả lời chỉ để thử luồng. Với `cloudflare` bước này
+Với embedder `fake` việc này miễn phí. Mô hình sinh `fake` trả lời mọi câu bằng một đoạn mẫu cố định (có nói rõ đây không phải nội dung luật), nên chỉ dùng để thử luồng; với `shipping_v2` bản giả không tra cứu điều nào. Với `cloudflare` bước này
 gọi dịch vụ trả phí: đặt khóa trong `.env` và tự quyết định khi nào chạy.
 
 Dừng: `docker compose --env-file .env -f deploy/docker-compose.yml down` (thêm `-v` để xóa cả dữ liệu).
@@ -36,14 +36,17 @@ Dừng: `docker compose --env-file .env -f deploy/docker-compose.yml down` (thê
 
 | Profile | Dùng cho | Số đo |
 |---|---|---|
-| `shipping` (v1) | tái hiện số đã đo; mặc định của runner eval | đã đo ở commit `244750e` (tag `eval-frozen-244750e`): điểm mềm 0,745 trên test |
-| `shipping_v2` | bản chạy thật và demo | **chưa đo lại**, sẽ đo khi có kinh phí |
+| `shipping` (v1) | tái hiện số đã đo; mặc định của runner eval | đã đo ở commit `244750e` (tag `eval-frozen-244750e`): điểm mềm 0,745 trên test, chi phí sinh 0,0036 USD/câu |
+| `shipping_v2` | bản chạy thật và demo | **chưa đo lại** (kể cả chi phí), sẽ đo khi có kinh phí |
 
 `shipping_v2` = `shipping` + `persona_dam` (trợ lý xưng là Mr. Đam) + `offtopic_skip` (chào hỏi,
 câu lạc đề được trả lời ngay, không tra cứu). Docker Compose dùng `shipping_v2` trừ khi đặt
 `CLAUSECHECK_PROFILE` trong `.env`. Chạy ngoài Docker thì tự đặt biến này.
 
-**Giới hạn:** câu lạc đề do agent tự quyết, chưa có số đo độ chính xác.
+**Giới hạn:**
+- Câu lạc đề do agent tự quyết, chưa có số đo độ chính xác.
+- Trong hội thoại, chỉ câu cảm ơn, tạm biệt, chào thuần túy mới được bỏ tra cứu.
+- Bước lập kế hoạch không đọc lịch sử, nên câu nối tiếp ngắn ("ví dụ đi", "vậy thì sao?") thường không tìm được điều nào và bị trả lời "không đủ căn cứ". `shipping` (v1) cũng vậy.
 
 ## Kiểm tra lối vào (Caddy -> API)
 

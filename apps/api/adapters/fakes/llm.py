@@ -38,8 +38,10 @@ Reply = str | tuple[ToolCall, ...] | StreamScript
 class ScriptedLLM:
     model_id = "fake/scripted"
 
-    def __init__(self, replies: Sequence[Reply]) -> None:
+    def __init__(self, replies: Sequence[Reply], *, fallback: str | None = None) -> None:
+        """`fallback` answers once the script is used up, so that an offline stack can talk."""
         self._replies = list(replies)
+        self._fallback = fallback
         self.requests: list[list[ChatMessage]] = []
         self.limits: list[CompletionLimits] = []
 
@@ -58,6 +60,9 @@ class ScriptedLLM:
     ) -> LLMResponse:
         """Same replies as `complete`; the limits are kept so that a test can check them."""
         self.limits.append(limits)
+        # A side task has no use for the fallback: a title made of it would be wrong.
+        if not self._replies:
+            raise PortError("ScriptedLLM has no replies left")
         return await self.complete(messages)
 
     async def choose_tools(
@@ -80,10 +85,10 @@ class ScriptedLLM:
         yield StreamEnd(sum(len(m.content.split()) for m in messages), len(text.split()))
 
     def _pop(self, messages: Sequence[ChatMessage]) -> Reply:
-        if not self._replies:
+        if not self._replies and self._fallback is None:
             raise PortError("ScriptedLLM has no replies left")
         self.requests.append(list(messages))
-        return self._replies.pop(0)
+        return self._replies.pop(0) if self._replies else str(self._fallback)
 
     def _next(self, messages: Sequence[ChatMessage]) -> LLMResponse:
         reply = self._pop(messages)

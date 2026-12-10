@@ -9,6 +9,7 @@ from agent.amendments import AmendmentNotice, PendingAmendments
 from agent.answer_stream import stream_text
 from agent.citations import Citation, find_citations
 from agent.context import RunContext, SearchContext, attachment_meta
+from agent.no_search import safe_reply
 from agent.prompts import (
     CITATION_REMINDER,
     REFUSAL_PREFIX,
@@ -155,13 +156,12 @@ class AnswerPipeline:
         )
 
     async def _reply_without_search(self, reply: str, context: RunContext) -> Answer:
-        """No article was read, so any article the reply names is marked as unchecked."""
-        draft = _draft(reply, ())
-        text = reply + (_closing_note(draft) if draft.ungrounded else "")
+        """No article was read, so a reply that names law is not shown."""
+        text = safe_reply(reply)
         if context.on_no_search is not None:
             await context.on_no_search()
         usage = Usage(input_tokens=0, output_tokens=0)
-        return Answer(text, (), (), usage, llm_calls=0, ungrounded=draft.ungrounded)
+        return Answer(text, (), (), usage, llm_calls=0)
 
     async def _rewrite(self, question: str, emitter: RunEmitter) -> str:
         if self.rewriter is None:
