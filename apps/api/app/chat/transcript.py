@@ -7,6 +7,7 @@ from events.schema import (
     ErrorEvent,
     Event,
     RunStop,
+    StatusDelta,
     TextDelta,
 )
 from ports.conversation_repository import CitationRef
@@ -20,6 +21,8 @@ class TranscriptSink:
         self._inner = inner
         self._text: list[str] = []
         self.citations: list[CitationRef] = []
+        # As the search steps reported them; a dict keeps the order without repeats.
+        self.article_ids: dict[int, None] = {}
         # True once the run has said its last word; nothing may be sent after that.
         self.finished = False
 
@@ -30,6 +33,8 @@ class TranscriptSink:
     async def emit(self, event: Event) -> None:
         if isinstance(event, BlockDelta) and isinstance(event.delta, TextDelta):
             self._text.append(event.delta.text)
+        elif isinstance(event, BlockDelta) and isinstance(event.delta, StatusDelta):
+            self.article_ids.update(dict.fromkeys(event.delta.article_ids or ()))
         elif isinstance(event, BlockStart) and isinstance(event.block, CitationBlock):
             block = event.block
             self.citations.append(CitationRef(block.law_id, block.article_no, block.clause_no))

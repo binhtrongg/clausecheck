@@ -8,6 +8,7 @@ from itertools import zip_longest
 from typing import Literal, Protocol
 
 from agent.context import SearchContext
+from agent.followup import planner_input
 from agent.graph import SearchLimits, SearchState, build_search_graph
 from agent.no_search import NO_SEARCH_INTENT, OFFTOPIC_ADDENDUM, is_pure_courtesy
 from agent.persona import with_addenda
@@ -56,6 +57,7 @@ class PromptExtras:
 
     persona: str | None = None
     offtopic_skip: bool = False
+    followup_context: bool = False
 
 
 @dataclass
@@ -166,10 +168,10 @@ class AgenticSearch:
     async def search(
         self, question: str, emitter: RunEmitter, context: SearchContext | None = None
     ) -> SearchOutcome:
-        """This loop reads the question; `context` only decides whether a search may be skipped."""
+        """`context` decides whether a search may be skipped and what a follow-up refers to."""
         offer = self._may_skip(question, context)
         run = _Run(emitter, defer_plan=offer)
-        failure = await self._drive(question, run)
+        failure = await self._drive(self._planner_input(question, context), run)
         articles = merge_articles([result.articles for result in run.found])
         use_fallback = not articles and failure is not None
         if use_fallback:
@@ -207,6 +209,11 @@ class AgenticSearch:
         # In a conversation a short follow-up reads like small talk, and the planner does not
         # see what came before it: only a bare courtesy may skip the search there.
         return not context.history or is_pure_courtesy(question)
+
+    def _planner_input(self, question: str, context: SearchContext | None) -> str:
+        if not self.extras.followup_context or context is None:
+            return question
+        return planner_input(question, context.recall)
 
     async def _drive(self, question: str, run: _Run) -> StopReason | None:
         """Consume the graph's stream; return why it was cut short, if it was."""

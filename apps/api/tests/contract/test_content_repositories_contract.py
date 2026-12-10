@@ -42,6 +42,7 @@ def _message(key: str, conversation_id: str) -> MessageRecord:
         "complete",
         NOW,
         (CitationRef("lao-dong-2019", 25), CitationRef("lao-dong-2019", 26, "1")),
+        (25, 26, 41),
     )
 
 

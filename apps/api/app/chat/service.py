@@ -52,7 +52,9 @@ class ChatService:
         record, history = await self._deps.conversations.open_existing(
             caller.subject, conversation_id, run_id
         )
-        return OpenedChat(question, caller, run_id, record, history, attachments)
+        return OpenedChat(
+            question, caller, run_id, record, history.messages, attachments, history.recall
+        )
 
     async def stream(self, opened: OpenedChat) -> AsyncGenerator[Event]:
         """Yield each event as it happens; stop the run if the client goes away."""
@@ -92,7 +94,10 @@ class ChatService:
             await self._turn_away(emitter, run)
             return
         screened = await self._deps.screener.screen(
-            run.opened.question, run.opened.history, attachment_texts(run.opened.attachments)
+            run.opened.question,
+            run.opened.history,
+            attachment_texts(run.opened.attachments),
+            run.opened.recall,
         )
         if screened.blocked:
             await self._block(emitter, run, screened, run.ticket.remaining)
@@ -179,7 +184,13 @@ class ChatService:
                     screened.question,
                     emitter,
                     screened.history,
-                    RunContext(screened.restore, screened.attachments, screened.flags, give_back),
+                    RunContext(
+                        screened.restore,
+                        screened.attachments,
+                        screened.flags,
+                        give_back,
+                        screened.recall,
+                    ),
                 )
         except TimeoutError:
             logger.error(
@@ -234,7 +245,8 @@ class ChatService:
             return
         text = run.transcript.text
         status = message_status(run.status, bool(text))
-        reply = Reply(text, status, tuple(run.transcript.citations))
+        found = tuple(run.transcript.article_ids)
+        reply = Reply(text, status, tuple(run.transcript.citations), found)
         await self._deps.conversations.add_reply(
             run.opened.caller.subject, run.conversation, run.opened.run_id, reply
         )

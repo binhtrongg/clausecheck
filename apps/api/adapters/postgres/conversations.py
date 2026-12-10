@@ -48,6 +48,7 @@ def _message(row: MessageRow) -> MessageRecord:
         status=literal(row.status, get_args(MessageStatus)),
         created_at=row.created_at,
         citations=_CITATIONS.validate_python(row.citations),
+        article_ids=tuple(row.article_ids),
     )
 
 
@@ -110,6 +111,7 @@ class PostgresConversationRepository:
             content=message.content,
             status=message.status,
             citations=_CITATIONS.dump_python(message.citations, mode="json"),
+            article_ids=list(message.article_ids),
             created_at=message.created_at,
         )
         touched = (

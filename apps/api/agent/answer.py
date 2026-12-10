@@ -139,7 +139,12 @@ class AnswerPipeline:
         found = await agent.search(
             turn.question,
             emitter,
-            SearchContext(turn.history, attachment_meta(context.attachments), context.flags),
+            SearchContext(
+                turn.history,
+                attachment_meta(context.attachments),
+                context.flags,
+                context.recall,
+            ),
         )
         if found.reply is not None:
             answer = await self._reply_without_search(found.reply, context)

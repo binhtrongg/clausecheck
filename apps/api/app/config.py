@@ -33,7 +33,12 @@ PROFILES: Mapping[Profile, Mapping[str, bool | str]] = {
     "default": {},
     "shipping": _SHIPPING,
     # What the deployed app runs. Not measured yet.
-    "shipping_v2": {**_SHIPPING, "persona_dam": True, "offtopic_skip": True},
+    "shipping_v2": {
+        **_SHIPPING,
+        "persona_dam": True,
+        "offtopic_skip": True,
+        "followup_context": True,
+    },
 }
 
 
@@ -241,6 +246,8 @@ class Settings(BaseSettings):
     # Lets the first planning round reply to small talk and off-topic messages without a
     # search. Needs `agentic` without `planner`.
     offtopic_skip: bool = False
+    # Tells the planner what the previous turn was about. Needs `agentic` without `planner`.
+    followup_context: bool = False
     # Offers calc_severance, calc_overtime and calc_leave to the planner. Needs `agentic`.
     calc_tools: bool = False
     agent_max_tool_calls: int = Field(default=3, gt=0)

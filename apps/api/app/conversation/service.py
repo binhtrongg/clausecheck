@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 
 from app.auth.subject import Subject
 from app.conversation.errors import ConversationBusyError, ConversationNotFoundError
-from app.conversation.history import select_history
+from app.conversation.history import History, build_recall, select_history
 from app.conversation.policy import ConversationPolicy
 from contract.models import (
     Citation,
@@ -27,7 +27,6 @@ from ports.conversation_repository import (
     MessageStatus,
 )
 from ports.feedback_repository import FeedbackRepository, Rating
-from ports.llm_client import ChatMessage
 
 
 @dataclass(frozen=True)
@@ -37,6 +36,7 @@ class Reply:
     text: str
     status: MessageStatus
     citations: tuple[CitationRef, ...]
+    article_ids: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -45,6 +45,7 @@ class _Draft:
     content: str
     status: MessageStatus
     citations: tuple[CitationRef, ...] = ()
+    article_ids: tuple[int, ...] = ()
 
 
 def _summary(record: ConversationRecord) -> ConversationSummary:
@@ -145,13 +146,14 @@ class ConversationService:
 
     async def open_existing(
         self, subject: Subject, conversation_id: str, run_id: str
-    ) -> tuple[ConversationRecord, tuple[ChatMessage, ...]]:
+    ) -> tuple[ConversationRecord, History]:
         """Take the run lock and load the history; the caller must release it."""
         record = await self._owned(subject, conversation_id)
         now = self._clock.now()
         if not await self._repository.claim(record.id, run_id, now, now + self._lock_lease):
             raise ConversationBusyError(conversation_id)
-        history = select_history(await self._repository.messages(record.id), self._history)
+        messages = await self._repository.messages(record.id)
+        history = History(select_history(messages, self._history), build_recall(messages))
         return record, history
 
     async def rename(
@@ -191,7 +193,7 @@ class ConversationService:
     async def add_reply(
         self, subject: Subject, record: ConversationRecord, run_id: str, reply: Reply
     ) -> None:
-        draft = _Draft("assistant", reply.text, reply.status, reply.citations)
+        draft = _Draft("assistant", reply.text, reply.status, reply.citations, reply.article_ids)
         await self._add(subject, record, run_id, draft)
 
     async def release(self, record: ConversationRecord, run_id: str) -> None:
@@ -210,6 +212,7 @@ class ConversationService:
             status=draft.status,
             created_at=now,
             citations=draft.citations,
+            article_ids=draft.article_ids,
         )
         await self._repository.add_message(message, self._expiry(subject, now))
 

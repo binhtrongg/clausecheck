@@ -605,3 +605,40 @@ Ghi thêm (10/12): sau lần chạy test, PR #45 thêm `auto_title=true` vào pr
 - Chi phí v2: **chưa đo** trên dev.
 
 **Đo lại sau này.** Tập test 24 câu đã dùng một lần, đo lại trên đó phải ghi "sau khi đã thấy kết quả"; cân nhắc tập test mới. Đo dev (28 câu) rẻ hơn, nên so v1 với v2 về điểm mềm, độ dài câu trả lời và hành vi từ chối (`eval.runners.shipping_run --profile shipping_v2`, báo cáo ghi "chưa đo trên test").
+
+## `followup_context`: câu hỏi nối tiếp trong `shipping_v2` (12/2026)
+
+**Vì sao.** Bước lập kế hoạch chỉ nhận câu hiện tại, nên "còn gì nữa không?", "ví dụ đi", "thế còn người khác?" tìm 0 điều và bị trả lời "không đủ căn cứ" (có từ v1).
+
+**Thiết kế.** Cờ `followup_context`, bật ở `shipping_v2`. Khi đã có tin trước, đầu vào của planner gồm tối đa 4 tin người dùng gần nhất (đã che PII, cắt theo từ ≤400 ký tự), hợp các số điều đã tìm hoặc dùng (cột `messages.article_ids` và `citations`, không từ LLM), ≤300 ký tự đầu câu trả lời gần nhất; cả khối ≤2300 ký tự, bỏ tin cũ nhất trước. Dựng từ toàn bộ tin đã lưu: cửa sổ lịch sử của bước trả lời (2000 token) chỉ giữ được vài lượt, dữ kiện nêu ở lượt đầu sẽ rơi ra. Câu cảm ơn, chào không tính là một lượt. Không đưa tệp đính kèm. `shipping`, `answer-v3` và planner prompt không đổi.
+
+**Thử tay, 5 lượt** (qua chat service, model thật, một lượt chạy):
+
+| Lượt | Tra cứu | Dữ kiện lượt 1 | Kết quả tính | USD |
+|---|---|---|---|---|
+| tôi làm 3 năm lương 10 triệu bị cho nghỉ việc | Điều 40, 41, 42, 46, 47 | (là lượt 1) | 15 và 30 triệu, đúng | 0,0105 |
+| tôi được trợ cấp gì? | Điều 46, 47 | có | đúng | 0,0054 |
+| tính thử giúp tôi | chỉ gọi `calc_severance` | có | đúng | 0,0047 |
+| thế nếu tôi làm 8 tháng thôi? | Điều 46 | giữ 10 triệu, đổi 8 tháng | 0 đồng, đúng | 0,0038 |
+| ví dụ đi | Điều 46, 47, 113 | 8 tháng, 10 triệu | đúng | 0,0080 |
+
+Ở lần chạy trước đó của cùng kịch bản, "ví dụ đi" lại lấy 3 năm thay vì 8 tháng: câu này mơ hồ và model không ổn định.
+
+**Thử tay, 8 câu nối tiếp** sau một câu hỏi về nghỉ không báo trước:
+
+| Câu | Cờ bật | USD bật | USD tắt |
+|---|---|---|---|
+| còn gì nữa không? | tra Điều 35, 36, 39, 40, 41, 48 | 0,0099 | 0,0025 (không đủ căn cứ) |
+| vậy thì sao? | tra Điều 35, 36, 39, 40, 41 | 0,0108 | 0,0021 (không đủ căn cứ) |
+| ok | không tra, hỏi thêm; có dòng cảnh báo không dẫn điều | 0,0017 | 0,0018 |
+| giải thích thêm | tra Điều 34 đến 41, 45; rút lại ý về Điều 46, 48 | 0,0100 | 0,0021 (không đủ căn cứ) |
+| ví dụ đi | đọc Điều 36, 41, 48 | 0,0061 | 0,0023 (không đủ căn cứ) |
+| thế còn người khác? | hiểu là đồng nghiệp, tra Điều 42, 47 | 0,0117 | 0,0022 (không đủ căn cứ) |
+| cảm ơn | bỏ tra cứu | 0,0012 | 0,0011 |
+| cảm ơn, còn thử việc? | tra Điều 24 đến 27 | 0,0070 | 0,0066 |
+
+Trung bình 0,0073 USD/câu khi bật, 0,0026 khi tắt (số "tắt" lấy từ lần thử cùng ngày, cùng câu hỏi). Phần tăng chủ yếu vì nay có tra cứu và trả lời thật.
+
+**Chưa đo.** Dev 28 câu không có câu nào có lịch sử, nên cờ này không làm đổi số đo dev, và số đo đó cũng không nói gì về nó.
+
+**Còn lại.** Bước trả lời chỉ tin căn cứ lượt này nên có thể rút lại ý đúng đã nêu trước ("giải thích thêm"); chưa sửa vì phải đụng `answer-v3`. Hội thoại rất dài cần công cụ tra lại lịch sử cũ, chưa làm.

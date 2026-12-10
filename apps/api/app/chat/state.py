@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from agent.answer import Answer, AnswerPipeline
+from agent.context import Recall
 from app.auth.subject import Subject
 from app.chat.screening import Screener
 from app.chat.transcript import TranscriptSink
@@ -64,6 +65,7 @@ class OpenedChat:
     history: tuple[ChatMessage, ...]
     # Ready documents of the caller, already checked before the stream opens.
     attachments: tuple[Attachment, ...] = ()
+    recall: Recall = Recall()
 
 
 @dataclass
