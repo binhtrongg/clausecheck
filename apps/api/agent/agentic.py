@@ -196,6 +196,8 @@ class AgenticSearch:
             offer_no_search=run.defer_plan,
             searched=(),
             expanded=(),
+            reads=(),
+            discounted_tokens=0,
         )
         try:
             async with asyncio.timeout(self.limits.max_seconds):
@@ -219,7 +221,8 @@ class AgenticSearch:
         searches = sum(1 for done in run.found if done.calculation is None)
         if searches >= self.limits.max_tool_calls:
             return "tool_limit"
-        if run.input_tokens + run.output_tokens >= self.limits.max_planner_tokens:
+        charged = run.input_tokens + run.output_tokens - run.discounted_tokens
+        if charged >= self.limits.max_planner_tokens:
             return "token_budget"
         return "enough"
 

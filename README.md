@@ -122,6 +122,7 @@ Các số dưới đây đo trên dev. Nhãn dev chưa được duyệt và mẫ
 | Tắt reasoning ở bước chọn tool | `behavior_ok` 26/28 so với 28/28; chữ đầu tiên p50 7.6 so với 9.7 giây | 28 câu, một lượt | đã thử, chưa bật |
 | `offtopic_skip`, `followup_context` | mới thử tay | dev không có câu nào có lịch sử hội thoại | bật trong `shipping_v2`, chưa đo đầy đủ |
 | `xref_expand`, `max_search_calls=4`, `limit_notice`, `flag_unverified`, persona bổ sung | chưa đo | chỉ kiểm bằng test với model giả, chưa chạy với model thật | bật trong `shipping_v2` |
+| Lưới an toàn cho trần 30.000 token của bước lập kế hoạch | chưa đo; ước lượng offline: ca xấu nhất vẫn mất công cụ tính | chưa chạy với model thật | bật cùng `xref_expand` |
 
 Một số phần đã thiết kế nhưng chưa xây, và chưa chốt sẽ làm hay bỏ: `check_contract` (đối chiếu hợp đồng với luật), `search_attachment` và chế độ `rag` cho file dài, `guard_output`, web search, Langfuse.
 

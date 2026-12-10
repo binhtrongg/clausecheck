@@ -663,3 +663,25 @@ Trung bình 0,0073 USD/câu khi bật, 0,0026 khi tắt (số "tắt" lấy từ
 
 **Kế hoạch đo khi có kinh phí.** Chạy tay 10 câu tình huống, rồi dev 28 câu cộng vài câu dev mới có dẫn chiếu chéo. Không dùng tập test để chỉnh.
 
+## Ngân sách của bước lập kế hoạch khi lấy thêm điều (12/2026)
+
+**Vì sao.** Trần 30.000 token là cộng dồn đầu vào và đầu ra qua mọi vòng lập kế hoạch, mỗi vòng gửi lại các kết quả trước. Thêm điều được dẫn tới và lượt tìm thứ 4 làm trần bị chạm sớm, và vòng bị cắt thường là vòng gọi công cụ tính.
+
+**Ước lượng offline** (`eval.runners.planner_context`: vòng lập kế hoạch thật, model giả báo token theo 2,3 ký tự/token, công cụ tìm trả điều thật; mỗi vòng một lượt tìm, rồi một vòng tính). Độ dài điều: trung vị 674 ký tự, p90 1525, lớn nhất 7217; bước lập kế hoạch đọc 1500 ký tự đầu mỗi điều. Giả định đầu ra mỗi vòng: 1000 token (xấu nhất), 400 (điển hình). Số cộng dồn không trần, không lưới:
+
+| ca | cộng dồn sau mỗi vòng lập kế hoạch | vượt 30.000 ở vòng |
+|---|---|---|
+| xấu nhất, có lấy thêm | 6,0k; 17,3k; 33,7k; 55,4k; 82,3k | 3: mất lượt tìm thứ 4 và công cụ tính |
+| xấu nhất, không lấy thêm | 6,0k; 15,3k; 27,9k; 43,7k; 62,8k | 4: mất công cụ tính |
+| điển hình, 4 lượt tìm | 3,6k; 9,6k; 17,8k; 28,3k; 41,2k | 5, tức sau khi đã gọi công cụ tính |
+| điển hình, 2 lượt tìm | 3,6k; 9,6k; 17,8k | không |
+
+"Xấu nhất": câu hỏi 4000 ký tự, đủ khối `followup_context` (≤2300 ký tự), 4 lượt tìm mỗi lượt 5 điều dài nhất cộng 3 điều lấy thêm. `get_article` tính chung vào 4 lượt và đọc tối đa 4 điều cộng 3 lấy thêm, nên nhỏ hơn một lượt tìm. Ước lượng đầu vào từng thấp hơn số thật 3 đến 6% (đo trên lời gọi trả lời, chưa đo trên lời gọi lập kế hoạch).
+
+**Lưới an toàn** (chỉ khi `xref_expand` bật).
+- Trước mỗi vòng, nếu token đã dùng cộng ước lượng vòng này vượt 80% trần: ẩn dần điều lấy thêm (chỉ còn tiêu đề), điều ít được dẫn tới trước; vẫn thừa thì rút kết quả tìm cũ nhất trước còn 400 ký tự mỗi điều. Chỉ cắt phần bước lập kế hoạch đọc; bước trả lời vẫn nhận đủ.
+- Phần token của điều lấy thêm (nhân 1,1) không tính vào trần, nên chúng không thể là nguyên nhân mất lượt tìm hay công cụ tính. Chi phí thật vẫn tính đủ vào trần tiền.
+- Điều lấy thêm dài hơn 3000 ký tự (`xref_max_chars`) chỉ giữ các khoản được dẫn tới, hoặc các khoản đầu nếu không nêu khoản, nguyên khoản, kèm một dòng ghi là trích một phần.
+
+**Còn lại.** Ca xấu nhất với 4 lượt tìm tuần tự vẫn mất công cụ tính, dù có hay không lấy thêm: riêng phần gốc (câu hỏi, ngữ cảnh hội thoại, schema công cụ) gửi 4 lần đã khoảng 20.000 token. Cách xử lý có thể là nâng `agent_max_planner_tokens` cho v2 hoặc dành riêng một vòng cho công cụ tính; chưa làm. **Chưa kiểm với model thật.**
+

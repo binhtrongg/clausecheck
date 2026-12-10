@@ -88,6 +88,7 @@ def _tool_loop(
         max_planner_tokens=settings.agent_max_planner_tokens,
         max_seconds=settings.agent_max_seconds,
         preview_chars=settings.agent_preview_chars,
+        chars_per_token=settings.llm_chars_per_token,
     )
     return AgenticSearch(
         llm,
@@ -125,7 +126,10 @@ def build_agent(
     xref = None
     if settings.xref_expand:
         xref = CrossReferences(
-            reference_graph(refs), article.article, max_per_call=settings.xref_max_per_call
+            reference_graph(refs),
+            article.article,
+            max_per_call=settings.xref_max_per_call,
+            max_chars=settings.xref_max_chars,
         )
     loop = _tool_loop(settings, llm, dense, tools, xref) if settings.agentic else None
     if not settings.planner:

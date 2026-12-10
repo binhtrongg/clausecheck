@@ -23,6 +23,8 @@ class PlanFinished:
     reply: str | None = None
     # A search was asked for and no search call is left, so it will not be run.
     out_of_searches: bool = False
+    # Part of the input tokens that fetched references account for.
+    discounted_tokens: int = 0
 
 
 @dataclass(frozen=True)

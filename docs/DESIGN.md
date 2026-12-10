@@ -638,7 +638,7 @@ Chất lượng và vận hành:
 - Kho luật là văn bản hợp nhất 18/VBHN-VPQH (12/02/2026), có thể lỗi thời với sửa đổi được thông qua hoặc có hiệu lực sau ngày đó (ví dụ Điều 139: văn bản ghi nội dung có hiệu lực từ 01/07/2026, không còn nội dung trước đó). Câu trả lời có thể sai hoặc lỗi thời.
 
 `shipping_v2` (chưa đo, kể cả chi phí):
-- `xref_expand`, trần 4 lần tìm, nhãn hết lượt, trích dẫn `unverified` và đoạn persona bổ sung mới được kiểm bằng test, chưa chạy với model thật. Ngữ cảnh dài hơn nên chi phí tăng, và vòng lập kế hoạch có thể chạm trần 30.000 token trước khi gọi công cụ tính.
+- `xref_expand`, trần 4 lần tìm, nhãn hết lượt, trích dẫn `unverified` và đoạn persona bổ sung mới được kiểm bằng test, chưa chạy với model thật. Ngữ cảnh dài hơn nên chi phí tăng. Trần 30.000 token của vòng lập kế hoạch có lưới an toàn khi lấy thêm điều, nhưng ca xấu nhất (4 lượt tìm tuần tự, toàn điều dài) vẫn mất công cụ tính; số ước lượng ở [nhật ký quyết định](rag-decision-log.md).
 - Câu lạc đề do agent tự quyết, chưa có số đo độ chính xác.
 - Trong hội thoại, chỉ câu cảm ơn, tạm biệt, chào thuần túy mới được bỏ tra cứu.
 - Ở `shipping` (v1), bước lập kế hoạch không đọc lịch sử, nên câu nối tiếp ngắn ("ví dụ đi", "vậy thì sao?") thường không tìm được điều nào và bị trả lời "không đủ căn cứ".

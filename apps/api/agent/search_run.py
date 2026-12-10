@@ -33,6 +33,7 @@ class SearchRun:
     planner_calls: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
+    discounted_tokens: int = 0
     open_block: str | None = None
 
     async def handle(self, progress: Progress) -> None:
@@ -44,6 +45,7 @@ class SearchRun:
                 self.planner_calls += 1
                 self.input_tokens += progress.input_tokens
                 self.output_tokens += progress.output_tokens
+                self.discounted_tokens += progress.discounted_tokens
                 if progress.reply is not None:
                     self.reply = progress.reply
                     return
