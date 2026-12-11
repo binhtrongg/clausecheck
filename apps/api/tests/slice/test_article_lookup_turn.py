@@ -1,4 +1,7 @@
-"""shipping_v2 with the article lookup: only what is retrieved for a named article differs."""
+"""The article lookup, on over shipping_v2: only what is retrieved for a named article differs.
+
+No profile turns the flag on; these runs set it by hand.
+"""
 
 import pytest
 
@@ -43,7 +46,7 @@ async def test_a_named_article_is_added_to_the_search_result_and_the_prompt_is_t
 async def test_the_retrieved_list_differs_only_by_the_named_article_in_front(
     question: str,
 ) -> None:
-    on, _ = await container_for("shipping_v2")
+    on, _ = await container_for("shipping_v2", explicit_article_lookup=True)
     off, _ = await container_for("shipping_v2", explicit_article_lookup=False)
     found = await on.pipeline.retriever.search(question, 5)
     before = await off.pipeline.retriever.search(question, 5)

@@ -12,6 +12,8 @@ class RetrievalSettings(JudgeSettings):
     # keyword search fused with dense, a cross-encoder, and a lookup of the articles named.
     hybrid_search: bool = False
     rerank: bool = False
+    # In no profile: under the agent it reads the planner's search query, not the user's
+    # question, so it is not yet reliable (docs/rag-decision-log.md).
     explicit_article_lookup: bool = False
 
     # "sparse" is keyword search alone, kept for ablation.
