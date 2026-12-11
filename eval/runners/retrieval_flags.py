@@ -9,9 +9,10 @@ import argparse
 import asyncio
 import logging
 import time
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
 
 from adapters.providers.usage import Caps
 from app.composition import Container, build_container
@@ -19,7 +20,7 @@ from app.composition.retrieval import RetrievalParts, build_retriever, build_spa
 from app.config import Settings
 from app.providers import build_embedder
 from eval.metrics.retrieval import Ranking, summarize
-from eval.runners.dataset import DevQuestion, load_dev
+from eval.runners.dataset import load_dev
 from eval.runners.dev_run import EVAL_DIR, git_commit
 from eval.runners.retrieval_flags_report import (
     KS,
@@ -29,14 +30,17 @@ from eval.runners.retrieval_flags_report import (
     Variant,
     render,
 )
+from eval.runners.retrieval_timing import (
+    MemoEmbedder,
+    StepClock,
+    TimedDense,
+    TimedReranker,
+    TimedSparse,
+)
 from ingestion.index.law_index import index_law
 from ports.embedder import Embedder
-from ports.reranker import Reranker, RerankResult
-from ports.sparse_index import SparseIndex
-from ports.types import Scored
-from retrieval.catalog import LawChunk
 from retrieval.explicit import named_articles
-from retrieval.search import DenseRetriever, article_numbers
+from retrieval.search import RetrievedArticle, article_numbers
 
 logger = logging.getLogger("eval.retrieval_flags")
 
@@ -59,87 +63,39 @@ VARIANTS = (
 )
 
 
-@dataclass
-class _Clock:
-    """Seconds spent in each step of one configuration."""
+class Question(Protocol):
+    """What a measured question must say; both the golden and the lookup sets do."""
 
-    steps: dict[str, list[float]] = field(default_factory=dict)
-    reranked: int = 0
-
-    def add(self, step: str, since: float) -> None:
-        self.steps.setdefault(step, []).append(time.perf_counter() - since)
-
-
-class _MemoEmbedder:
-    """One real call per query, timed, so that every configuration searches the same vector."""
-
-    def __init__(self, inner: Embedder) -> None:
-        self._inner = inner
-        self.model_id = inner.model_id
-        self.dim = inner.dim
-        self.vectors: dict[str, list[float]] = {}
-        self.seconds: dict[str, float] = {}
-
-    async def embed_query(self, text: str) -> list[float]:
-        if text not in self.vectors:
-            since = time.perf_counter()
-            self.vectors[text] = await self._inner.embed_query(text)
-            self.seconds[text] = time.perf_counter() - since
-        return self.vectors[text]
-
-    async def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
-        return await self._inner.embed_documents(texts)
+    @property
+    def id(self) -> str: ...
+    @property
+    def group(self) -> str: ...
+    @property
+    def question(self) -> str: ...
+    @property
+    def expected(self) -> list[int]: ...
+    @property
+    def core(self) -> list[int]: ...
 
 
-class _TimedDense(DenseRetriever):
-    clock: _Clock
-
-    async def hits(self, question: str, limit: int) -> list[tuple[float, LawChunk]]:
-        since = time.perf_counter()
-        found = await super().hits(question, limit)
-        self.clock.add("vector", since)
-        return found
-
-
-class _TimedSparse:
-    def __init__(self, inner: SparseIndex, clock: _Clock) -> None:
-        self._inner = inner
-        self._clock = clock
-
-    async def add(self, docs: Mapping[str, str]) -> None:
-        await self._inner.add(docs)
-
-    async def search(self, query: str, top_k: int) -> list[Scored]:
-        since = time.perf_counter()
-        found = await self._inner.search(query, top_k)
-        self._clock.add("bm25", since)
-        return found
-
-
-class _TimedReranker:
-    def __init__(self, inner: Reranker, clock: _Clock) -> None:
-        self._inner = inner
-        self._clock = clock
-        self.model_id = inner.model_id
-
-    async def rerank(self, query: str, docs: Sequence[str], top_n: int) -> list[RerankResult]:
-        since = time.perf_counter()
-        found = await self._inner.rerank(query, docs, top_n)
-        self._clock.add("rerank", since)
-        self._clock.reranked += 1
-        return found
+@dataclass(frozen=True)
+class Plan:
+    variants: Sequence[Variant] = VARIANTS
+    # Told what each configuration retrieved for each question.
+    observe: Callable[[Variant, Question, list[RetrievedArticle]], None] | None = None
 
 
 async def _measure_variant(
     container: Container,
     settings: Settings,
-    questions: Sequence[DevQuestion],
-    embedder: _MemoEmbedder,
+    questions: Sequence[Question],
+    embedder: MemoEmbedder,
     variant: Variant,
+    plan: Plan,
 ) -> ConfigResult:
     chosen = settings.model_copy(update=variant.settings())
-    clock = _Clock()
-    dense = _TimedDense(
+    clock = StepClock()
+    dense = TimedDense(
         embedder,
         container.vector_store,
         container.catalog,
@@ -149,9 +105,9 @@ async def _measure_variant(
     dense.clock = clock
     parts = RetrievalParts(
         dense,
-        _TimedSparse(build_sparse_index(chosen, container.catalog), clock),
+        TimedSparse(build_sparse_index(chosen, container.catalog), clock),
         container.catalog,
-        _TimedReranker(container.reranker, clock),
+        TimedReranker(container.reranker, clock),
     )
     retriever = build_retriever(chosen, parts)
     used = container.meter.run
@@ -164,6 +120,8 @@ async def _measure_variant(
         clock.steps.setdefault("total", []).append(
             clock.steps["retrieval"][-1] + embedder.seconds[q.question]
         )
+        if plan.observe:
+            plan.observe(variant, q, found)
         rankings.append(
             Ranking(
                 id=q.id,
@@ -188,9 +146,9 @@ async def _measure_variant(
 async def measure(
     container: Container,
     settings: Settings,
-    questions: Sequence[DevQuestion],
+    questions: Sequence[Question],
     query_embedder: Embedder,
-    variants: Sequence[Variant] = VARIANTS,
+    plan: Plan = Plan(),
 ) -> FlagsReport:
     """`query_embedder` must not cache, or the embedding latency would be the cache's."""
     await index_law(
@@ -201,12 +159,13 @@ async def measure(
         law_id=settings.law_id,
     )
     indexing_requests = container.meter.run.requests
-    embedder = _MemoEmbedder(query_embedder)
+    embedder = MemoEmbedder(query_embedder)
     for q in questions:
         await embedder.embed_query(q.question)
     query_requests = container.meter.run.requests - indexing_requests
     results = [
-        await _measure_variant(container, settings, questions, embedder, v) for v in variants
+        await _measure_variant(container, settings, questions, embedder, v, plan)
+        for v in plan.variants
     ]
     used = container.meter.run
     return FlagsReport(
