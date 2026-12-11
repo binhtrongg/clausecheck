@@ -27,4 +27,4 @@ class RetrievalSettings(JudgeSettings):
     reranker_model: str = "@cf/baai/bge-reranker-base"
     rerank_candidates: int = Field(default=20, gt=0)  # articles the cross-encoder reads
     # After this long the ranking from before reranking is used.
-    rerank_timeout_s: float = Field(default=5.0, gt=0)
+    rerank_timeout_s: float = Field(default=3.0, gt=0)

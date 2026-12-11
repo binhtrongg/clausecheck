@@ -90,6 +90,7 @@ def test_v2_is_the_frozen_profile_plus_its_own_flags() -> None:
         "flag_unverified": True,
         "max_search_calls": 4,
         "reserve_calc_round": True,
+        "explicit_article_lookup": True,
     }
     assert PROFILES["shipping_v2"] == {**PROFILES["shipping"], **added}
     assert not set(added) & set(PROFILES["shipping"])

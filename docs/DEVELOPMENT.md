@@ -42,7 +42,7 @@ Không profile nào bật. Đặt bằng env, dùng được cả khi agentic b�
 | Biến (`CLAUSECHECK_…`) | Mặc định | Tác dụng |
 |---|---|---|
 | `HYBRID_SEARCH` | `false` | BM25 trong bộ nhớ gộp với dense bằng RRF. `RRF_K` (60), `HYBRID_CANDIDATES` (50 điều mỗi nhánh), `SPARSE_TOKENIZER` (`bigram`, `bigram_folded`, `syllable`, `word`) |
-| `RERANK` | `false` | cross-encoder xếp lại `RERANK_CANDIDATES` (20) điều. Cần `RERANKER_PROVIDER=cloudflare`. Quá `RERANK_TIMEOUT_S` (5) hoặc lỗi thì giữ thứ tự trước đó |
+| `RERANK` | `false` | cross-encoder xếp lại `RERANK_CANDIDATES` (20) điều. Cần `RERANKER_PROVIDER=cloudflare`. Quá `RERANK_TIMEOUT_S` (3) hoặc lỗi thì giữ thứ tự trước đó; lời gọi bị hủy được ước lượng vào sổ chi phí |
 | `EXPLICIT_ARTICLE_LOOKUP` | `false` | truy vấn nêu “Điều N” thì đưa điều đó lên đầu, các kết quả khác giữ nguyên |
 
 Đo lại trên dev (chỉ embed và rerank, trần 0,10 USD cộng dồn): trong `apps/api`, `PYTHONPATH=.:../.. uv run python -m eval.runners.retrieval_flags`.

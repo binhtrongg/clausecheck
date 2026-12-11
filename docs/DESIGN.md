@@ -304,7 +304,8 @@ agentic, calc_tools, pending_amendments      mặc định off; shipping: on
 planner, planner_supplement                  off
 input_guard, pii_masking, streaming          mặc định on
 auto_title                                   mặc định off; shipping: on
-hybrid_search, rerank, explicit_article_lookup     off (chỉ bật qua env)
+hybrid_search, rerank                        off (chỉ bật qua env)
+explicit_article_lookup                      mặc định off; shipping_v2: on
 retrieval_mode, reranker_provider, rewrite_mode    dense, none, off
 tool_step_reasoning                          default | none | low
 chưa xây: output_guard, web_fallback, subagent_research
@@ -649,6 +650,7 @@ Chất lượng và vận hành:
 - Kho luật là văn bản hợp nhất 18/VBHN-VPQH (12/02/2026), có thể lỗi thời với sửa đổi được thông qua hoặc có hiệu lực sau ngày đó (ví dụ Điều 139: văn bản ghi nội dung có hiệu lực từ 01/07/2026, không còn nội dung trước đó). Câu trả lời có thể sai hoặc lỗi thời.
 
 `shipping_v2` (chưa đo, kể cả chi phí):
+- `explicit_article_lookup` bật dựa trên recall của bộ lookup tổng hợp, chưa đo trên pipeline. Nó đọc truy vấn tìm kiếm do agent viết, nên không có tác dụng nếu truy vấn bỏ số điều, và có thể thêm nhầm một điều luật nếu truy vấn bỏ chữ "của hợp đồng".
 - `xref_agentic`, trần 4 lần tìm, nhãn hết lượt, trích dẫn `unverified` và đoạn persona bổ sung mới được kiểm bằng test, chưa chạy với model thật. Ngữ cảnh dài hơn nên chi phí tăng. Trần 30.000 token của vòng lập kế hoạch có lưới an toàn khi bật dẫn chiếu, và `reserve_calc_round` dành thêm một lời gọi cho công cụ tính khi chạm trần lượt tìm hoặc token; chi tiết ở [nhật ký quyết định](rag-decision-log.md).
 - Câu lạc đề do agent tự quyết, chưa có số đo độ chính xác.
 - Trong hội thoại, chỉ câu cảm ơn, tạm biệt, chào thuần túy mới được bỏ tra cứu.

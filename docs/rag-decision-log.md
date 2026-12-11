@@ -748,7 +748,7 @@ Trung bình 0,0073 USD/câu khi bật, 0,0026 khi tắt (số "tắt" lấy từ
 
 ## Cờ `hybrid_search`, `rerank`, `explicit_article_lookup` (11/12/2026)
 
-**Đã thêm, chưa bật.** Không profile nào đặt ba cờ này. Khi tắt, retriever chính là `DenseRetriever` như trước (có test); đã so một lần giữa `main` và nhánh này bằng model giả: prompt, tool schema, event và thứ hạng của `default`, `shipping`, `shipping_v2` giống từng byte.
+**Đã thêm, chưa bật.** Lúc thêm, không profile nào đặt ba cờ này (sau đó `shipping_v2` bật `explicit_article_lookup`, xem mục cuối). Khi tắt, retriever chính là `DenseRetriever` như trước (có test); đã so một lần giữa `main` và nhánh này bằng model giả: prompt, tool schema, event và thứ hạng của `default`, `shipping`, `shipping_v2` giống từng byte.
 
 ### Thiết kế
 
@@ -825,3 +825,17 @@ Câu loại c không có số điều hay khoản (có test); 11 câu vẫn ch�
 - Khoản được hỏi (103 câu): reranker làm tệ đi khi câu chỉ có số khoản, số điều (dense+rerank @5 0,456, dense 0,534).
 - Độ trễ rerank (2.746 lời gọi thật): p50 548 ms, p95 1.027 ms. 2 lần quá hạn 30 giây ở `hybrid+rerank`, giữ thứ tự cũ.
 - Chi phí cả việc này 0,111 USD (diễn đạt lại 0,029; embed và rerank 0,082).
+
+## Bật `explicit_article_lookup` trong `shipping_v2`, timeout rerank 3 giây (11/12/2026)
+
+**Bật cờ** chỉ ở `shipping_v2`; `shipping` và `default` giữ nguyên (so với `main` bằng model giả: prompt, tool schema, event của `shipping` giống từng byte).
+
+**Căn cứ là recall trên bộ lookup tổng hợp**, không phải câu trả lời: loại a recall@5 0,484 → 1,000, loại b và c không đổi. **Chưa đo trên pipeline.** Mẫu câu loại a do cùng người viết regex soạn, nên 1,000 không nói gì về cách người dùng thật gõ.
+
+**Rủi ro.**
+- Trong agentic, cờ đọc truy vấn `search_law` do planner viết, không đọc câu hỏi gốc. Planner bỏ số điều thì cờ không có tác dụng; planner bỏ "của hợp đồng" thì có thể thêm nhầm điều luật.
+- Regex còn bắt nhầm khi tài liệu được nhắc xa số điều hoặc không có trong danh sách: "Hợp đồng của em, điều 5 ghi…", "Hợp đồng thử việc điều 5…", "điều 5 trong giấy cam kết", "điều 5 trong đó ghi…", "công ty em có điều 5…". Hậu quả là thêm một điều luật không liên quan lên đầu; không mất kết quả khác.
+- Mỗi lần tìm có thể trả tới 8 điều thay vì 5, tăng token.
+
+**Timeout rerank** mặc định 5 → 3 giây (`RERANK_TIMEOUT_S`). Số đo p95 mỗi lời gọi khoảng 1 giây, mỗi lần tìm 1,2 đến 1,7 giây. Quá hạn vẫn giữ thứ tự cũ. Lời gọi bị hủy (quá hạn hoặc lượt bị dừng) được ghi vào ledger là số **ước lượng** (512 token mỗi cặp, `estimated_requests`) và một dòng log chỉ có số cặp; không ghi câu hỏi hay điều luật. Rerank vẫn tắt trong mọi profile. Bộ đo lookup vẫn đặt 30 giây để số đo không lẫn fallback.
+

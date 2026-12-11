@@ -47,6 +47,9 @@ PROFILES: Mapping[Profile, Mapping[str, bool | str | int]] = {
         "flag_unverified": True,
         "max_search_calls": 4,
         "reserve_calc_round": True,
+        # Turned on from recall on the synthetic lookup set only (eval/lookup, 12/2026): its
+        # effect on answers has not been measured on the full pipeline.
+        "explicit_article_lookup": True,
     },
 }
 
