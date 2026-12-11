@@ -1,5 +1,7 @@
 """Embedder and Reranker adapters for Cloudflare Workers AI, POST /ai/run/<model>."""
 
+import asyncio
+import logging
 from collections.abc import Sequence
 
 from pydantic import BaseModel
@@ -8,6 +10,8 @@ from adapters.providers.http import ProviderHttp
 from adapters.providers.usage import UsageMeter
 from ports.errors import PortError
 from ports.reranker import RerankResult
+
+logger = logging.getLogger(__name__)
 
 # Pessimistic for Vietnamese, so the quota check before a call errs on the safe side.
 CHARS_PER_TOKEN = 2
@@ -135,7 +139,11 @@ class CloudflareReranker:
         tokens = len(docs) * RERANK_TOKENS_PER_PAIR
         self._meter.check(neurons=tokens * self._neurons_per_mtok / 1_000_000)
         request = _RerankRequest(query=query, contexts=[_Context(text=d) for d in docs])
-        response = await self._http.post(self._url, request, _RerankResponse)
+        try:
+            response = await self._http.post(self._url, request, _RerankResponse)
+        except asyncio.CancelledError:
+            self._record_abandoned(len(docs))
+            raise
         meta = response.result.meta
         self._meter.record(
             input_tokens=meta.cost_metric_value_1,
@@ -146,3 +154,23 @@ class CloudflareReranker:
         if sorted(item.id for item in scores) != list(range(len(docs))):
             raise PortError(f"{self.model_id} did not score each of {len(docs)} documents once")
         return scores
+
+    def _record_abandoned(self, pairs: int) -> None:
+        """Count a call cancelled before its reply (timeout or the run being stopped).
+
+        The provider may still bill it and will not tell us, so the estimate goes to the
+        ledger. Only counts are logged, never the query or the documents.
+        """
+        tokens = pairs * RERANK_TOKENS_PER_PAIR
+        neurons = tokens * self._neurons_per_mtok / 1_000_000
+        self._meter.record(
+            input_tokens=tokens,
+            cost_usd=tokens * self._usd_per_mtok / 1_000_000,
+            neurons=neurons,
+            estimated=True,
+        )
+        logger.warning(
+            "rerank call abandoned before a reply: %d pairs, %.1f neurons estimated",
+            pairs,
+            neurons,
+        )

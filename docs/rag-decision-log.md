@@ -825,3 +825,22 @@ Câu loại c không có số điều hay khoản (có test); 11 câu vẫn ch�
 - Khoản được hỏi (103 câu): reranker làm tệ đi khi câu chỉ có số khoản, số điều (dense+rerank @5 0,456, dense 0,534).
 - Độ trễ rerank (2.746 lời gọi thật): p50 548 ms, p95 1.027 ms. 2 lần quá hạn 30 giây ở `hybrid+rerank`, giữ thứ tự cũ.
 - Chi phí cả việc này 0,111 USD (diễn đạt lại 0,029; embed và rerank 0,082).
+
+## Chưa bật `explicit_article_lookup`; timeout rerank 3 giây (11/12/2026)
+
+**`explicit_article_lookup` vẫn có sẵn nhưng tắt ở mọi profile.** Trên bộ lookup tổng hợp nó đưa recall@5 loại a từ 0,484 lên 1,000, nhưng chưa đủ để bật:
+
+- Trong agentic, cờ đọc truy vấn `search_law` do planner viết, không đọc câu người dùng. Planner bỏ số điều thì cờ không có tác dụng; planner bỏ "của hợp đồng" thì thêm nhầm điều luật cùng số.
+- Mẫu câu loại a do cùng người viết regex soạn, và chưa đo trên pipeline.
+
+**Cách nói bị bắt nhầm đã tìm thấy** (regex coi là Điều 5 của Bộ luật Lao động):
+
+1. "Hợp đồng của em, điều 5 ghi phải đền bù"
+2. "Hợp đồng thử việc điều 5 nói vậy"
+3. "điều 5 trong giấy cam kết"
+4. "điều 5 trong đó ghi phải bồi thường"
+5. "công ty em có điều 5 cấm nghỉ"
+
+"Điều 5 của hợp đồng", "điều 5 trong HĐLĐ", "Điều 5 nội quy công ty" thì được bỏ qua đúng.
+
+**Timeout rerank** mặc định 5 → 3 giây (`RERANK_TIMEOUT_S`). Số đo p95 mỗi lời gọi khoảng 1 giây, mỗi lần tìm 1,2 đến 1,7 giây. Quá hạn vẫn giữ thứ tự cũ. Lời gọi bị hủy (quá hạn hoặc lượt bị dừng) được ghi vào ledger là số **ước lượng** (512 token mỗi cặp, `estimated_requests`) và một dòng log chỉ có số cặp; không ghi câu hỏi hay điều luật. Rerank vẫn tắt trong mọi profile. Bộ đo lookup vẫn đặt 30 giây để số đo không lẫn fallback.
