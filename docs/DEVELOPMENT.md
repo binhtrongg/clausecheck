@@ -35,6 +35,18 @@ Mỗi flag đặt riêng bằng `CLAUSECHECK_<TÊN>` và luôn thắng profile, 
 
 `shipping` là cấu hình đã đo ở commit `244750e` (tag `eval-frozen-244750e`), khi chưa có `auto_title`; flag này không đổi câu trả lời.
 
+### Cờ truy hồi (thử nghiệm)
+
+Không profile nào bật. Đặt bằng env, dùng được cả khi agentic bật (câu truy vấn của agent đi qua cùng retriever).
+
+| Biến (`CLAUSECHECK_…`) | Mặc định | Tác dụng |
+|---|---|---|
+| `HYBRID_SEARCH` | `false` | BM25 trong bộ nhớ gộp với dense bằng RRF. `RRF_K` (60), `HYBRID_CANDIDATES` (50 điều mỗi nhánh), `SPARSE_TOKENIZER` (`bigram`, `bigram_folded`, `syllable`, `word`) |
+| `RERANK` | `false` | cross-encoder xếp lại `RERANK_CANDIDATES` (20) điều. Cần `RERANKER_PROVIDER=cloudflare`. Quá `RERANK_TIMEOUT_S` (5) hoặc lỗi thì giữ thứ tự trước đó |
+| `EXPLICIT_ARTICLE_LOOKUP` | `false` | truy vấn nêu “Điều N” thì đưa điều đó lên đầu, các kết quả khác giữ nguyên |
+
+Đo lại trên dev (chỉ embed và rerank, trần 0,10 USD cộng dồn): trong `apps/api`, `PYTHONPATH=.:../.. uv run python -m eval.runners.retrieval_flags`.
+
 ## Test với Postgres thật
 
 Chạy khi có `DATABASE_URL`. Test xóa hết bảng, nên chỉ chạy khi tên database chứa `test` và đặt `ALLOW_DB_WIPE=1` (CI đặt sẵn trên service container):
