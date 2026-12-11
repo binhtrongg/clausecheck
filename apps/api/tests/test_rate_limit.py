@@ -5,6 +5,7 @@ import httpx
 from app.config import Settings
 from app.http.rate_limit import WINDOW_SECONDS, FixedWindowCounter
 from app.main import create_app
+from tests.consent_support import accept_notice
 
 
 def _client(**limits: int) -> httpx.AsyncClient:
@@ -45,7 +46,7 @@ async def test_routes_outside_the_rules_are_not_limited() -> None:
 
 async def test_chat_is_limited_per_cookie() -> None:
     async with _client(rate_limit_chat_per_cookie=2, rate_limit_chat_per_ip=100) as client:
-        await client.get("/api/me")  # a valid guest cookie, kept for every request below
+        await accept_notice(client)  # one guest cookie, kept for every request below
         codes = [
             (await client.post("/api/chat", json={"question": "hỏi"})).status_code for _ in range(3)
         ]
@@ -59,4 +60,5 @@ async def test_chat_is_limited_per_address_for_a_caller_who_changes_cookies() ->
             client.cookies.clear()
             client.cookies.set("guest", f"cookie-{index}")
             codes.append((await client.post("/api/chat", json={"question": "hỏi"})).status_code)
-    assert codes == [200, 200, 429]
+    # A caller with a new cookie has not accepted the notice, and is still counted.
+    assert codes == [403, 403, 429]

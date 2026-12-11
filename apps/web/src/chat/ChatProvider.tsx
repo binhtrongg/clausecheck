@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { CONVERSATIONS_KEY, conversationQuery } from "../api/queries";
+import { isConsentRequired } from "../api/errors";
+import { CONVERSATIONS_KEY, conversationQuery, meQuery } from "../api/queries";
 import type { ChatRequest } from "../api/types";
 import { setListTitle } from "../conversations/titles";
 import { ChatContext, type ChatApi } from "./chatContext";
@@ -118,6 +119,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       } catch (error) {
         const failure = error instanceof Error ? error : new Error(String(error));
         dispatch({ type: "request_failed", error: failure });
+        // The notice may have changed while the page was open: reading it again asks again.
+        if (isConsentRequired(failure)) {
+          void queryClient.invalidateQueries({ queryKey: meQuery.queryKey });
+        }
       } finally {
         // The finished turn may have created or updated a conversation.
         void queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY });

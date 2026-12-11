@@ -15,6 +15,7 @@ from app.main import create_app
 from events.emitter import RunEmitter
 from events.schema import CitationBlock, TextBlock, TextDelta, Usage
 from ports.llm_client import ChatMessage
+from tests.consent_support import accept_notice
 
 SECRET = "s" * 40
 
@@ -58,6 +59,7 @@ def client_for(app: FastAPI) -> httpx.AsyncClient:
 async def ask_over_http(
     client: httpx.AsyncClient, question: str, conversation_id: str | None = None
 ) -> str:
+    await accept_notice(client)
     reply = await client.post(
         "/api/chat", json={"question": question, "conversation_id": conversation_id}
     )

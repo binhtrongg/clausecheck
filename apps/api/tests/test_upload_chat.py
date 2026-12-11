@@ -24,6 +24,7 @@ from app.upload.errors import (
 )
 from app.upload.service import UploadService
 from events.schema import BlockDelta, Event, TextDelta
+from tests.consent_support import accept_notice
 from tests.slice.support import build_pipeline, conversations_for, quota_service
 from tests.upload_support import ADDRESS, ALICE, BOB, container_with, service_for, text_pdf
 
@@ -176,12 +177,14 @@ def _client() -> httpx.AsyncClient:
 async def _sign_in(client: httpx.AsyncClient) -> None:
     started = await client.get("/api/auth/google/login")
     await client.get(started.headers["location"])
+    await accept_notice(client)
 
 
 async def test_upload_route_follows_the_contract() -> None:
     from contract.models import Document
 
     async with _client() as client:
+        await accept_notice(client)
         guest = await client.post("/api/upload", files={"file": ("a.pdf", text_pdf(CONTRACT))})
         assert (guest.status_code, guest.json()["code"]) == (401, "unauthorized")
         await _sign_in(client)

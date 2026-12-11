@@ -5,6 +5,7 @@ import asyncio
 import pytest
 
 from contract.models import Conversation, ConversationList
+from tests.consent_support import accept_notice
 from tests.http_support import ask_over_http, chat_app, client_for
 
 
@@ -53,6 +54,7 @@ async def test_another_caller_gets_404_for_read_delete_and_chat(
     app = chat_app(monkeypatch)
     async with client_for(app) as owner, client_for(app) as stranger:
         conversation_id = await ask_over_http(owner, "câu hỏi")
+        await accept_notice(stranger)
         path = f"/api/conversations/{conversation_id}"
         replies = [
             await stranger.get(path),

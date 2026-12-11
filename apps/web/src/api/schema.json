@@ -380,6 +380,34 @@
       "title": "Clause",
       "type": "object"
     },
+    "ConsentRequest": {
+      "properties": {
+        "notice_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "notice_version"
+      ],
+      "title": "ConsentRequest",
+      "type": "object"
+    },
+    "ConsentStatus": {
+      "properties": {
+        "accepted": {
+          "type": "boolean"
+        },
+        "notice": {
+          "$ref": "#/$defs/DataNotice"
+        }
+      },
+      "required": [
+        "notice",
+        "accepted"
+      ],
+      "title": "ConsentStatus",
+      "type": "object"
+    },
     "Conversation": {
       "properties": {
         "created_at": {
@@ -487,6 +515,26 @@
       "title": "ConversationSummary",
       "type": "object"
     },
+    "DataNotice": {
+      "properties": {
+        "policy_url": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "text",
+        "policy_url"
+      ],
+      "title": "DataNotice",
+      "type": "object"
+    },
     "Document": {
       "properties": {
         "doc_id": {
@@ -565,6 +613,7 @@
             "input_blocked",
             "rate_limited",
             "quota_exceeded",
+            "consent_required",
             "internal_error"
           ],
           "type": "string"
@@ -697,6 +746,9 @@
     },
     "Me": {
       "properties": {
+        "consent": {
+          "$ref": "#/$defs/ConsentStatus"
+        },
         "email": {
           "anyOf": [
             {
@@ -732,7 +784,8 @@
         "kind",
         "email",
         "name",
-        "quota"
+        "quota",
+        "consent"
       ],
       "title": "Me",
       "type": "object"

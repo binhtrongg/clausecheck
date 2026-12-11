@@ -11,6 +11,7 @@ from contract.export import OUTPUT_DIR, openapi_document, render, type_schema
 from contract.mock.app import create_mock_app
 from contract.models import Me, Ready
 from events.schema import ErrorEvent, Event
+from tests.consent_support import accept_notice
 
 PDF = {"file": ("hop-dong.pdf", b"%PDF-", "application/pdf")}
 
@@ -19,6 +20,7 @@ PDF = {"file": ("hop-dong.pdf", b"%PDF-", "application/pdf")}
 async def client() -> AsyncIterator[httpx.AsyncClient]:
     transport = httpx.ASGITransport(app=create_mock_app())
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as http:
+        await accept_notice(http)
         yield http
 
 

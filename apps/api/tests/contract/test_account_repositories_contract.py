@@ -1,9 +1,10 @@
 """UserRepository, QuotaRepository, RunLog and FeedbackRepository behave the same way."""
 
 import asyncio
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from app.composition.storage import Repositories
+from ports.consent_repository import Consent
 from ports.daily_cost import DailyCost
 from ports.feedback_repository import Feedback
 from ports.quota_repository import QuotaUsage
@@ -23,6 +24,18 @@ async def test_a_google_account_is_created_once(repositories: Repositories) -> N
     assert first == again
     assert await repositories.users.get(first.id) == first
     assert await repositories.users.get("missing") is None
+
+
+async def test_a_consent_is_kept_per_caller_and_notice_version(
+    repositories: Repositories,
+) -> None:
+    consents = repositories.consents
+    first = Consent("g_1", "guest", "v1", NOW)
+    await consents.record(first)
+    await consents.record(Consent("g_1", "guest", "v1", NOW + timedelta(hours=1)))
+    assert await consents.get("g_1", "v1") == first
+    assert await consents.get("g_1", "v2") is None
+    assert await consents.get("g_2", "v1") is None
 
 
 async def test_concurrent_consumes_never_pass_the_limit(repositories: Repositories) -> None:

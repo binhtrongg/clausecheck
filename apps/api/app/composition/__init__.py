@@ -5,6 +5,7 @@ from app.composition.auth import app_secret, build_auth, build_quota
 from app.composition.container import Container, api_caps, build_container
 from app.composition.services import (
     chat_service,
+    consent_service,
     conversation_service,
     feedback_service,
     title_service,
@@ -20,6 +21,7 @@ __all__ = [
     "build_container",
     "build_quota",
     "chat_service",
+    "consent_service",
     "conversation_service",
     "feedback_service",
     "title_service",

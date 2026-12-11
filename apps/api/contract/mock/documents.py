@@ -7,7 +7,7 @@ uploads are spent the 429 carries the real time left until the quota resets (00:
 
 from datetime import timedelta
 
-from fastapi import APIRouter, UploadFile
+from fastapi import APIRouter, Depends, UploadFile
 
 from contract.mock.state import (
     ApiError,
@@ -16,6 +16,7 @@ from contract.mock.state import (
     error_responses,
     new_id,
     now,
+    require_consent,
     seconds_until_quota_reset,
 )
 from contract.models import Document
@@ -30,7 +31,10 @@ router = APIRouter()
 
 
 @router.post(
-    "/api/upload", status_code=202, responses=error_responses(401, 403, 413, 415, 422, 429)
+    "/api/upload",
+    status_code=202,
+    dependencies=[Depends(require_consent)],
+    responses=error_responses(401, 403, 413, 415, 422, 429),
 )
 async def upload(file: UploadFile, user: User, state: State) -> Document:
     if file.content_type not in ALLOWED_TYPES:

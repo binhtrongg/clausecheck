@@ -7,6 +7,7 @@ import pytest
 
 from app.composition.container import Container
 from contract.models import MAX_FEEDBACK_NOTE_CHARS
+from tests.consent_support import accept_notice
 from tests.http_support import chat_app, client_for
 
 RUN_ID_MARKER = '"run_id":"'
@@ -14,6 +15,7 @@ PRIVATE_NOTE = "ghi chú riêng tư về công ty của tôi"
 
 
 async def _chat(client: httpx.AsyncClient, question: str = "câu hỏi") -> str:
+    await accept_notice(client)
     reply = await client.post("/api/chat", json={"question": question})
     assert reply.status_code == 200
     return reply.text.split(RUN_ID_MARKER)[1].split('"')[0]

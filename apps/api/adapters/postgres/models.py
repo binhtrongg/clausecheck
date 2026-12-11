@@ -29,6 +29,14 @@ class UserRow(Base):
     created_at: Mapped[datetime]
 
 
+class ConsentRow(Base):
+    __tablename__ = "consents"
+    subject_id: Mapped[str] = mapped_column(primary_key=True)
+    notice_version: Mapped[str] = mapped_column(primary_key=True)
+    subject_kind: Mapped[str]
+    accepted_at: Mapped[datetime]
+
+
 class QuotaRow(Base):
     __tablename__ = "quota_usage"
     subject_id: Mapped[str] = mapped_column(primary_key=True)

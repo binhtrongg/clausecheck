@@ -9,6 +9,7 @@ from typing import Literal
 
 from app.auth.subject import Subject
 from app.auth.tokens import Tokens
+from app.consent.service import ConsentService
 from app.quota.service import QuotaService
 from contract.models import Me
 from ports.clock import Clock
@@ -51,6 +52,7 @@ class AuthDependencies:
     identity: IdentityProvider
     users: UserRepository
     quota: QuotaService
+    consent: ConsentService
     tokens: Tokens
     clock: Clock
 
@@ -111,4 +113,5 @@ class AuthService:
             email=subject.email,
             name=subject.name,
             quota=await self._deps.quota.remaining(subject, client_address),
+            consent=await self._deps.consent.status(subject),
         )

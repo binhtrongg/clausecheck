@@ -56,9 +56,26 @@ def page(url: str) -> None:
         print(response.status, 'id="root"' in response.read().decode())
 
 
+def _consent_cookie(url: str) -> str:
+    """Accept the data notice, without which the API refuses to chat."""
+    root = url.removesuffix("/chat")
+    with urllib.request.urlopen(f"{root}/me", timeout=TIMEOUT_S) as response:  # noqa: S310
+        version = json.load(response)["consent"]["notice"]["version"]
+    request = urllib.request.Request(
+        f"{root}/consent",
+        data=json.dumps({"notice_version": version}).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(request, timeout=TIMEOUT_S) as response:  # noqa: S310
+        cookies = response.headers.get_all("Set-Cookie") or []
+    return "; ".join(cookie.split(";")[0] for cookie in cookies)
+
+
 def stream(url: str) -> None:
+    cookie = _consent_cookie(url)
     body = json.dumps({"question": SLOW_QUESTION}).encode()
     headers = {"Content-Type": "application/json", "Accept-Encoding": ACCEPTED_ENCODINGS}
+    headers["Cookie"] = cookie
     request = urllib.request.Request(url, data=body, headers=headers)
     started = time.monotonic()
     with urllib.request.urlopen(request, timeout=TIMEOUT_S) as response:  # noqa: S310

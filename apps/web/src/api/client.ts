@@ -37,6 +37,10 @@ function jsonInit(method: string, body: object, signal?: AbortSignal): RequestIn
 
 export const getMe = (signal?: AbortSignal) => getJson("/me", parseMe, signal);
 
+export async function acceptConsent(noticeVersion: string): Promise<void> {
+  await request("/consent", jsonInit("POST", { notice_version: noticeVersion }));
+}
+
 export async function logout(): Promise<void> {
   await request("/auth/logout", { method: "POST" });
 }

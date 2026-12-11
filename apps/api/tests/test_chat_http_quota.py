@@ -11,6 +11,7 @@ from app.main import create_app
 from events.schema import ErrorEvent, Event, QuotaUpdate
 from ports.daily_cost import DailyCost
 from ports.errors import BudgetExceededError
+from tests.consent_support import accept_notice
 
 SECRET = "s" * 40
 
@@ -37,10 +38,10 @@ def _events(text: str) -> list[Event]:
     ]
 
 
-async def test_chat_gives_a_new_guest_a_cookie_and_counts_the_question() -> None:
+async def test_chat_counts_a_guests_question_and_refunds_a_failed_run() -> None:
     async with _client(_app()) as client:
+        await accept_notice(client)
         reply = await client.post("/api/chat", json={"question": "hỏi"})
-        assert "guest=" in reply.headers["set-cookie"]
         updates = [e.remaining for e in _events(reply.text) if isinstance(e, QuotaUpdate)]
         # The default configuration has no index, so the run fails on our side: it is refunded.
         assert updates == [1, 2]
@@ -50,6 +51,7 @@ async def test_chat_gives_a_new_guest_a_cookie_and_counts_the_question() -> None
 
 async def test_a_guest_with_no_uses_is_told_so_in_the_stream() -> None:
     async with _client(_app(guest_cookie_daily_limit=0)) as client:
+        await accept_notice(client)
         reply = await client.post("/api/chat", json={"question": "hỏi"})
         me = (await client.get("/api/me")).json()
     events = _events(reply.text)

@@ -3,7 +3,7 @@
 import asyncio
 from collections.abc import AsyncIterator
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from sse_starlette import EventSourceResponse, ServerSentEvent
 
 from adapters.system_clock import SystemClock
@@ -20,6 +20,7 @@ from contract.mock.state import (
     new_id,
     now,
     owned_conversation,
+    require_consent,
 )
 from contract.models import ChatRequest, Conversation, Message
 from events.emitter import RunEmitter
@@ -133,6 +134,7 @@ async def _stream(events: list[Event], delay_s: float) -> AsyncIterator[ServerSe
 
 @router.post(
     "/api/chat",
+    dependencies=[Depends(require_consent)],
     response_class=EventSourceResponse,
     responses={
         200: {"description": "SSE stream; each `data` is one `Event`"},

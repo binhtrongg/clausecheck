@@ -6,7 +6,11 @@ from dataclasses import dataclass
 from qdrant_client import AsyncQdrantClient
 from sqlalchemy import URL
 
-from adapters.fakes.accounts import InMemoryQuotaRepository, InMemoryUserRepository
+from adapters.fakes.accounts import (
+    InMemoryConsentRepository,
+    InMemoryQuotaRepository,
+    InMemoryUserRepository,
+)
 from adapters.fakes.activity import InMemoryFeedbackRepository, InMemoryRunLog
 from adapters.fakes.conversations import InMemoryConversationRepository
 from adapters.fakes.daily_cost import InMemoryDailyCostRepository
@@ -14,7 +18,11 @@ from adapters.fakes.documents import InMemoryDocumentRepository
 from adapters.fakes.file_store import InMemoryFileStore
 from adapters.fakes.vector_store import InMemoryVectorStore
 from adapters.local_file_store import LocalFileStore
-from adapters.postgres.accounts import PostgresQuotaRepository, PostgresUserRepository
+from adapters.postgres.accounts import (
+    PostgresConsentRepository,
+    PostgresQuotaRepository,
+    PostgresUserRepository,
+)
 from adapters.postgres.activity import PostgresFeedbackRepository, PostgresRunLog
 from adapters.postgres.conversations import PostgresConversationRepository
 from adapters.postgres.daily_cost import PostgresDailyCostRepository
@@ -24,6 +32,7 @@ from adapters.postgres.readiness import PostgresProbe
 from adapters.qdrant_readiness import QdrantProbe
 from adapters.qdrant_store import QdrantVectorStore
 from app.config import Settings
+from ports.consent_repository import ConsentRepository
 from ports.conversation_repository import ConversationRepository
 from ports.daily_cost import DailyCostRepository
 from ports.document_repository import DocumentRepository
@@ -39,6 +48,7 @@ from ports.vector_store import VectorStore
 @dataclass(frozen=True)
 class Repositories:
     users: UserRepository
+    consents: ConsentRepository
     quota: QuotaRepository
     run_log: RunLog
     feedback: FeedbackRepository
@@ -84,6 +94,7 @@ def build_repositories(settings: Settings) -> Repositories:
     if settings.storage == "memory":
         return Repositories(
             users=InMemoryUserRepository(),
+            consents=InMemoryConsentRepository(),
             quota=InMemoryQuotaRepository(),
             run_log=InMemoryRunLog(),
             feedback=InMemoryFeedbackRepository(),
@@ -97,6 +108,7 @@ def build_repositories(settings: Settings) -> Repositories:
     sessions = create_sessions(engine)
     return Repositories(
         users=PostgresUserRepository(sessions),
+        consents=PostgresConsentRepository(sessions),
         quota=PostgresQuotaRepository(sessions),
         run_log=PostgresRunLog(sessions),
         feedback=PostgresFeedbackRepository(sessions),

@@ -1,9 +1,10 @@
-"""In-memory users and quota counters."""
+"""In-memory users, quota counters and consents."""
 
 import uuid
 from dataclasses import replace
 from datetime import date, datetime
 
+from ports.consent_repository import Consent
 from ports.quota_repository import QuotaKind, QuotaUsage
 from ports.user_repository import User
 
@@ -22,6 +23,17 @@ class InMemoryUserRepository:
 
     async def get(self, user_id: str) -> User | None:
         return self._users.get(user_id)
+
+
+class InMemoryConsentRepository:
+    def __init__(self) -> None:
+        self._consents: dict[tuple[str, str], Consent] = {}
+
+    async def record(self, consent: Consent) -> None:
+        self._consents.setdefault((consent.subject_id, consent.notice_version), consent)
+
+    async def get(self, subject_id: str, notice_version: str) -> Consent | None:
+        return self._consents.get((subject_id, notice_version))
 
 
 class InMemoryQuotaRepository:

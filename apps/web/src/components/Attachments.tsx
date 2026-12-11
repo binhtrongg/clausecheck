@@ -36,6 +36,7 @@ export function AttachButton({ attachments }: { attachments: Attachments }) {
   const { me } = useSession();
   const inputRef = useRef<HTMLInputElement>(null);
   const isGuest = me?.kind !== "user";
+  const consented = me?.consent.accepted === true;
   return (
     <>
       {!isGuest && (
@@ -55,7 +56,7 @@ export function AttachButton({ attachments }: { attachments: Attachments }) {
       <InputGroupButton
         aria-label="Đính kèm tệp"
         size="icon-sm"
-        disabled={isGuest || attachments.items.length >= MAX_ATTACHMENTS}
+        disabled={isGuest || !consented || attachments.items.length >= MAX_ATTACHMENTS}
         onClick={() => inputRef.current?.click()}
       >
         <PaperclipIcon />

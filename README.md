@@ -7,9 +7,22 @@ Ngoài tra cứu, nó tính được trợ cấp thôi việc, trợ cấp mất
 Backend dùng FastAPI, LangGraph, Qdrant và Postgres, frontend dùng React. Câu trả lời được stream qua SSE, có lớp kiểm tra đầu vào và che thông tin cá nhân (PII).
 
 > [!WARNING]
-> Đây là dự án portfolio, **không phải tư vấn pháp lý**. Mình cũng chưa đọc kỹ chính sách dữ liệu của DeepSeek và Cloudflare, nên đừng nhập thông tin cá nhân thật.
+> Đây là dự án portfolio, **không phải tư vấn pháp lý**. Đừng nhập thông tin cá nhân thật; xem [Chính sách dữ liệu](#chính-sách-dữ-liệu).
 
 <!-- TODO: thêm GIF demo -->
+
+## Chính sách dữ liệu
+
+Bản này là demo kỹ thuật. Đừng tải hợp đồng hoặc giấy tờ thật. Trước khi gửi câu hỏi hay file, bạn phải đồng ý với thông báo trên giao diện; không đồng ý thì chỉ xem được. Hệ thống lưu lại ai đã đồng ý (mã khách hoặc tài khoản), phiên bản thông báo và thời điểm, và hỏi lại khi phiên bản thay đổi.
+
+**Gửi ra ngoài.** Khi chạy với model thật, câu hỏi và nội dung file được gửi tới các nhà cung cấp dưới đây. Thông tin trong hai mục này theo chính sách của họ, đọc ngày 11/12/2026:
+
+- **DeepSeek** (đọc ảnh, lập kế hoạch, viết câu trả lời, đặt tên hội thoại): lưu và xử lý tại Trung Quốc; dữ liệu nhập được giữ chừng nào còn tài khoản, không có thời hạn cố định. Chính sách có nêu mục đích huấn luyện model và không nói rõ dữ liệu gửi qua API có được dùng hay không, nên hãy coi như có thể. [Chính sách riêng tư](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html), [điều khoản Open Platform](https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html).
+- **Cloudflare Workers AI** (embedding câu tìm kiếm): không dùng nội dung để huấn luyện, không giữ đầu vào và đầu ra sau khi xử lý; có thể giữ siêu dữ liệu. [Data usage](https://developers.cloudflare.com/workers-ai/platform/data-usage/).
+
+**Che thông tin cá nhân chỉ được một phần.** Email, số điện thoại và số giấy tờ có nhãn được che trước khi gửi. Tên người, địa chỉ và số không có nhãn vẫn lọt. Ảnh và PDF scan được gửi nguyên cho DeepSeek để đọc chữ, trước khi có chữ để che.
+
+**Lưu trên máy chủ.** Hội thoại được giữ 7 ngày (khách) hoặc 30 ngày (đã đăng nhập) kể từ lần dùng cuối, và bạn xóa được. File đính kèm hết hạn sau 24 giờ. Bản ghi đồng ý chưa có thời hạn xóa.
 
 ## Chạy thử
 

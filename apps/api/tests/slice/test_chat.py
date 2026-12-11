@@ -11,12 +11,15 @@ from app.composition import build_container
 from app.config import Settings
 from app.main import create_app
 from events.schema import Event
+from tests.consent_support import accept_notice
 from tests.slice.support import build_pipeline, chat_for, fixed_subject
 
 
-async def _post(app: FastAPI) -> list[Event]:
+async def _post(app: FastAPI, *, accept: bool = False) -> list[Event]:
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        if accept:
+            await accept_notice(client)
         response = await client.post("/api/chat", json={"question": "hỏi"})
     assert response.headers["content-type"].startswith("text/event-stream")
     adapter: TypeAdapter[Event] = TypeAdapter(Event)
@@ -40,7 +43,7 @@ async def test_chat_streams_the_whole_run() -> None:
 
 async def test_chat_reports_upstream_failure() -> None:
     # The default configuration has no index, so retrieval fails.
-    events = await _post(create_app(Settings()))
+    events = await _post(create_app(Settings(cookie_secure=False)), accept=True)
     assert events[-1].type == "error"
     assert [e.type for e in events].count("block_start") == [e.type for e in events].count(
         "block_stop"

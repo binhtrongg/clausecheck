@@ -4,7 +4,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from contract.mock import auth, chat, conversations, documents, health, laws
+from contract.mock import auth, chat, consent, conversations, documents, health, laws
 from contract.mock.state import ApiError, MockState, new_id, refuse_foreign_origin
 from contract.models import RETRY_AFTER_HEADER, ApiErrorCode, ErrorBody
 
@@ -33,7 +33,7 @@ def create_mock_app() -> FastAPI:
     app.state.mock = MockState()
     app.add_exception_handler(ApiError, _on_api_error)
     app.add_exception_handler(RequestValidationError, _on_invalid_request)
-    for module in (auth, chat, conversations, documents, health, laws):
+    for module in (auth, chat, consent, conversations, documents, health, laws):
         app.include_router(module.router)
     return app
 

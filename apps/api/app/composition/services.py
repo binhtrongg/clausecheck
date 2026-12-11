@@ -7,6 +7,7 @@ from app.chat.service import ChatService
 from app.chat.state import ChatDependencies
 from app.composition.container import Container
 from app.config import Settings
+from app.consent.service import ConsentService
 from app.conversation.policy import ConversationPolicy, HistoryPolicy, Retention
 from app.conversation.service import ConversationService
 from app.conversation.title import ConversationTitler, TitleGenerator, TitleSettings
@@ -14,6 +15,8 @@ from app.feedback.service import FeedbackService
 from app.quota.service import QuotaService
 from app.upload.ingest import CostBooking, Ingestor, IngestSettings
 from app.upload.service import UploadService
+from contract.models import DataNotice
+from contract.notice import NOTICE_TEXT, NOTICE_VERSION
 from ingestion.attachments.inspect import UploadLimits
 from ingestion.attachments.reader import AttachmentReader, ReaderSettings
 from ports.llm_client import LimitedLLMClient
@@ -89,6 +92,13 @@ def chat_service(
             title_temp_chars=title_temp_chars,
         )
     )
+
+
+def consent_service(container: Container, settings: Settings) -> ConsentService:
+    notice = DataNotice(
+        version=NOTICE_VERSION, text=NOTICE_TEXT, policy_url=settings.data_policy_url
+    )
+    return ConsentService(container.repositories.consents, container.clock, notice)
 
 
 def feedback_service(container: Container) -> FeedbackService:

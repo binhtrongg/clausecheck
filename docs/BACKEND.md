@@ -89,12 +89,15 @@ Mỗi cổng có contract test chung. Danh sách này đã có trong `DESIGN.md`
 |---|---|
 | `GET /api/auth/google/login`, `GET /api/auth/google/callback` | mọi người |
 | `GET /api/me`, `POST /api/auth/logout` | mọi người |
-| `POST /api/chat` | khách và người dùng, theo quota |
-| `POST /api/upload`, `GET /api/docs/{doc_id}` | người dùng, đúng chủ sở hữu |
+| `POST /api/consent` | mọi người |
+| `POST /api/chat` | khách và người dùng, theo quota, đã đồng ý thông báo dữ liệu |
+| `POST /api/upload`, `GET /api/docs/{doc_id}` | người dùng, đúng chủ sở hữu; upload cần đã đồng ý |
 | `GET /api/conversations`, `GET /api/conversations/{id}`, `PATCH /api/conversations/{id}` (đổi `title`, 1 đến 80 ký tự), `DELETE /api/conversations/{id}` | chủ sở hữu (khách hoặc người dùng); người khác nhận 404 |
 | `GET /api/laws/{law_id}/articles/{n}` | mọi người; `law_id` hoặc điều không có thì 404 |
 | `POST /api/feedback` | chủ của `run_id` |
 | `GET /health` | mọi người; hiện Caddy chỉ chuyển `/api/*` nên cần thêm route nếu giám sát từ ngoài |
+
+**Đồng ý về dữ liệu.** Văn bản và phiên bản thông báo nằm ở `contract/notice.py`, đổi cùng nhau (có test). `GET /api/me` trả `consent {notice, accepted}`; `POST /api/consent {notice_version}` ghi nhận (204), phiên bản cũ thì 409. `POST /api/chat` và `POST /api/upload` của người chưa đồng ý bản hiện hành nhận 403 `consent_required`, trước khi trừ quota. Cổng `ConsentRepository`, bảng `consents` (migration 0010) khóa theo `(subject_id, notice_version)`. Đăng nhập đổi `Subject`, nên tài khoản được hỏi lại. Liên kết chính sách lấy từ `data_policy_url`.
 
 **Hội thoại.**
 - Không có `conversation_id` thì server tạo mới và trả id trong `run_start`.

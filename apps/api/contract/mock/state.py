@@ -15,11 +15,13 @@ from contract.models import (
     Document,
     ErrorBody,
 )
+from contract.notice import NOTICE_VERSION
 
 TOO_MANY_REQUESTS = 429
 MOCK_RETRY_AFTER_S = 30
 SESSION_COOKIE = "mock_session"
 SUBJECT_HEADER = "X-Mock-User"
+CONSENT_COOKIE = "mock_consent"
 USER = "user"
 GUEST = "guest"
 # A write request carrying this Origin is refused with 403, like an Origin the real server
@@ -95,6 +97,17 @@ def get_subject(
 ) -> str:
     """The mock-only header wins over the cookie."""
     return USER if (forced or session) == USER else GUEST
+
+
+def has_consent(
+    accepted: Annotated[str | None, Cookie(alias=CONSENT_COOKIE)] = None,
+) -> bool:
+    return accepted == NOTICE_VERSION
+
+
+def require_consent(accepted: Annotated[bool, Depends(has_consent)]) -> None:
+    if not accepted:
+        raise ApiError(403, "consent_required")
 
 
 def require_user(subject: Annotated[str, Depends(get_subject)]) -> str:
