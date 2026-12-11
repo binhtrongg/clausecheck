@@ -1,35 +1,50 @@
-"""Rerank the articles found by dense search with a cross-encoder."""
+"""Rerank the articles of a first stage with a cross-encoder."""
 
+import asyncio
+import logging
+
+from ports.errors import PortError
 from ports.reranker import Reranker
-from retrieval.search import (
-    CHUNKS_PER_ARTICLE,
-    DenseRetriever,
-    RetrievedArticle,
-    group_by_article,
-)
+from retrieval.search import Candidate, CandidateSource, RetrievedArticle, group_by_article
+
+logger = logging.getLogger(__name__)
 
 
 class RerankingRetriever:
-    def __init__(self, dense: DenseRetriever, reranker: Reranker, *, candidates: int) -> None:
-        self._dense = dense
+    def __init__(
+        self, source: CandidateSource, reranker: Reranker, *, candidates: int, timeout_s: float
+    ) -> None:
+        self._source = source
         self._reranker = reranker
         self._candidates = candidates
-        self.law_id = dense.law_id
+        self._timeout_s = timeout_s
+        self.law_id = source.law_id
+        # Searches that kept the first stage's order because reranking failed.
+        self.fallbacks = 0
 
     async def search(self, question: str, top_k: int) -> list[RetrievedArticle]:
-        """Rank the dense candidate articles by their best reranked chunk.
+        """Rank the candidate articles by their best reranked chunk.
 
-        Each article keeps the chunks plain dense search would have put in the context, plus
-        its best reranked chunk, so that only the ranking differs from the dense baseline.
+        Each article keeps the chunks the first stage would have put in the context, plus its
+        best reranked chunk, so that only the ranking differs from the first stage. When the
+        reranker fails or is too slow, the first stage's ranking is returned. A spending cap
+        is not a failure of the reranker and still stops the run.
         """
-        hits = await self._dense.hits(question, self._candidates * CHUNKS_PER_ARTICLE)
-        articles = group_by_article(hits)[: self._candidates]
-        chunks = [chunk for article in articles for chunk in article.chunks]
-        if not chunks:
+        found = await self._source.candidates(question, self._candidates, top_k)
+        if not found:
             return []
+        try:
+            ranked = await asyncio.wait_for(self._rank(question, found), self._timeout_s)
+        except (PortError, TimeoutError) as exc:
+            self.fallbacks += 1
+            logger.warning("rerank failed, keeping the order before it: %s", type(exc).__name__)
+            return [candidate.article for candidate in found[:top_k]]
+        return ranked[:top_k]
+
+    async def _rank(self, question: str, found: list[Candidate]) -> list[RetrievedArticle]:
+        chunks = [chunk for candidate in found for chunk in candidate.pool]
         scored = await self._reranker.rerank(question, [c.text for c in chunks], len(chunks))
-        ranked = group_by_article([(r.score, chunks[r.index]) for r in scored])
-        dense_context = {chunk.chunk_id for _, chunk in hits[: top_k * CHUNKS_PER_ARTICLE]}
+        context = {c.chunk_id for candidate in found for c in candidate.article.chunks}
         return [
             RetrievedArticle(
                 article_no=article.article_no,
@@ -37,8 +52,8 @@ class RerankingRetriever:
                 chunks=tuple(
                     chunk
                     for position, chunk in enumerate(article.chunks)
-                    if position == 0 or chunk.chunk_id in dense_context
+                    if position == 0 or chunk.chunk_id in context
                 ),
             )
-            for article in ranked[:top_k]
+            for article in group_by_article([(r.score, chunks[r.index]) for r in scored])
         ]

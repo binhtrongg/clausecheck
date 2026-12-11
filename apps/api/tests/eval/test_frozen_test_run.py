@@ -43,7 +43,10 @@ def test_the_eval_runner_always_turns_conversation_naming_off(
         ({"planner": True}, "planner"),
         ({"tool_step_reasoning": "none"}, "tool_step_reasoning"),
         ({"pii_masking": False}, "pii_masking"),
-        ({"retrieval_mode": "hybrid"}, "retrieval_mode"),
+        ({"retrieval_mode": "sparse"}, "retrieval_mode"),
+        ({"hybrid_search": True}, "hybrid_search"),
+        ({"rerank": True}, "rerank"),
+        ({"explicit_article_lookup": True}, "explicit_article_lookup"),
     ],
 )
 def test_any_flag_that_is_not_the_frozen_value_is_named(

@@ -1,7 +1,7 @@
 """Dense retrieval: the top-k distinct articles for a question, with their matching chunks."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Protocol
 
 from ports.embedder import Embedder
@@ -28,6 +28,22 @@ class Retriever(Protocol):
     law_id: str
 
     async def search(self, question: str, top_k: int) -> list[RetrievedArticle]: ...
+
+
+@dataclass(frozen=True)
+class Candidate:
+    """An article a later stage may reorder."""
+
+    # With the chunks the context gets if the order is left as it is.
+    article: RetrievedArticle
+    # Every chunk the first stage matched: what a reranker reads.
+    pool: tuple[LawChunk, ...]
+
+
+class CandidateSource(Retriever, Protocol):
+    async def candidates(self, question: str, count: int, top_k: int) -> list[Candidate]:
+        """At most `count` articles, best first, for a context of `top_k` articles."""
+        ...
 
 
 def group_by_article(hits: Sequence[tuple[float, LawChunk]]) -> list[RetrievedArticle]:
@@ -72,3 +88,12 @@ class DenseRetriever:
     async def search(self, question: str, top_k: int) -> list[RetrievedArticle]:
         hits = await self.hits(question, top_k * CHUNKS_PER_ARTICLE)
         return group_by_article(hits)[:top_k]
+
+    async def candidates(self, question: str, count: int, top_k: int) -> list[Candidate]:
+        hits = await self.hits(question, count * CHUNKS_PER_ARTICLE)
+        window = {chunk.chunk_id for _, chunk in hits[: top_k * CHUNKS_PER_ARTICLE]}
+        found = []
+        for article in group_by_article(hits)[:count]:
+            kept = tuple(c for c in article.chunks if c.chunk_id in window) or article.chunks[:1]
+            found.append(Candidate(replace(article, chunks=kept), article.chunks))
+        return found

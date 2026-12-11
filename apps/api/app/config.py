@@ -10,7 +10,7 @@ from typing import Literal, Self
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import SettingsConfigDict
 
-from app.judge_config import JudgeSettings
+from app.retrieval_config import RetrievalSettings
 from contract.notice import DEFAULT_POLICY_URL
 
 Profile = Literal["default", "shipping", "shipping_v2"]
@@ -51,7 +51,7 @@ PROFILES: Mapping[Profile, Mapping[str, bool | str | int]] = {
 }
 
 
-class Settings(JudgeSettings):
+class Settings(RetrievalSettings):
     # Relative paths assume the working directory is apps/api; Docker overrides them.
     model_config = SettingsConfigDict(
         env_prefix="CLAUSECHECK_", env_file=("../../.env", ".env"), extra="ignore"
@@ -81,17 +81,6 @@ class Settings(JudgeSettings):
     embedder_dim: int = Field(default=1024, gt=0)
     embedding_cache_dir: Path | None = Path("../../data/cache/embeddings")
 
-    # Off by default until its measurement is accepted.
-    reranker_provider: Literal["none", "cloudflare"] = "none"
-    reranker_base_url: str = "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai"
-    reranker_model: str = "@cf/baai/bge-reranker-base"
-    rerank_candidates: int = Field(default=50, gt=0)  # articles taken from dense search
-
-    sparse_index: Literal["memory"] = "memory"  # replaced by BM25 when retrieval uses it
-    retrieval_mode: Literal["dense", "sparse", "hybrid"] = "dense"
-    sparse_tokenizer: Literal["syllable", "word"] = "syllable"
-    hybrid_candidates: int = Field(default=50, gt=0)  # articles taken from each ranking
-    rrf_k: int = Field(default=60, gt=0)
     vector_store: Literal["memory", "qdrant"] = "memory"
     qdrant_url: str = "http://localhost:6333"
     storage: Literal["memory", "postgres"] = "memory"

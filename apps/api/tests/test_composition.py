@@ -36,5 +36,5 @@ def test_agentic_search_is_off_by_default_and_can_be_turned_on() -> None:
 
 
 def test_agentic_search_refuses_other_retrieval_experiments() -> None:
-    with pytest.raises(ValueError, match="plain dense"):
+    with pytest.raises(ValueError, match="dense or hybrid"):
         build_container(Settings.model_validate({"agentic": True, "rewrite_mode": "rewrite"}))

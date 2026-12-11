@@ -9,6 +9,7 @@ from ports.sparse_index import SparseIndex
 from retrieval.catalog import ChunkCatalog, LawChunk
 from retrieval.search import (
     CHUNKS_PER_ARTICLE,
+    Candidate,
     DenseRetriever,
     RetrievedArticle,
     group_by_article,
@@ -27,18 +28,20 @@ def rrf(rankings: Sequence[Sequence[int]], k: int) -> list[tuple[int, float]]:
     return [(no, scores[no]) for no in order]
 
 
+def law_documents(catalog: ChunkCatalog, law_id: str) -> dict[str, str]:
+    """What a keyword index of one law holds: the same chunks the dense index holds."""
+    return {c.chunk_id: c.text for c in catalog.chunks if c.law_id == law_id}
+
+
 class SparseRetriever:
+    """Searches an index that was filled with `law_documents`."""
+
     def __init__(self, index: SparseIndex, catalog: ChunkCatalog, *, law_id: str) -> None:
         self._index = index
         self._catalog = catalog
-        self._indexed = False
         self.law_id = law_id
 
     async def hits(self, question: str, limit: int) -> list[tuple[float, LawChunk]]:
-        if not self._indexed:
-            chunks = [c for c in self._catalog.chunks if c.law_id == self.law_id]
-            await self._index.add({c.chunk_id: c.text for c in chunks})
-            self._indexed = True
         found = await self._index.search(question, limit)
         return [(hit.score, self._catalog.get(hit.id)) for hit in found]
 
@@ -58,6 +61,9 @@ class HybridRetriever:
         self.law_id = dense.law_id
 
     async def search(self, question: str, top_k: int) -> list[RetrievedArticle]:
+        return [c.article for c in await self.candidates(question, top_k, top_k)]
+
+    async def candidates(self, question: str, count: int, top_k: int) -> list[Candidate]:
         """Each article keeps its dense-window chunks plus its best keyword chunk."""
         limit = self._candidates * CHUNKS_PER_ARTICLE
         dense_hits = await self._dense.hits(question, limit)
@@ -68,9 +74,14 @@ class HybridRetriever:
         in_sparse = {a.article_no: a.chunks for a in sparse}
         fused = rrf([[a.article_no for a in dense], [a.article_no for a in sparse]], self._rrf_k)
         found = []
-        for article_no, score in fused[:top_k]:
+        for article_no, score in fused[:count]:
             matched = [c for c in in_dense.get(article_no, ()) if c.chunk_id in window]
             matched += in_sparse.get(article_no, ())[:1]
-            chunks = {c.chunk_id: c for c in matched or in_dense[article_no][:1]}
-            found.append(RetrievedArticle(article_no, score, tuple(chunks.values())))
+            pool = (*in_dense.get(article_no, ()), *in_sparse.get(article_no, ()))
+            kept = _unique(matched or in_dense[article_no][:1])
+            found.append(Candidate(RetrievedArticle(article_no, score, kept), _unique(pool)))
         return found
+
+
+def _unique(chunks: Sequence[LawChunk]) -> tuple[LawChunk, ...]:
+    return tuple({c.chunk_id: c for c in chunks}.values())
