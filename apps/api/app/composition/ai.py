@@ -38,6 +38,7 @@ def _check_agent_flags(settings: Settings) -> None:
         "xref_agentic",
         "calc_assumptions",
         "reserve_calc_round",
+        "user_article_hint",
     )
     for flag in loop_only:
         if getattr(settings, flag) and (settings.planner or not settings.agentic):
@@ -76,6 +77,7 @@ def _tool_loop(
             PERSONA_DAM if settings.persona_dam else None,
             settings.offtopic_skip,
             settings.followup_context,
+            settings.user_article_hint,
         ),
         references=references,
         limit_notice=settings.limit_notice,

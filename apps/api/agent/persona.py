@@ -24,6 +24,14 @@ ASSUMPTIONS_ADDENDUM = (
 )
 
 
+# For the planner, with `user_article_hint`.
+ARTICLE_HINT_ADDENDUM = (
+    "Nếu người dùng nêu số điều của Bộ luật Lao động thì đọc điều đó bằng get_article. Nếu số "
+    "điều là của hợp đồng, nội quy hoặc văn bản khác thì không đọc điều luật cùng số; vẫn tìm "
+    "quy định liên quan theo nội dung bằng search_law."
+)
+
+
 def with_addenda(prompt: str, *addenda: str) -> str:
     """The prompt unchanged when there is nothing to add."""
     return "\n\n".join((prompt, *addenda))
