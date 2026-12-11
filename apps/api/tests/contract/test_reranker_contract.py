@@ -1,12 +1,15 @@
 """Contract tests shared by every Reranker adapter. Add new adapters to ADAPTERS."""
 
 import json
+import tempfile
 from collections.abc import Callable
 from datetime import UTC, datetime
+from pathlib import Path
 
 import httpx
 import pytest
 
+from adapters.cached_reranker import CachedReranker
 from adapters.fakes.clock import FixedClock
 from adapters.no_rerank import NoRerank
 from adapters.providers.cloudflare import CloudflareReranker
@@ -34,10 +37,14 @@ def _cloudflare_stubbed() -> Reranker:
     )
 
 
-ADAPTERS: list[Callable[[], Reranker]] = [NoRerank, _cloudflare_stubbed]
+def _cached() -> Reranker:
+    return CachedReranker(_cloudflare_stubbed(), Path(tempfile.mkdtemp()) / "scores.jsonl")
 
 
-@pytest.fixture(params=ADAPTERS, ids=["none", "cloudflare"])
+ADAPTERS: list[Callable[[], Reranker]] = [NoRerank, _cloudflare_stubbed, _cached]
+
+
+@pytest.fixture(params=ADAPTERS, ids=["none", "cloudflare", "cached"])
 def reranker(request: pytest.FixtureRequest) -> Reranker:
     factory: Callable[[], Reranker] = request.param
     return factory()

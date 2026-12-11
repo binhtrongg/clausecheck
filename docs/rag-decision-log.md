@@ -789,3 +789,39 @@ Trung bình 0,0073 USD/câu khi bật, 0,0026 khi tắt (số "tắt" lấy từ
 - Rerank gửi câu truy vấn (đã che PII khi `pii_masking` bật) tới Cloudflare thêm một lần.
 
 **Nên đo ở pipeline đầy đủ (dev):** `shipping_v2` làm mốc, so với `HYBRID_SEARCH=true`, `RERANK=true`, `RERANKER_PROVIDER=cloudflare`, `SPARSE_TOKENIZER=bigram_folded`; kèm một nhánh chỉ `RERANK=true` để biết BM25 có thêm gì. Tập test chưa chạy.
+
+## Bộ câu hỏi tra cứu tổng hợp và số đo truy hồi (11/12/2026)
+
+**Mục đích.** Tập dev chỉ có 22 câu tình huống và không câu nào nêu số điều, nên không đo được `explicit_article_lookup` và khó thấy khác biệt giữa các cấu hình. Bộ này đo riêng việc **tra đúng điều**. Nó không thay tập dev.
+
+**Cách sinh** (`eval/lookup/`, seed 20261211, 1.093 câu trên 219 điều; chỉ bỏ Điều 157 vì chỉ giao Chính phủ quy định):
+
+| Loại | Kiểu | Số câu |
+|---|---|---|
+| a | hỏi theo số điều / theo khoản | 116 / 103 |
+| b | tiêu đề / cụm khóa (tf-idf trên từ ghép do `pyvi` tách, không dùng LLM) | 219 / 217 |
+| c | diễn đạt lại bằng `deepseek-flash`, tắt reasoning, 2 câu mỗi điều | 438 |
+
+Câu loại c không có số điều hay khoản (có test); 11 câu vẫn chứa nguyên tiêu đề vì viết lại vẫn không tránh được. Câu sinh một lần, lưu ở `paraphrases.jsonl`, nên dựng lại bộ câu hỏi là xác định.
+
+**Rà 30 mẫu loại c** (chọn theo seed): 30/30 điều gốc trả lời được. 4 câu gượng hoặc điều khác cũng trả lời được một phần. **Người rà là Claude, không phải người**; xem `paraphrase_review.jsonl`.
+
+**Thiên lệch.** Câu hỏi sinh từ chính điều luật nên trùng từ vựng với đáp án: a và b thiên lợi cho BM25, b còn dùng đúng từ trong điều. Mẫu câu loại a do cùng người viết regex tra điều soạn ra, nên 1,000 của `explicit` chỉ nói regex khớp các mẫu đó. **Không so số này với tập dev.** 3 cặp câu loại b trùng chữ nhau nhưng khác nhãn (Điều 46/47, 50/87, 187/191), nên mỗi cặp ít nhất một câu không thể đúng ở hạng 1.
+
+**Kết quả** (`eval/reports/lookup-retrieval-20261211T134237Z.md`), recall@5 (nhãn mức điều):
+
+| Cấu hình | a (219) | b (436) | c (438) | tất cả | MRR@10 tất cả |
+|---|---|---|---|---|---|
+| dense | 0,484 | 0,727 | 0,954 | 0,769 | 0,664 |
+| dense+explicit | 1,000 | 0,727 | 0,954 | 0,873 | 0,802 |
+| hybrid | 0,804 | 0,865 | 0,947 | 0,886 | 0,778 |
+| hybrid+explicit | 1,000 | 0,865 | 0,947 | 0,925 | 0,849 |
+| dense+rerank | 0,571 | 0,856 | 0,945 | 0,834 | 0,742 |
+| hybrid+rerank | 0,872 | 0,936 | 0,945 | 0,927 | 0,806 |
+| hybrid bỏ dấu+rerank | 0,895 | 0,940 | 0,943 | 0,932 | 0,808 |
+
+- Phần tăng của hybrid và rerank đến từ a và b. Ở **loại c**, gần cách hỏi tự nhiên nhất, dense có recall@5 và @10 cao nhất; hybrid chỉ hơn ở recall@1 (0,813 so với 0,781).
+- Hỏi theo số điều, dense yếu (recall@5 0,484); `explicit` hoặc BM25 bù được.
+- Khoản được hỏi (103 câu): reranker làm tệ đi khi câu chỉ có số khoản, số điều (dense+rerank @5 0,456, dense 0,534).
+- Độ trễ rerank (2.746 lời gọi thật): p50 548 ms, p95 1.027 ms. 2 lần quá hạn 30 giây ở `hybrid+rerank`, giữ thứ tự cũ.
+- Chi phí cả việc này 0,111 USD (diễn đạt lại 0,029; embed và rerank 0,082).
