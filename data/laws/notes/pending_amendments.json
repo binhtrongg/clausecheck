@@ -10,70 +10,447 @@
       "base_law": "Bộ luật Lao động số 45/2019/QH14 (văn bản hợp nhất 18/VBHN-VPQH, 12/02/2026)",
       "affected_articles": [
         {
-          "article_no": 112,
-          "reason": "nghỉ lễ, tết: báo chí nêu bổ sung 2 ngày nghỉ hưởng lương (27/7 và 24/11)",
+          "article_no": 12,
+          "change_types": [
+            "thay_cum_tu"
+          ],
+          "reason": "Thay cụm từ tại khoản 2: đổi “cơ quan chuyên môn về lao động thuộc Ủy ban nhân dân cấp tỉnh” thành “cơ quan chuyên môn tham mưu, giúp Ủy ban nhân dân cấp tỉnh thực hiện quản lý nhà nước về lao động”",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "điểm b khoản 16 Điều 1"
+          ],
           "verified": false
         },
         {
-          "article_no": 73,
-          "reason": "khoản 4: Hội đồng thương lượng tập thể (theo thuvienphapluat.vn/VASEP)",
-          "verified": false
-        },
-        {
-          "article_no": 151,
-          "reason": "khoản 1: người lao động nước ngoài (theo thuvienphapluat.vn/VASEP)",
-          "verified": false
-        },
-        {
-          "article_no": 202,
-          "reason": "khoản 3: thủ tục đình công, thông báo trước 5 ngày làm việc (theo VASEP)",
+          "article_no": 21,
+          "change_types": [
+            "thay_cum_tu"
+          ],
+          "reason": "Thay cụm từ tại khoản 5: đổi “Bộ Lao động - Thương binh và Xã hội” thành “Bộ Nội vụ”",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "điểm a khoản 16 Điều 1"
+          ],
           "verified": false
         },
         {
           "article_no": 52,
-          "reason": "Mục 5 cho thuê lại lao động: thuộc phạm vi sửa đổi, điều cụ thể chưa xác định",
+          "change_types": [
+            "sua_doi"
+          ],
+          "reason": "Sửa đổi khoản 2: cho thuê lại lao động chỉ do doanh nghiệp đã ký quỹ và thông báo hoạt động thực hiện",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "khoản 1 Điều 1"
+          ],
           "verified": false
         },
         {
           "article_no": 53,
-          "reason": "Mục 5 cho thuê lại lao động: thuộc phạm vi sửa đổi, điều cụ thể chưa xác định",
+          "change_types": [
+            "sua_doi"
+          ],
+          "reason": "Sửa đổi khoản 4: bên thuê lại không được chuyển lao động thuê lại cho người sử dụng lao động khác, không dùng lao động do doanh nghiệp không phải doanh nghiệp cho thuê lại cung cấp",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "khoản 2 Điều 1"
+          ],
           "verified": false
         },
         {
           "article_no": 54,
-          "reason": "Mục 5 cho thuê lại lao động: thuộc phạm vi sửa đổi, điều cụ thể chưa xác định",
-          "verified": false
-        },
-        {
-          "article_no": 55,
-          "reason": "Mục 5 cho thuê lại lao động: thuộc phạm vi sửa đổi, điều cụ thể chưa xác định",
+          "change_types": [
+            "sua_doi"
+          ],
+          "reason": "Sửa đổi cả điều: doanh nghiệp cho thuê lại phải ký quỹ và thông báo hoạt động, chấm dứt hoạt động",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "khoản 3 Điều 1"
+          ],
           "verified": false
         },
         {
           "article_no": 56,
-          "reason": "Mục 5 cho thuê lại lao động: thuộc phạm vi sửa đổi, điều cụ thể chưa xác định",
+          "change_types": [
+            "bo_sung",
+            "thay_cum_tu"
+          ],
+          "reason": "Bổ sung khoản 7: hằng tháng thông báo cho bên thuê lại về việc thực hiện nghĩa vụ đối với người lao động. Thay cụm từ tại khoản 5: đổi “cơ quan chuyên môn về lao động thuộc Ủy ban nhân dân cấp tỉnh” thành “cơ quan chuyên môn tham mưu, giúp Ủy ban nhân dân cấp tỉnh thực hiện quản lý nhà nước về lao động”",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "khoản 4 Điều 1",
+            "điểm b khoản 16 Điều 1"
+          ],
           "verified": false
         },
         {
           "article_no": 57,
-          "reason": "Mục 5 cho thuê lại lao động: thuộc phạm vi sửa đổi, điều cụ thể chưa xác định",
+          "change_types": [
+            "bo_sung"
+          ],
+          "reason": "Bổ sung khoản 7 và 8: bên thuê lại yêu cầu trả đủ lương và báo cáo khi doanh nghiệp cho thuê lại vi phạm",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "khoản 5 Điều 1"
+          ],
           "verified": false
         },
         {
-          "article_no": 58,
-          "reason": "Mục 5 cho thuê lại lao động: thuộc phạm vi sửa đổi, điều cụ thể chưa xác định",
+          "article_no": 60,
+          "change_types": [
+            "thay_cum_tu"
+          ],
+          "reason": "Thay cụm từ tại khoản 2: đổi “cơ quan chuyên môn về lao động thuộc Ủy ban nhân dân cấp tỉnh” thành “cơ quan chuyên môn tham mưu, giúp Ủy ban nhân dân cấp tỉnh thực hiện quản lý nhà nước về lao động”",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "điểm b khoản 16 Điều 1"
+          ],
+          "verified": false
+        },
+        {
+          "article_no": 61,
+          "change_types": [
+            "thay_cum_tu"
+          ],
+          "reason": "Thay cụm từ tại khoản 4: đổi “Bộ Lao động - Thương binh và Xã hội” thành “Bộ Nội vụ”",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "điểm a khoản 16 Điều 1"
+          ],
+          "verified": false
+        },
+        {
+          "article_no": 73,
+          "change_types": [
+            "sua_doi"
+          ],
+          "reason": "Sửa đổi khoản 4: Bộ trưởng Bộ Nội vụ quy định về Hội đồng thương lượng tập thể",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "khoản 6 Điều 1"
+          ],
+          "verified": false
+        },
+        {
+          "article_no": 76,
+          "change_types": [
+            "thay_cum_tu"
+          ],
+          "reason": "Thay cụm từ tại khoản 5: đổi “cơ quan chuyên môn về lao động thuộc Ủy ban nhân dân cấp tỉnh” thành “cơ quan chuyên môn tham mưu, giúp Ủy ban nhân dân cấp tỉnh thực hiện quản lý nhà nước về lao động”",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "điểm b khoản 16 Điều 1"
+          ],
+          "verified": false
+        },
+        {
+          "article_no": 77,
+          "change_types": [
+            "thay_cum_tu"
+          ],
+          "reason": "Thay cụm từ: đổi “cơ quan chuyên môn về lao động thuộc Ủy ban nhân dân cấp tỉnh” thành “cơ quan chuyên môn tham mưu, giúp Ủy ban nhân dân cấp tỉnh thực hiện quản lý nhà nước về lao động”",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "điểm b khoản 16 Điều 1"
+          ],
+          "verified": false
+        },
+        {
+          "article_no": 92,
+          "change_types": [
+            "sua_doi",
+            "bai_bo"
+          ],
+          "reason": "Sửa đổi khoản 2: Thủ tướng Chính phủ thành lập Hội đồng tiền lương quốc gia. Bãi bỏ khoản 3",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "khoản 7 Điều 1",
+            "điểm đ khoản 16 Điều 1"
+          ],
+          "verified": false
+        },
+        {
+          "article_no": 107,
+          "change_types": [
+            "thay_cum_tu"
+          ],
+          "reason": "Thay cụm từ tại khoản 4: đổi “cơ quan chuyên môn về lao động thuộc Ủy ban nhân dân cấp tỉnh” thành “cơ quan chuyên môn tham mưu, giúp Ủy ban nhân dân cấp tỉnh thực hiện quản lý nhà nước về lao động”",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "điểm b khoản 16 Điều 1"
+          ],
+          "verified": false
+        },
+        {
+          "article_no": 112,
+          "change_types": [
+            "bo_sung",
+            "sua_doi"
+          ],
+          "reason": "Bổ sung điểm g, h khoản 1: thêm ngày 27/7 và ngày 24/11, mỗi ngày 01 ngày nghỉ hưởng nguyên lương, tổng số ngày nghỉ lễ, tết tăng từ 11 lên 13 ngày. Sửa đổi khoản 3: Thủ tướng Chính phủ quyết định ngày nghỉ cụ thể; trước ngày 30/9 hằng năm Bộ trưởng Bộ Nội vụ thông báo lịch nghỉ lễ, tết của năm sau",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "khoản 8 Điều 1"
+          ],
+          "verified": false
+        },
+        {
+          "article_no": 116,
+          "change_types": [
+            "thay_cum_tu"
+          ],
+          "reason": "Thay cụm từ: đổi “Bộ Lao động - Thương binh và Xã hội” thành “Bộ Nội vụ”; “đường thủy, đường hàng không” thành “đường thủy nội địa, hàng hải, hàng không”",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "điểm a khoản 16 Điều 1",
+            "điểm c khoản 16 Điều 1"
+          ],
+          "verified": false
+        },
+        {
+          "article_no": 119,
+          "change_types": [
+            "sua_doi",
+            "thay_cum_tu"
+          ],
+          "reason": "Sửa đổi khoản 5: ủy quyền đăng ký nội quy lao động cho Chủ tịch Ủy ban nhân dân cấp xã. Thay cụm từ tại khoản 1, 3, 4: đổi “cơ quan chuyên môn về lao động thuộc Ủy ban nhân dân cấp tỉnh” thành “cơ quan chuyên môn tham mưu, giúp Ủy ban nhân dân cấp tỉnh thực hiện quản lý nhà nước về lao động”",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "khoản 9 Điều 1",
+            "điểm b khoản 16 Điều 1"
+          ],
+          "verified": false
+        },
+        {
+          "article_no": 133,
+          "change_types": [
+            "sua_doi"
+          ],
+          "reason": "Sửa đổi khoản 1: Thủ tướng Chính phủ phê duyệt Chương trình quốc gia về an toàn, vệ sinh lao động",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "khoản 10 Điều 1"
+          ],
+          "verified": false
+        },
+        {
+          "article_no": 142,
+          "change_types": [
+            "thay_cum_tu"
+          ],
+          "reason": "Thay cụm từ tại khoản 1: đổi “Bộ Lao động - Thương binh và Xã hội” thành “Bộ Nội vụ”",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "điểm a khoản 16 Điều 1"
+          ],
+          "verified": false
+        },
+        {
+          "article_no": 143,
+          "change_types": [
+            "thay_cum_tu"
+          ],
+          "reason": "Thay cụm từ tại khoản 3: đổi “Bộ Lao động - Thương binh và Xã hội” thành “Bộ Nội vụ”",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "điểm a khoản 16 Điều 1"
+          ],
+          "verified": false
+        },
+        {
+          "article_no": 145,
+          "change_types": [
+            "thay_cum_tu"
+          ],
+          "reason": "Thay cụm từ tại khoản 4: đổi “Bộ Lao động - Thương binh và Xã hội” thành “Bộ Nội vụ”. Tại khoản 3: đổi “cơ quan chuyên môn về lao động thuộc Ủy ban nhân dân cấp tỉnh” thành “cơ quan chuyên môn tham mưu, giúp Ủy ban nhân dân cấp tỉnh thực hiện quản lý nhà nước về lao động”",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "điểm a khoản 16 Điều 1",
+            "điểm b khoản 16 Điều 1"
+          ],
+          "verified": false
+        },
+        {
+          "article_no": 146,
+          "change_types": [
+            "thay_cum_tu"
+          ],
+          "reason": "Thay cụm từ tại khoản 2: đổi “Bộ Lao động - Thương binh và Xã hội” thành “Bộ Nội vụ”",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "điểm a khoản 16 Điều 1"
+          ],
+          "verified": false
+        },
+        {
+          "article_no": 147,
+          "change_types": [
+            "thay_cum_tu"
+          ],
+          "reason": "Thay cụm từ tại khoản 3: đổi “Bộ Lao động - Thương binh và Xã hội” thành “Bộ Nội vụ”",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "điểm a khoản 16 Điều 1"
+          ],
+          "verified": false
+        },
+        {
+          "article_no": 151,
+          "change_types": [
+            "sua_doi"
+          ],
+          "reason": "Sửa đổi điểm b và d khoản 1: điều kiện của người lao động nước ngoài (trình độ, sức khỏe, giấy phép lao động)",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "khoản 11 Điều 1"
+          ],
+          "verified": false
+        },
+        {
+          "article_no": 160,
+          "change_types": [
+            "thay_cum_tu"
+          ],
+          "reason": "Thay cụm từ tại khoản 2: đổi “Bộ Lao động - Thương binh và Xã hội” thành “Bộ Nội vụ”",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "điểm a khoản 16 Điều 1"
+          ],
+          "verified": false
+        },
+        {
+          "article_no": 177,
+          "change_types": [
+            "thay_cum_tu"
+          ],
+          "reason": "Thay cụm từ tại khoản 3: đổi “cơ quan chuyên môn về lao động thuộc Ủy ban nhân dân cấp tỉnh” thành “cơ quan chuyên môn tham mưu, giúp Ủy ban nhân dân cấp tỉnh thực hiện quản lý nhà nước về lao động”",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "điểm b khoản 16 Điều 1"
+          ],
+          "verified": false
+        },
+        {
+          "article_no": 181,
+          "change_types": [
+            "thay_cum_tu"
+          ],
+          "reason": "Thay cụm từ tại khoản 2: đổi “Bộ Lao động - Thương binh và Xã hội” thành “Bộ Nội vụ”. Tại khoản 3: “cơ quan chuyên môn về lao động thuộc Ủy ban nhân dân” thành “cơ quan chuyên môn tham mưu, giúp Ủy ban nhân dân thực hiện quản lý nhà nước về lao động”",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "điểm a khoản 16 Điều 1",
+            "điểm b khoản 16 Điều 1"
+          ],
+          "verified": false
+        },
+        {
+          "article_no": 185,
+          "change_types": [
+            "thay_cum_tu"
+          ],
+          "reason": "Thay cụm từ tại điểm a khoản 2 và điểm b khoản 3: đổi “cơ quan chuyên môn về lao động thuộc Ủy ban nhân dân cấp tỉnh” thành “cơ quan chuyên môn tham mưu, giúp Ủy ban nhân dân cấp tỉnh thực hiện quản lý nhà nước về lao động”",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "điểm b khoản 16 Điều 1"
+          ],
+          "verified": false
+        },
+        {
+          "article_no": 202,
+          "change_types": [
+            "sua_doi"
+          ],
+          "reason": "Sửa đổi khoản 3: ít nhất 05 ngày làm việc trước khi đình công phải gửi quyết định cho người sử dụng lao động, Ủy ban nhân dân cấp xã và cơ quan chuyên môn",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "khoản 12 Điều 1"
+          ],
+          "verified": false
+        },
+        {
+          "article_no": 205,
+          "change_types": [
+            "sua_doi"
+          ],
+          "reason": "Sửa đổi khoản 3: Ủy ban nhân dân cấp xã nơi làm việc dự kiến đóng cửa",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "khoản 13 Điều 1"
+          ],
+          "verified": false
+        },
+        {
+          "article_no": 211,
+          "change_types": [
+            "sua_doi"
+          ],
+          "reason": "Sửa đổi cả điều: xử lý đình công không đúng trình tự, thủ tục",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "khoản 14 Điều 1"
+          ],
+          "verified": false
+        },
+        {
+          "article_no": 213,
+          "change_types": [
+            "thay_cum_tu"
+          ],
+          "reason": "Thay cụm từ tại khoản 2 và 3: đổi “Bộ Lao động - Thương binh và Xã hội” thành “Bộ Nội vụ”",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "điểm a khoản 16 Điều 1"
+          ],
+          "verified": false
+        },
+        {
+          "article_no": 214,
+          "change_types": [
+            "sua_doi"
+          ],
+          "reason": "Sửa đổi cả điều: thanh tra, kiểm tra việc thực hiện pháp luật về lao động",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "khoản 15 Điều 1"
+          ],
+          "verified": false
+        },
+        {
+          "article_no": 215,
+          "change_types": [
+            "bai_bo"
+          ],
+          "reason": "Bãi bỏ cả điều",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "điểm đ khoản 16 Điều 1"
+          ],
+          "verified": false
+        },
+        {
+          "article_no": 216,
+          "change_types": [
+            "bai_bo"
+          ],
+          "reason": "Bãi bỏ cả điều",
+          "effective_date": "2027-03-01",
+          "law_refs": [
+            "điểm đ khoản 16 Điều 1"
+          ],
           "verified": false
         }
       ],
-      "summary": "Theo báo chí: thêm 2 ngày nghỉ lễ hưởng lương, từ 01/03/2027 có 13 ngày nghỉ lễ, Tết mỗi năm; sửa quy định cho thuê lại lao động (doanh nghiệp đã hoạt động trước 01/03/2027 không phải thông báo lại; chuyển sang yêu cầu ký quỹ và thông báo).",
+      "summary": "Từ 01/03/2027 có 13 ngày nghỉ lễ, tết mỗi năm (thêm 27/7 và 24/11). Cho thuê lại lao động chuyển từ giấy phép sang ký quỹ và thông báo. Sửa quy định về thương lượng tập thể, tiền lương, nội quy, an toàn lao động, lao động nước ngoài, đình công, thanh tra; đổi tên một số cơ quan.",
       "sources": [
-        "https://thuvienphapluat.vn/phap-luat-doanh-nghiep/bai-viet/luat-sua-doi-bo-luat-lao-dong-2026-va-diem-moi-luat-so-522026qh16-51343.html",
-        "https://luatvietnam.vn/lao-dong/luat-so-52-2026-qh16-sua-doi-bo-luat-lao-dong-luat-luu-tru-luat-binh-dang-gioi-luat-chu-thap-do-luat-viec-lam-459088-d1.html",
-        "https://vasep.com.vn/van-ban/quoc-hoi/luat-52-2026-qh16-sua-doi-bo-sung-mot-so-dieu-cua-bo-luat-lao-dong-luat-luu-tru-luat-binh-dang-gioi-luat-hoat-dong-chu-thap-do-va-luat-viec-lam-3722.html",
-        "https://www.justepslegal.com/luat-sua-doi-bo-luat-lao-dong-2026-ngay-nghi-le-cho-thue-lai-lao-dong"
+        "https://cdn.thuvienphapluat.vn/uploads/tvpldatanew/hoi-dap-phap-luat/chaunhattan/2026-12-04/Luat-52-2026-QH16.pdf",
+        "https://www.vietnamplus.vn/quoc-hoi-chinh-thuc-bo-sung-2-ngay-nghi-le-tet-huong-nguyen-luong-post1149825.vnp"
       ],
-      "verification_status": "CHƯA XÁC MINH: chưa có bản văn chính thức (Công báo, Cổng Quốc hội) để đối chiếu Điều 1. Số hiệu và ngày thông qua khớp giữa các nguồn thứ cấp. [kiểm tra] trước khi dùng cho câu trả lời đã xác nhận.",
-      "checked_on": "2026-12-08"
+      "verification_status": "Đã đọc bản scan có chữ ký (thuvienphapluat.vn đăng lại), Điều 1 và Điều 6. Chưa đối chiếu Công báo.",
+      "checked_on": "2026-12-11",
+      "other_changes": [
+        "Đổi tên Chương XVI “THANH TRA LAO ĐỘNG” thành “THANH TRA, KIỂM TRA” (điểm d khoản 16 Điều 1); không gắn vào điều nào."
+      ],
+      "note": "chưa đối chiếu Công báo"
     }
   ]
 }
