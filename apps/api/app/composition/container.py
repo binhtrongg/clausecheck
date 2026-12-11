@@ -7,9 +7,10 @@ from adapters.providers.usage import Caps, UsageMeter
 from adapters.queue_event_sink import QueueEventSink
 from adapters.system_clock import SystemClock
 from agent.answer import AnswerPipeline
-from app.composition.ai import RetrievalParts, build_pipeline, build_sparse_index
+from app.composition.ai import build_pipeline
 from app.composition.auth import build_identity_provider
 from app.composition.guard import build_input_guard
+from app.composition.retrieval import RetrievalParts, build_sparse_index
 from app.composition.storage import (
     Repositories,
     build_file_store,
@@ -85,7 +86,7 @@ def build_container(
         embedder, vector_store, catalog, collection=collection, law_id=settings.law_id
     )
     reranker = build_reranker(settings, meter)
-    sparse_index = build_sparse_index(settings)
+    sparse_index = build_sparse_index(settings, catalog)
     parts = RetrievalParts(dense, sparse_index, catalog, reranker)
     return Container(
         embedder=embedder,

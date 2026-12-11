@@ -123,6 +123,10 @@ def git_commit() -> str:
     return git("rev-parse", "--short", "HEAD").strip() + dirty
 
 
+def _mode(settings: Settings) -> str:
+    return "hybrid" if settings.hybrid_search else settings.retrieval_mode
+
+
 def _config(container: Container, settings: Settings) -> RunConfig:
     return RunConfig(
         embedder_provider=settings.embedder_provider,
@@ -130,17 +134,14 @@ def _config(container: Container, settings: Settings) -> RunConfig:
         embedder_dim=container.embedder.dim,
         generator_provider=settings.generator_provider,
         generator_model=container.llm.model_id,
-        reranker=container.reranker.model_id,
-        rerank_candidates=(
-            settings.rerank_candidates if settings.reranker_provider != "none" else None
-        ),
+        reranker=container.reranker.model_id if settings.rerank else "none",
+        rerank_candidates=settings.rerank_candidates if settings.rerank else None,
+        explicit_article_lookup=settings.explicit_article_lookup,
         vector_store=settings.vector_store,
         top_k=settings.top_k,
-        retrieval_mode=settings.retrieval_mode,
-        sparse_tokenizer=(
-            settings.sparse_tokenizer if settings.retrieval_mode != "dense" else None
-        ),
-        rrf_k=settings.rrf_k if settings.retrieval_mode == "hybrid" else None,
+        retrieval_mode=_mode(settings),
+        sparse_tokenizer=settings.sparse_tokenizer if _mode(settings) != "dense" else None,
+        rrf_k=settings.rrf_k if settings.hybrid_search else None,
         rewrite_mode=settings.rewrite_mode,
         rewrite_prompt_version=(REWRITE_PROMPT_VERSION if settings.rewrite_mode != "off" else None),
         chunking="article, long articles split by clause",
@@ -216,8 +217,8 @@ def main() -> None:
     kind = "retrieval" if args.retrieval_only else "answers"
     if settings.rewrite_mode != "off":
         kind = f"{kind}-{settings.rewrite_mode}"
-    if settings.retrieval_mode != "dense":
-        kind = f"{kind}-{settings.retrieval_mode}-{settings.sparse_tokenizer}"
+    if _mode(settings) != "dense":
+        kind = f"{kind}-{_mode(settings)}-{settings.sparse_tokenizer}"
     path = EVAL_DIR / "reports" / f"dev-{kind}-{report.started_at:%Y%m%dT%H%M%SZ}.json"
     path.write_text(report.model_dump_json(indent=2) + "\n", encoding="utf-8")
     for score in report.summary:

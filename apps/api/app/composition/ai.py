@@ -1,10 +1,7 @@
 """Retrieval, the search agent and the answer pipeline."""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
 
-from adapters.bm25 import BM25Index, syllables
-from adapters.fakes.sparse_index import InMemorySparseIndex
 from agent.agentic import AgenticSearch, PromptExtras, SearchStrategy
 from agent.amendments import PendingAmendments, load_pending
 from agent.answer import AnswerPipeline
@@ -18,48 +15,13 @@ from agent.prompts import SYSTEM_PROMPT
 from agent.rewrite import QueryRewriter
 from agent.tools import GetArticleTool, ReadArticlesTool, SearchLawTool, Tool
 from agent.xref import CrossReferences
+from app.composition.retrieval import RetrievalParts, build_retriever
 from app.config import Settings
 from ports.clock import Clock
 from ports.llm_client import ToolLLMClient
-from ports.reranker import Reranker
-from ports.sparse_index import SparseIndex
 from retrieval.catalog import ChunkCatalog, load_refs
-from retrieval.hybrid import HybridRetriever, SparseRetriever
-from retrieval.rerank import RerankingRetriever
-from retrieval.search import DenseRetriever, Retriever
+from retrieval.search import Retriever
 from retrieval.xref import reference_graph
-
-
-def build_sparse_index(settings: Settings) -> SparseIndex:
-    if settings.retrieval_mode == "dense":
-        return InMemorySparseIndex()
-    if settings.sparse_tokenizer == "syllable":
-        return BM25Index(syllables)
-    # Imported here on purpose: pyvi is not installed in the production image.
-    from adapters.pyvi_words import words
-
-    return BM25Index(words)
-
-
-def _retriever(
-    settings: Settings,
-    dense: DenseRetriever,
-    index: SparseIndex,
-    catalog: ChunkCatalog,
-    reranker: Reranker,
-) -> Retriever:
-    if settings.reranker_provider != "none":
-        if settings.retrieval_mode != "dense":
-            raise ValueError("the reranker is only wired to dense retrieval")
-        return RerankingRetriever(dense, reranker, candidates=settings.rerank_candidates)
-    if settings.retrieval_mode == "dense":
-        return dense
-    sparse = SparseRetriever(index, catalog, law_id=settings.law_id)
-    if settings.retrieval_mode == "sparse":
-        return sparse
-    return HybridRetriever(
-        dense, sparse, candidates=settings.hybrid_candidates, rrf_k=settings.rrf_k
-    )
 
 
 def _check_agent_flags(settings: Settings) -> None:
@@ -82,9 +44,8 @@ def _check_agent_flags(settings: Settings) -> None:
             raise ValueError(f"{flag} needs agentic search without the planner")
     if not (settings.agentic or settings.planner):
         return
-    plain = settings.retrieval_mode == "dense" and settings.reranker_provider == "none"
-    if not plain or settings.rewrite_mode != "off":
-        raise ValueError("agentic search only runs on plain dense retrieval, without rewriting")
+    if settings.retrieval_mode != "dense" or settings.rewrite_mode != "off":
+        raise ValueError("agentic search runs on dense or hybrid retrieval, without rewriting")
 
 
 def _tool_loop(
@@ -187,14 +148,6 @@ def build_agent(
     )
 
 
-@dataclass(frozen=True)
-class RetrievalParts:
-    dense: DenseRetriever
-    sparse_index: SparseIndex
-    catalog: ChunkCatalog
-    reranker: Reranker
-
-
 def _answer_prompt(settings: Settings) -> str:
     addenda = [PERSONA_DAM] if settings.persona_dam else []
     if settings.calc_tools and settings.calc_assumptions:
@@ -211,12 +164,13 @@ def build_pipeline(
     rewriter = None
     if settings.rewrite_mode != "off":
         rewriter = QueryRewriter(llm, settings.rewrite_mode, settings.rewrite_cache_dir)
+    retriever = build_retriever(settings, parts)
     return AnswerPipeline(
-        _retriever(settings, parts.dense, parts.sparse_index, parts.catalog, parts.reranker),
+        retriever,
         llm,
         top_k=settings.top_k,
         rewriter=rewriter,
-        agent=build_agent(settings, llm, parts.dense, parts.catalog),
+        agent=build_agent(settings, llm, retriever, parts.catalog),
         amendments=amendments,
         stream=settings.streaming,
         system_prompt=_answer_prompt(settings),

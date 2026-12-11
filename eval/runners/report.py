@@ -16,6 +16,7 @@ class RunConfig(BaseModel):
     generator_model: str
     reranker: str
     rerank_candidates: int | None = None  # absent in the first reports
+    explicit_article_lookup: bool = False
     judge: str | None = None
     vector_store: str
     top_k: int

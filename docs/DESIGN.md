@@ -227,9 +227,9 @@ Quy trình chọn (khoảng một ngày):
 
 | Thử nghiệm | Kết quả | Cờ và mặc định | Quyết định |
 |---|---|---|---|
-| Rerank `bge-reranker-base` | recall@5 0,580, @10 0,674 | `reranker_provider=none` | Không giúp, tắt |
+| Rerank `bge-reranker-base` | recall@5 0,580, @10 0,674 | `rerank=false` | Không giúp, tắt. Đo lại 11/12/2026 ở nhật ký |
 | Viết lại câu hỏi (`rewrite-v1`) | recall@5 0,633 / 0,625 | `rewrite_mode=off` | Giúp nhẹ, chưa đủ ý nghĩa, tắt. `rewrite-v2` chưa đo |
-| BM25, hybrid RRF | hybrid recall@5 0,617 (âm tiết), 0,580 (từ); BM25 một mình thấp hơn | `retrieval_mode=dense`, `sparse_tokenizer` | Không giúp, giữ dense |
+| BM25, hybrid RRF | hybrid recall@5 0,617 (âm tiết), 0,580 (từ); BM25 một mình thấp hơn | `hybrid_search=false`, `sparse_tokenizer` | Không giúp, giữ dense. Đo lại 11/12/2026 ở nhật ký |
 | Kéo điều được dẫn chiếu | +0,03 so với dense lấy cùng số điều | chưa có cờ, mới đo offline | Tắt |
 | Agentic search (`plan-v1`) | recall cả ngữ cảnh 0,883 so với 0,674 của dense cùng số điều; điểm mềm 0,79 so với 0,68 (21 câu, dense top 5: 0,60); USD/1000 câu 2,83 so với 1,30 và giây trung vị 8,9 so với 5,1 (dense top 5). Số lạc quan, xem mục 12.1 | `agentic` (mặc định tắt) | **Bật trong `shipping`** (với `plan-v0`) |
 | Ablation prompt planner | bảng ablation bên dưới | `agent_prompt_version=plan-v0`, `agent_max_tool_calls=3` | Chốt `plan-v0` trần 3 |
@@ -304,6 +304,7 @@ agentic, calc_tools, pending_amendments      mặc định off; shipping: on
 planner, planner_supplement                  off
 input_guard, pii_masking, streaming          mặc định on
 auto_title                                   mặc định off; shipping: on
+hybrid_search, rerank, explicit_article_lookup     off (chỉ bật qua env)
 retrieval_mode, reranker_provider, rewrite_mode    dense, none, off
 tool_step_reasoning                          default | none | low
 chưa xây: output_guard, web_fallback, subagent_research

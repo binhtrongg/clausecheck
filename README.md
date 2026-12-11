@@ -131,6 +131,7 @@ Các số dưới đây đo trên dev. Nhãn dev chưa được duyệt và mẫ
 | Oracle context | soft score 0.90 so với 0.63 của dense | 17 câu; là cận trên, chỉ để chẩn đoán | cho thấy retrieval là nút thắt |
 | Rerank `bge-reranker-base` | recall@5 0.580, dense 0.595; recall@10 0.674, dense 0.640 | 22 câu hỏi gốc, chưa thử trên query do agent sinh | đã thử, chưa bật |
 | Hybrid search (BM25 + RRF) | recall@5 0.617 (âm tiết), 0.580 (từ), dense 0.595 | như trên | đã thử, chưa bật |
+| Hybrid (BM25 bigram + RRF), rerank, tra `Điều N`: ba cờ riêng (đo 11/12/2026) | recall@5 dense 0.595; hybrid 0.617; dense+rerank và hybrid+rerank 0.636; hybrid bỏ dấu+rerank 0.644. Tra `Điều N`: chưa đo được (dev không có câu nêu số điều) | 22 câu hỏi gốc, chênh lệch cỡ một câu; chưa thử trên query do agent sinh | đã thêm, chưa bật mặc định |
 | Query rewrite `rewrite-v1` | recall@5 0.633 và 0.625 (hai biến thể), dense 0.595 | chỉ đo retrieval; `rewrite-v2` chưa đo | đã thử, chưa bật |
 | Planner một lượt | soft score 0.759, `behavior_ok` 27/28, 2.17 USD/1000 câu; agentic loop: 0.868, 28/28, 3.81 | 28 câu, một lượt; planner không gọi tool tính toán ở 6 câu nhóm B | đã thử, chưa bật |
 | Tắt reasoning ở bước chọn tool | `behavior_ok` 26/28 so với 28/28; chữ đầu tiên p50 7.6 so với 9.7 giây | 28 câu, một lượt | đã thử, chưa bật |

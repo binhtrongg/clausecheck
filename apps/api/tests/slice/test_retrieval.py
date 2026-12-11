@@ -24,7 +24,7 @@ class _PreferText:
 async def test_reranking_reorders_dense_candidates_without_losing_chunks() -> None:
     dense = (await build_pipeline([])).retriever
     assert isinstance(dense, DenseRetriever)
-    reranking = RerankingRetriever(dense, _PreferText("hai"), candidates=2)
+    reranking = RerankingRetriever(dense, _PreferText("hai"), candidates=2, timeout_s=5)
     found = await reranking.search("một-hai", top_k=2)
     assert [a.article_no for a in found] == [2, 1]
     assert {c.text for c in found[1].chunks} == {"một-một", "một-hai"}

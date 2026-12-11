@@ -1,7 +1,7 @@
 from adapters.bm25 import BM25Index, syllables
 from adapters.pyvi_words import words
 from retrieval.catalog import ChunkCatalog, LawChunk
-from retrieval.hybrid import SparseRetriever, rrf
+from retrieval.hybrid import SparseRetriever, law_documents, rrf
 
 
 def test_syllables_normalize_unicode_and_case() -> None:
@@ -44,5 +44,7 @@ async def test_sparse_retriever_only_indexes_the_requested_law() -> None:
         )
         for number, law in enumerate(("mine", "other"), start=1)
     ]
-    retriever = SparseRetriever(BM25Index(syllables), ChunkCatalog(chunks), law_id="mine")
+    catalog = ChunkCatalog(chunks)
+    index = BM25Index(syllables, law_documents(catalog, "mine"))
+    retriever = SparseRetriever(index, catalog, law_id="mine")
     assert [a.article_no for a in await retriever.search("lương", 5)] == [1]

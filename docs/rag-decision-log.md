@@ -745,3 +745,47 @@ Trung bình 0,0073 USD/câu khi bật, 0,0026 khi tắt (số "tắt" lấy từ
 `pending_amendments.json` được viết lại theo bản scan có chữ ký của Luật 52/2026/QH16 (chưa đối chiếu Công báo): từ 11 điều thành 35, bỏ Điều 55 và 58 (không bị sửa), Điều 112 ghi rõ 11 lên 13 ngày. Thêm trường tùy chọn `change_types`, `effective_date`, `law_refs`; prompt và cách dựng ghi chú không đổi.
 
 **Dữ liệu đổi sau mốc đo.** Các số của `shipping` đã công bố được đo với dữ liệu cũ và tái lập bằng tag `eval-frozen-244750e`, không phải bằng main. Thay đổi ảnh hưởng trực tiếp nhóm D (ghi chú nay có nội dung mà q213, q215 bị chấm thiếu), và có thể ảnh hưởng nhóm khác vì nhiều điều hơn được gắn ghi chú. **Chưa đo lại.** Tập test không được dùng để chỉnh.
+
+## Cờ `hybrid_search`, `rerank`, `explicit_article_lookup` (11/12/2026)
+
+**Đã thêm, chưa bật.** Không profile nào đặt ba cờ này. Khi tắt, retriever chính là `DenseRetriever` như trước (có test); đã so một lần giữa `main` và nhánh này bằng model giả: prompt, tool schema, event và thứ hạng của `default`, `shipping`, `shipping_v2` giống từng byte.
+
+### Thiết kế
+
+- **Hybrid:** BM25 (k1=1,2, b=0,75) trong bộ nhớ, dựng lúc khởi động từ cùng file chunk, không đụng Qdrant. Token: âm tiết (NFC, chữ thường, giữ dấu và số) cộng bigram âm tiết; biến thể `bigram_folded` thêm bản bỏ dấu, có đánh dấu riêng. RRF (k=60) trên thứ hạng điều, mỗi nhánh 50 điều.
+- **Rerank:** Workers AI hiện chỉ có một reranker, `@cf/baai/bge-reranker-base` (xem trang model và `ai/models/search`, ngày 11/12/2026). Xếp lại 20 điều ứng viên của dense hoặc hybrid, điểm điều là điểm chunk tốt nhất. Quá 5 giây hoặc lỗi nhà cung cấp thì giữ thứ tự trước rerank; chạm trần chi phí thì vẫn dừng.
+- **Tra điều nêu rõ:** regex “Điều N” / “khoản M”. Bỏ qua số của hợp đồng, nội quy, nghị định, luật khác, và Bộ luật Lao động trước 2019. Chỉ nhận số có trong kho, tối đa 3, thêm vào đầu và không thay kết quả khác.
+- **Thay đổi hành vi cấu hình cũ:** `retrieval_mode=hybrid` đổi thành `hybrid_search=true`; `reranker_provider=cloudflare` giờ chỉ chọn adapter, phải có `rerank=true`; `rerank_candidates` mặc định 50 thành 20; tokenizer mặc định `syllable` thành `bigram`.
+- Agentic trước đây từ chối mọi retriever khác dense; giờ nhận ba cờ này. Code trong `agent/` không đổi.
+
+### Đo truy hồi
+
+28 câu dev (22 câu có điều nhãn), câu hỏi gốc, không sinh câu trả lời. Commit đo `5d852b2`, bảng đầy đủ: `eval/reports/dev-retrieval-flags-20261211T122509Z.md`. 0,0068 USD, 640 neurons.
+
+| Cấu hình | @1 | @3 | @5 | @10 | core@5 | MRR@10 |
+|---|---|---|---|---|---|---|
+| dense | 0,398 | 0,542 | 0,595 | 0,640 | 0,644 | 0,763 |
+| dense+explicit | 0,398 | 0,542 | 0,595 | 0,640 | 0,644 | 0,763 |
+| hybrid | 0,348 | 0,572 | 0,617 | 0,678 | 0,652 | 0,720 |
+| hybrid+explicit | 0,348 | 0,572 | 0,617 | 0,678 | 0,652 | 0,720 |
+| hybrid+rerank | 0,379 | 0,572 | 0,636 | 0,697 | 0,689 | 0,750 |
+| hybrid+rerank+explicit | 0,379 | 0,572 | 0,636 | 0,697 | 0,689 | 0,750 |
+| dense+rerank | 0,356 | 0,527 | 0,636 | 0,697 | 0,689 | 0,724 |
+| hybrid(âm tiết, không bigram) | 0,265 | 0,489 | 0,617 | 0,640 | 0,652 | 0,604 |
+| hybrid(bỏ dấu) | 0,364 | 0,572 | 0,625 | 0,686 | 0,659 | 0,761 |
+| hybrid(bỏ dấu)+rerank | 0,379 | 0,572 | 0,644 | 0,705 | 0,697 | 0,759 |
+
+- Các cấu hình có BM25 (bigram) hoặc rerank đều tăng recall@5 và @10; @3 cũng tăng, trừ `dense+rerank`. Đổi lại **recall@1 và MRR đều giảm** so với dense. BM25 âm tiết không bigram thì @3 giảm và @10 không đổi.
+- q021 (về trễ nhưng không đăng ký tăng ca) tệ đi ở @5 trong mọi cấu hình hybrid và rerank: Điều 107 rơi khỏi top 5. q201 và q207 tụt hạng 1 khi rerank.
+- Dev không có câu nào nêu số điều nên `explicit_article_lookup` **chưa đo được tác dụng**; chỉ có test.
+- Độ trễ (p50 / p95): rerank thêm khoảng 0,6 đến 0,7 giây / 1,2 đến 1,7 giây mỗi lần tìm; BM25 vài ms; embed câu hỏi 336 / 582 ms. Không lần rerank nào phải fallback.
+
+### Rủi ro và việc chưa làm
+
+- 22 câu: chênh 0,04 recall@5 tương đương chưa tới một câu. Chọn cấu hình tốt nhất trong 10 trên cùng tập này sẽ lạc quan. Nhãn dev chưa được duyệt hết.
+- Chưa đo trên truy vấn do agent sinh, cũng chưa đo câu trả lời. Agent tìm tới 4 lần mỗi câu nên độ trễ rerank cộng dồn.
+- Rerank thêm chunk vào ngữ cảnh nên có thể tăng token input.
+- Rerank bị hủy vì timeout thì lời gọi đó không được ghi vào ledger dù nhà cung cấp có thể vẫn tính.
+- Rerank gửi câu truy vấn (đã che PII khi `pii_masking` bật) tới Cloudflare thêm một lần.
+
+**Nên đo ở pipeline đầy đủ (dev):** `shipping_v2` làm mốc, so với `HYBRID_SEARCH=true`, `RERANK=true`, `RERANKER_PROVIDER=cloudflare`, `SPARSE_TOKENIZER=bigram_folded`; kèm một nhánh chỉ `RERANK=true` để biết BM25 có thêm gì. Tập test chưa chạy.
