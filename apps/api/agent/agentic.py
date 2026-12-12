@@ -13,7 +13,7 @@ from agent.context import SearchContext
 from agent.followup import planner_input
 from agent.graph import NO_REFERENCES, References, SearchLimits, SearchState, build_search_graph
 from agent.no_search import NO_SEARCH_INTENT, OFFTOPIC_ADDENDUM, is_pure_courtesy
-from agent.persona import with_addenda
+from agent.persona import ARTICLE_HINT_ADDENDUM, with_addenda
 from agent.planner_prompt import PlanPromptVersion, plan_prompt
 from agent.progress import Expanded, Progress
 from agent.search_run import SearchRun
@@ -64,6 +64,7 @@ class PromptExtras:
     persona: str | None = None
     offtopic_skip: bool = False
     followup_context: bool = False
+    article_hint: bool = False
 
 
 def merge_articles(results: Sequence[Sequence[RetrievedArticle]]) -> list[RetrievedArticle]:
@@ -224,6 +225,8 @@ class AgenticSearch:
             addenda.append(OFFTOPIC_ADDENDUM)
         if self.references.links is not None:
             addenda.append(READ_ADDENDUM.format(max_calls=self.limits.max_read_calls))
+        if self.extras.article_hint:
+            addenda.append(ARTICLE_HINT_ADDENDUM)
         return with_addenda(prompt, *addenda)
 
     async def _drive(

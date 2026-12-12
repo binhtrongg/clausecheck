@@ -45,6 +45,7 @@ FROZEN_FLAGS: dict[str, bool | str] = {
     "persona_dam": False,
     "offtopic_skip": False,
     "followup_context": False,
+    "user_article_hint": False,
 }
 # Settings the shipping profile gained after the freeze that change nothing the model is asked
 # when it answers. The profile may differ from the frozen one in these; a measurement must

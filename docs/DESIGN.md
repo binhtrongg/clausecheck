@@ -305,6 +305,7 @@ planner, planner_supplement                  off
 input_guard, pii_masking, streaming          mặc định on
 auto_title                                   mặc định off; shipping: on
 hybrid_search, rerank, explicit_article_lookup     off (chỉ bật qua env)
+user_article_hint                            off (chưa thử với model thật)
 retrieval_mode, reranker_provider, rewrite_mode    dense, none, off
 tool_step_reasoning                          default | none | low
 chưa xây: output_guard, web_fallback, subagent_research

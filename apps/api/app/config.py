@@ -237,6 +237,10 @@ class Settings(RetrievalSettings):
     offtopic_skip: bool = False
     # Tells the planner what the previous turn was about. Needs `agentic` without `planner`.
     followup_context: bool = False
+    # Tells the planner to read an article of the labour code that the user names, and not to
+    # for an article of a contract or another document. Needs `agentic` without `planner`.
+    # In no profile until it has been tried with the real model.
+    user_article_hint: bool = False
     # Offers calc_severance, calc_overtime and calc_leave to the planner. Needs `agentic`.
     calc_tools: bool = False
     # The calculators apply defaults themselves and report what they assumed, and the answer is

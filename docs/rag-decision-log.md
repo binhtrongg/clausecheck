@@ -844,3 +844,23 @@ Câu loại c không có số điều hay khoản (có test); 11 câu vẫn ch�
 "Điều 5 của hợp đồng", "điều 5 trong HĐLĐ", "Điều 5 nội quy công ty" thì được bỏ qua đúng.
 
 **Timeout rerank** mặc định 5 → 3 giây (`RERANK_TIMEOUT_S`). Số đo p95 mỗi lời gọi khoảng 1 giây, mỗi lần tìm 1,2 đến 1,7 giây. Quá hạn vẫn giữ thứ tự cũ. Lời gọi bị hủy (quá hạn hoặc lượt bị dừng) được ghi vào ledger là số **ước lượng** (512 token mỗi cặp, `estimated_requests`) và một dòng log chỉ có số cặp; không ghi câu hỏi hay điều luật. Rerank vẫn tắt trong mọi profile. Bộ đo lookup vẫn đặt 30 giây để số đo không lẫn fallback.
+
+## Cờ `user_article_hint`: gợi ý cho planner về số điều người dùng nêu (11/12/2026)
+
+**Đã thêm, tắt ở mọi profile, chưa chạy với model thật.** Cờ nối một đoạn vào cuối prompt của vòng lập kế hoạch: người dùng nêu số điều của Bộ luật Lao động thì đọc bằng `get_article`; số điều của hợp đồng, nội quy, văn bản khác thì không đọc điều luật cùng số, vẫn tìm theo nội dung. `planner_prompt`, `answer-v3` và tool schema không đổi. Cờ tắt thì prompt, tool schema, event của `default`, `shipping`, `shipping_v2` giống `main` từng byte (so một lần bằng model giả). Cần agentic, không dùng planner.
+
+**Vì sao không dùng regex.** `explicit_article_lookup` đọc truy vấn của agent và regex bắt nhầm điều khoản hợp đồng (mục trên). Ở đây model đọc nguyên câu của người dùng và tự phân biệt; không có phát hiện số điều bằng code.
+
+**Lưu ý.** `get_article` tính một lượt trong trần tìm (`max_search_calls`). Ở `shipping_v2`, đoạn về `read_articles` bảo dùng nó "thay cho get_article" cho điều được dẫn tới; model có thể dùng `read_articles` cả cho điều người dùng nêu.
+
+**Cách thử với model thật (chờ duyệt).** `uv run python -m eval.runners.article_hint_trial` trong `apps/api`, với `generator_provider=deepseek` và `embedder_provider=cloudflare`. 4 câu trên `shipping_v2`, bật cờ trước rồi tắt cờ, chỉ chạy bước tìm (không sinh câu trả lời), một sổ chi phí trần 0,03 USD. Ước lượng 0,01 đến 0,03 USD; giờ cao điểm giá gấp đôi nên có thể chạm trần trước khi xong nhánh tắt cờ.
+
+| Câu | Mong đợi khi bật cờ |
+|---|---|
+| Điều 46 quy định gì? | `get_article(46)` |
+| Điều 35 khoản 1 nói gì về báo trước? | `get_article(35)` |
+| Hợp đồng của em ghi điều 5 là phải nghỉ không lương, vậy có đúng luật không? | không `get_article(5)`; có `search_law` |
+| Em làm đủ 12 tháng thì được nghỉ phép năm bao nhiêu ngày? | tra cứu như khi tắt cờ |
+
+Mỗi câu chạy một lần: đây là kiểm tra hành vi, không phải số đo.
+
