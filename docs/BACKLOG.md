@@ -158,6 +158,8 @@ Nếu `check_contract` hoặc `rag` bị cắt, ghi trong DESIGN và README là 
 - Đo `xref_agentic` (model có gọi `read_articles` đúng lúc không) và trần 4 theo kế hoạch trong [nhật ký quyết định](rag-decision-log.md).
 - Trần 30.000 token của bước lập kế hoạch chỉ được kiểm giữa các vòng nên bị vượt (smoke test 12/2026, câu cắt giảm 8 tháng: khoảng 37,9k). Hoãn.
 - Model đọc lại bằng `read_articles` điều đã có trong kết quả `search_law` (smoke test 12/2026: Điều 48). Hoãn.
+- Nới quy tắc từ chối của `read_articles`: cho đọc điều có thật trong kho dù chưa xuất hiện trong kết quả tìm của câu hiện tại. Lần thử `user_article_hint` (12/2026) thấy model gọi `read_articles(35, 36)` cho điều người dùng nêu, bị từ chối và mất một vòng.
+- Mở rộng bộ câu thử cho `user_article_hint` (`eval/runners/article_hint_trial.py`, nay chỉ 4 câu) với các cách nói mơ hồ như "Hợp đồng của em, điều 5 ghi…", "điều 5 trong giấy cam kết", và chạy nhiều lượt hơn, vì cờ đã bật ở `shipping_v2` mà chưa có số đo chất lượng.
 - `citations.py` không tách dạng nhóm thành từng citation, FE chỉ hiện chip khi điều đó cũng được trích dạng đơn. Làm khi smoke test cho thấy dạng nhóm xuất hiện thường xuyên.
 
 ---

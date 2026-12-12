@@ -47,6 +47,10 @@ PROFILES: Mapping[Profile, Mapping[str, bool | str | int]] = {
         "flag_unverified": True,
         "max_search_calls": 4,
         "reserve_calc_round": True,
+        # Turned on after one trial with the real model: 4 questions, 2 rounds, search step
+        # only (docs/rag-decision-log.md). It showed no harm; the pipeline and the quality of
+        # answers have not been measured.
+        "user_article_hint": True,
     },
 }
 

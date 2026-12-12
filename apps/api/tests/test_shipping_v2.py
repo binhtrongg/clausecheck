@@ -23,7 +23,7 @@ from agent.no_search import (
     is_pure_courtesy,
     safe_reply,
 )
-from agent.persona import ASSUMPTIONS_ADDENDUM, PERSONA_DAM
+from agent.persona import ARTICLE_HINT_ADDENDUM, ASSUMPTIONS_ADDENDUM, PERSONA_DAM
 from agent.planner_prompt import plan_prompt
 from agent.prompts import SYSTEM_PROMPT
 from app.composition import Container, build_container
@@ -90,6 +90,7 @@ def test_v2_is_the_frozen_profile_plus_its_own_flags() -> None:
         "flag_unverified": True,
         "max_search_calls": 4,
         "reserve_calc_round": True,
+        "user_article_hint": True,
     }
     assert PROFILES["shipping_v2"] == {**PROFILES["shipping"], **added}
     assert not set(added) & set(PROFILES["shipping"])
@@ -112,7 +113,8 @@ async def test_with_the_flags_on_the_text_is_appended_and_the_tool_offered_once(
     plan, _, answer = llm.requests
     base = plan_prompt("plan-v0", 4, True, 2)
     read = READ_ADDENDUM.format(max_calls=3)
-    assert plan[0].content == f"{base}\n\n{PERSONA_DAM}\n\n{OFFTOPIC_ADDENDUM}\n\n{read}"
+    hint = ARTICLE_HINT_ADDENDUM
+    assert plan[0].content == f"{base}\n\n{PERSONA_DAM}\n\n{OFFTOPIC_ADDENDUM}\n\n{read}\n\n{hint}"
     assert answer[0].content == f"{SYSTEM_PROMPT}\n\n{PERSONA_DAM}\n\n{ASSUMPTIONS_ADDENDUM}"
     # Not offered once something was searched.
     assert offered == [[*V2_TOOLS, NO_SEARCH_NAME], V2_TOOLS]
@@ -193,7 +195,8 @@ async def test_the_tool_is_left_out_when_a_file_is_attached() -> None:
     await agent.search("xin chào", _emitter(RecordingEventSink()), context)
     assert offered == [V2_TOOLS]
     read = READ_ADDENDUM.format(max_calls=3)
-    assert llm.requests[0][0].content == f"{plan_prompt('plan-v0', 4, True, 2)}\n\n{read}"
+    base = plan_prompt("plan-v0", 4, True, 2)
+    assert llm.requests[0][0].content == f"{base}\n\n{read}\n\n{ARTICLE_HINT_ADDENDUM}"
 
 
 @pytest.mark.parametrize(

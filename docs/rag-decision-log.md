@@ -847,13 +847,13 @@ Câu loại c không có số điều hay khoản (có test); 11 câu vẫn ch�
 
 ## Cờ `user_article_hint`: gợi ý cho planner về số điều người dùng nêu (11/12/2026)
 
-**Đã thêm, tắt ở mọi profile, chưa chạy với model thật.** Cờ nối một đoạn vào cuối prompt của vòng lập kế hoạch: người dùng nêu số điều của Bộ luật Lao động thì đọc bằng `get_article`; số điều của hợp đồng, nội quy, văn bản khác thì không đọc điều luật cùng số, vẫn tìm theo nội dung. `planner_prompt`, `answer-v3` và tool schema không đổi. Cờ tắt thì prompt, tool schema, event của `default`, `shipping`, `shipping_v2` giống `main` từng byte (so một lần bằng model giả). Cần agentic, không dùng planner.
+**Đã thêm; sau lần thử ở mục cuối, bật ở `shipping_v2`.** Cờ nối một đoạn vào cuối prompt của vòng lập kế hoạch: người dùng nêu số điều của Bộ luật Lao động thì đọc bằng `get_article`; số điều của hợp đồng, nội quy, văn bản khác thì không đọc điều luật cùng số, vẫn tìm theo nội dung. `planner_prompt`, `answer-v3` và tool schema không đổi. Cờ tắt thì prompt, tool schema, event của `default`, `shipping`, `shipping_v2` giống `main` từng byte (so một lần bằng model giả). Cần agentic, không dùng planner.
 
 **Vì sao không dùng regex.** `explicit_article_lookup` đọc truy vấn của agent và regex bắt nhầm điều khoản hợp đồng (mục trên). Ở đây model đọc nguyên câu của người dùng và tự phân biệt; không có phát hiện số điều bằng code.
 
 **Lưu ý.** `get_article` tính một lượt trong trần tìm (`max_search_calls`). Ở `shipping_v2`, đoạn về `read_articles` bảo dùng nó "thay cho get_article" cho điều được dẫn tới; model có thể dùng `read_articles` cả cho điều người dùng nêu.
 
-**Cách thử với model thật (chờ duyệt).** `uv run python -m eval.runners.article_hint_trial` trong `apps/api`, với `generator_provider=deepseek` và `embedder_provider=cloudflare`. 4 câu trên `shipping_v2`, bật cờ trước rồi tắt cờ, chỉ chạy bước tìm (không sinh câu trả lời), một sổ chi phí trần 0,03 USD. Ước lượng 0,01 đến 0,03 USD; giờ cao điểm giá gấp đôi nên có thể chạm trần trước khi xong nhánh tắt cờ.
+**Cách thử với model thật (chờ duyệt).** `PYTHONPATH=.:../.. uv run python -m eval.runners.article_hint_trial` trong `apps/api`, với `generator_provider=deepseek` và `embedder_provider=cloudflare`. 4 câu trên `shipping_v2`, bật cờ trước rồi tắt cờ, chỉ chạy bước tìm (không sinh câu trả lời), một sổ chi phí trần 0,03 USD. Ước lượng 0,01 đến 0,03 USD; giờ cao điểm giá gấp đôi nên có thể chạm trần trước khi xong nhánh tắt cờ.
 
 | Câu | Mong đợi khi bật cờ |
 |---|---|
@@ -863,4 +863,15 @@ Câu loại c không có số điều hay khoản (có test); 11 câu vẫn ch�
 | Em làm đủ 12 tháng thì được nghỉ phép năm bao nhiêu ngày? | tra cứu như khi tắt cờ |
 
 Mỗi câu chạy một lần: đây là kiểm tra hành vi, không phải số đo.
+
+### Bật `user_article_hint` trong `shipping_v2` (12/12/2026)
+
+**Căn cứ: lần thử với model thật, 4 câu, hai lượt, chỉ bước tìm.** Chi phí 0,019 USD (trần 0,03). Cờ **không gây hại** ở các câu đã thử:
+
+- Điều 46 và Điều 35: bật cờ gọi `get_article` ở 4/4 lần; tắt cờ 3/4, lần còn lại gọi `read_articles(35, 36)`, bị tool từ chối, rồi chỉ `search_law`.
+- Câu "hợp đồng ghi điều 5": cả hai nhánh đều không đọc Điều 5 của luật và đều `search_law` theo nội dung. Câu này chưa cho thấy cờ có tác dụng.
+- Câu tình huống thường: cùng bộ tool ở cả hai nhánh; token và chi phí chênh trong dao động giữa các lượt (cả nhánh 0,00462 so với 0,00466 USD ở lượt 2).
+- Lượt 2, câu hợp đồng, nhánh bật cờ chạm trần 30.000 token của planner; nhánh tắt cờ cũng gần trần.
+
+**Chưa có:** số đo chất lượng, đo trên pipeline đầy đủ, hay bộ câu đủ lớn để thấy hiệu quả. Mỗi câu chỉ chạy hai lần. Bật dựa trên việc không thấy hại, không phải trên bằng chứng có lợi. `shipping` và `default` không đổi (so với `main` bằng model giả: cờ tắt giống từng byte). Mở rộng bộ câu thử ghi ở `docs/BACKLOG.md`.
 

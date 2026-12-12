@@ -1,7 +1,9 @@
 """Four questions with `user_article_hint` off and on: which tools does the planner call?
 
 Real calls (the planner and the embeddings), no answer is written, one ledger capped at
-0.03 USD that holds across reruns. In apps/api: uv run python -m eval.runners.article_hint_trial
+0.03 USD that holds across reruns. In apps/api:
+
+    PYTHONPATH=.:../.. uv run python -m eval.runners.article_hint_trial
 """
 
 import asyncio
