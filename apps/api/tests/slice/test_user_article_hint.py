@@ -17,9 +17,11 @@ QUESTION = "Điều 46 quy định gì?"
 Turn = tuple[list[list[ChatMessage]], list[list[ToolSpec]], list[str]]
 
 
-async def _turn(profile: Profile, *, hint: bool) -> Turn:
+async def _turn(profile: Profile, *, hint: bool | None) -> Turn:
     """What the model is sent, the tools it is offered and the events of one turn."""
-    container, llm = await container_for(profile, user_article_hint=hint)
+    # None leaves the flag as the profile has it.
+    overrides = {} if hint is None else {"user_article_hint": hint}
+    container, llm = await container_for(profile, **overrides)
     offered: list[list[ToolSpec]] = []
     choose = llm.choose_tools
 
@@ -36,9 +38,18 @@ async def _turn(profile: Profile, *, hint: bool) -> Turn:
     return [list(request) for request in llm.requests], offered, events
 
 
-def test_no_profile_turns_the_hint_on() -> None:
-    assert all("user_article_hint" not in flags for flags in PROFILES.values())
-    assert [Settings(profile=p).user_article_hint for p in PROFILES] == [False] * len(PROFILES)
+def test_only_shipping_v2_turns_the_hint_on() -> None:
+    assert [p for p, flags in PROFILES.items() if "user_article_hint" in flags] == ["shipping_v2"]
+    assert {p: Settings(profile=p).user_article_hint for p in PROFILES} == {
+        "default": False,
+        "shipping": False,
+        "shipping_v2": True,
+    }
+
+
+async def test_shipping_v2_as_it_comes_is_the_flag_on_and_shipping_is_the_flag_off() -> None:
+    assert await _turn("shipping_v2", hint=None) == await _turn("shipping_v2", hint=True)
+    assert await _turn("shipping", hint=None) == await _turn("shipping", hint=False)
 
 
 @pytest.mark.parametrize("profile", ["shipping", "shipping_v2"])

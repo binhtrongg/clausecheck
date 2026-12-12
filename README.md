@@ -141,6 +141,7 @@ Các số dưới đây đo trên dev. Nhãn dev chưa được duyệt và mẫ
 | Lưới an toàn cho trần 30.000 token của bước lập kế hoạch | chưa đo; chỉ ước lượng offline | chưa chạy với model thật | bật cùng `xref_agentic` hoặc `xref_expand` |
 | `xref_expand`: tự lấy thêm điều được dẫn tới | chưa đo; thử tay thấy kéo điều không liên quan | 3/3 câu thử với model thật | tắt, thay bằng `xref_agentic` |
 | `calc_assumptions`: nêu giả định của công cụ tính | chưa đo | chỉ kiểm bằng model giả | bật trong `shipping_v2` |
+| `user_article_hint`: planner đọc điều người dùng nêu, không đọc điều của hợp đồng | thử 4 câu hai lượt, không thấy hại; chưa có số đo chất lượng | chỉ bước tìm, mỗi câu hai lần | bật trong `shipping_v2` |
 | `reserve_calc_round`: một vòng riêng cho công cụ tính khi hết lượt tìm hoặc token | chưa đo | chỉ kiểm bằng model giả; dấu hiệu cần tính chỉnh trên dev | bật trong `shipping_v2` |
 
 Một số phần đã thiết kế nhưng chưa xây, và chưa chốt sẽ làm hay bỏ: `check_contract` (đối chiếu hợp đồng với luật), `search_attachment` và chế độ `rag` cho file dài, `guard_output`, web search, Langfuse.
