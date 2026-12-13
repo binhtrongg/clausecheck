@@ -40,6 +40,8 @@ services:
   web:
     build:
       context: ../apps/web
+      args:
+        VITE_SITE_URL: ${VITE_SITE_URL:-}
     restart: "no"
     volumes:
       - web_dist:/out
