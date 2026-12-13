@@ -1,4 +1,5 @@
 import type { ApiError } from "../api/errors";
+import type { FileKind } from "../uploads/fileInfo";
 import { runReducer, type RunAction } from "./reducer";
 import { initialRunState, type RunState } from "./runState";
 import type { StoredAnswer } from "./storedTurns";
@@ -6,12 +7,14 @@ import type { StoredAnswer } from "./storedTurns";
 /** A file sent with a question, as the message shows it. */
 export interface TurnAttachment {
   key: string;
-  filename: string;
-  mimeType: string;
-  size: number;
-  /** Blob URL while this page holds the file; null for a message loaded from history, whose
-   * file is no longer kept. */
+  /** Null when the API has no name for it (a file from before names were kept). */
+  filename: string | null;
+  kind: FileKind | null;
+  size: number | null;
+  /** Blob URL while this page holds the file; null for a message loaded from history. */
   previewUrl: string | null;
+  /** The server says the file is gone (its 24 hours are over). Never set by a live turn. */
+  expired: boolean;
 }
 
 export interface Turn {

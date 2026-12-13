@@ -1,14 +1,15 @@
 import type { TurnAttachment } from "../chat/turns";
-import { FileLabel, isImageFile } from "./AttachmentThumb";
+import { displayName, FileLabel, isImageFile } from "./AttachmentThumb";
 import { ImageLightbox } from "./ImageLightbox";
 
 const GONE_NOTE = "file không còn lưu";
 
 function AttachmentView({ file }: { file: TurnAttachment }) {
   if (file.previewUrl === null) {
+    // No blob: the page was reloaded or the file is another session's. Nothing is fetched.
     return (
       <li className="min-w-0 max-w-full rounded-lg border bg-background px-3 py-2">
-        <FileLabel file={file} note={GONE_NOTE} />
+        <FileLabel file={file} note={file.expired ? GONE_NOTE : undefined} />
       </li>
     );
   }
@@ -25,7 +26,7 @@ function AttachmentView({ file }: { file: TurnAttachment }) {
         href={file.previewUrl}
         target="_blank"
         rel="noopener noreferrer"
-        aria-label={`Mở tệp ${file.filename} ở tab mới`}
+        aria-label={`Mở tệp ${displayName(file)} ở tab mới`}
         className="block rounded-lg border bg-background px-3 py-2 hover:bg-accent"
       >
         <FileLabel file={file} />

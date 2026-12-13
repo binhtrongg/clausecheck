@@ -4,7 +4,14 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Conversation, Document } from "../api/types";
-import { chatStream, jsonResponse, stubApi, USER, type Routes } from "../testSupport/mockApi";
+import {
+  chatStream,
+  jsonResponse,
+  requestsTo,
+  stubApi,
+  USER,
+  type Routes,
+} from "../testSupport/mockApi";
 import { renderApp } from "../testSupport/renderApp";
 
 const readyDocument = (name: string): Document => ({
@@ -128,15 +135,36 @@ describe("a stored conversation", () => {
       {
         id: "m1", role: "user", content: "Hợp đồng này ổn không?", run_id: "r0",
         status: "complete", created_at: "t", feedback: null, citations: [],
+        attachments: [
+          { id: "d1", name: "hop-dong.pdf", kind: "pdf", size_bytes: 1536, status: "available" },
+          { id: "d2", name: "cu.png", kind: "image", size_bytes: 2048, status: "expired" },
+          { id: "d3", name: null, kind: null, size_bytes: null, status: "expired" },
+        ],
+      },
+      {
+        id: "m2", role: "assistant", content: "Trả lời.", run_id: "r0",
+        status: "complete", created_at: "t", feedback: null, citations: [], attachments: [],
       },
     ],
   };
 
-  it("shows the question but no files, since the API keeps none with a message", async () => {
-    stubApi({ "GET /api/me": jsonResponse(USER), "GET /api/conversations/c1": jsonResponse(STORED) });
+  it("shows each stored file by its state and fetches nothing about them", async () => {
+    const fetchMock = stubApi({
+      "GET /api/me": jsonResponse(USER),
+      "GET /api/conversations/c1": jsonResponse(STORED),
+    });
     const history = createMemoryHistory({ initialEntries: ["/c/c1"] });
     await renderApp({ history });
     expect(await screen.findByText("Hợp đồng này ổn không?")).toBeVisible();
-    expect(screen.queryByRole("list", { name: "Tệp đính kèm" })).not.toBeInTheDocument();
+    const files = screen.getByRole("list", { name: "Tệp đính kèm" });
+    const [available, expired, unknown] = within(files).getAllByRole("listitem");
+    expect(within(available).getByText("hop-dong.pdf")).toBeVisible();
+    expect(within(available).getByText("1,5 KB")).toBeVisible();
+    expect(within(available).queryByText("file không còn lưu")).not.toBeInTheDocument();
+    expect(within(expired).getByText("file không còn lưu")).toBeVisible();
+    expect(within(unknown).getByText("Tệp đính kèm")).toBeVisible();
+    // The answer has none: one list on the page, and no request for a file.
+    expect(screen.getAllByRole("list", { name: "Tệp đính kèm" })).toHaveLength(1);
+    expect(requestsTo(fetchMock, "GET /api/docs")).toHaveLength(0);
   });
 });
