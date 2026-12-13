@@ -68,8 +68,15 @@ services:
       CLAUSECHECK_ARTICLES_FILE: /data/laws/articles.jsonl
       CLAUSECHECK_PENDING_AMENDMENTS_FILE: /data/notes/pending_amendments.json
       CLAUSECHECK_EMBEDDING_CACHE_DIR: /data/cache/embeddings
-      CLAUSECHECK_FILE_STORE: local
+      # "local" keeps attachments in the attachment_files volume; "s3" uses the bucket below
+      # (Cloudflare R2: docs/DEPLOY.md section 9).
+      CLAUSECHECK_FILE_STORE: ${CLAUSECHECK_FILE_STORE:-local}
       CLAUSECHECK_FILE_STORE_DIR: /data/files
+      CLAUSECHECK_S3_BUCKET: ${CLAUSECHECK_S3_BUCKET:-}
+      CLAUSECHECK_S3_ENDPOINT_URL: ${CLAUSECHECK_S3_ENDPOINT_URL:-}
+      CLAUSECHECK_S3_ACCESS_KEY_ID: ${CLAUSECHECK_S3_ACCESS_KEY_ID:-}
+      CLAUSECHECK_S3_SECRET_ACCESS_KEY: ${CLAUSECHECK_S3_SECRET_ACCESS_KEY:-}
+      CLAUSECHECK_S3_PREFIX: ${CLAUSECHECK_S3_PREFIX:-}
       # Refuses to start with the fake sign-in unless this is localhost.
       CLAUSECHECK_SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
       # What one UTC day may cost, in USD; 0 stops every paid call (docs/DEPLOY.md).

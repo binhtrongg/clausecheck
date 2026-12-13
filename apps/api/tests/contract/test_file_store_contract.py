@@ -6,12 +6,15 @@ from pathlib import Path
 import pytest
 
 from adapters.fakes.file_store import InMemoryFileStore
+from adapters.fakes.s3_client import FakeS3Client
 from adapters.local_file_store import LocalFileStore
+from adapters.s3_file_store import S3FileStore
 from ports.file_store import FileStore
 
 ADAPTERS: dict[str, Callable[[Path], FileStore]] = {
     "memory": lambda _: InMemoryFileStore(),
     "local": LocalFileStore,
+    "s3": lambda _: S3FileStore(FakeS3Client(), "bucket", "prefix"),  # type: ignore[arg-type]  # fake has only the 3 calls used
 }
 
 

@@ -88,7 +88,7 @@ export function DataPolicyPage() {
       <Section title="Lưu trên máy chủ">
         <p>
           Hội thoại được giữ 7 ngày (khách) hoặc 30 ngày (đã đăng nhập) kể từ lần dùng cuối, và
-          bạn xóa được. File đính kèm hết hạn sau 24 giờ. Bản ghi đồng ý với thông báo này (mã
+          bạn xóa được. File đính kèm hết hạn sau 24 giờ; nếu máy chủ lưu file ở Cloudflare R2, bucket còn một quy tắc xóa nốt sau tối đa 2 ngày. Bản ghi đồng ý với thông báo này (mã
           khách hoặc tài khoản, phiên bản thông báo, thời điểm) chưa có thời hạn xóa.
         </p>
       </Section>

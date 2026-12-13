@@ -10,8 +10,8 @@ from typing import Literal, Self
 from pydantic import Field, IPvAnyNetwork, SecretStr, model_validator
 from pydantic_settings import SettingsConfigDict
 
+from app.file_store_config import FileStoreSettings
 from app.http.client_address import TrustedProxy
-from app.retrieval_config import RetrievalSettings
 from app.site_address import TRUSTED_NETWORKS_MISSING, public_site_problem
 from contract.notice import DEFAULT_POLICY_URL
 
@@ -57,7 +57,7 @@ PROFILES: Mapping[Profile, Mapping[str, bool | str | int]] = {
 }
 
 
-class Settings(RetrievalSettings):
+class Settings(FileStoreSettings):
     # Relative paths assume the working directory is apps/api; Docker overrides them.
     model_config = SettingsConfigDict(
         env_prefix="CLAUSECHECK_", env_file=("../../.env", ".env"), extra="ignore"
@@ -98,9 +98,6 @@ class Settings(RetrievalSettings):
     postgres_db: str = Field(default="clausecheck", validation_alias="POSTGRES_DB")
     collection_prefix: str = "laws"
     clock: Literal["system"] = "system"
-    # Attachments live in file_store; "local" keeps them in file_store_dir across restarts.
-    file_store: Literal["memory", "local"] = "memory"
-    file_store_dir: Path = Path("../../data/cache/files")
 
     # Attachments. The limits are hard checks with no flag; see DESIGN 10.1 (b).
     upload_max_bytes: int = Field(default=10 * 1024 * 1024, gt=0)

@@ -99,7 +99,7 @@ Nếu khóa nhà cung cấp bị lộ: thu hồi khóa ở nhà cung cấp trư�
 
 ## 5. Backup và khôi phục Postgres
 
-Postgres giữ hội thoại, tài khoản, bản ghi đồng ý, hạn mức và chi phí. Qdrant chỉ chứa chỉ mục của luật, dựng lại được bằng lệnh `index`; file đính kèm hết hạn sau 24 giờ. Vì vậy chỉ Postgres cần backup. File dump chứa nội dung hội thoại của người dùng: giữ nó riêng tư (`chmod 600`) và đừng đưa vào repo.
+Postgres giữ hội thoại, tài khoản, bản ghi đồng ý, hạn mức và chi phí. Qdrant chỉ chứa chỉ mục của luật, dựng lại được bằng lệnh `index`; file đính kèm hết hạn sau 24 giờ (ở volume hoặc ở bucket R2, mục 9). Vì vậy chỉ Postgres cần backup. File dump chứa nội dung hội thoại của người dùng: giữ nó riêng tư (`chmod 600`) và đừng đưa vào repo.
 
 **Sao lưu một lần:**
 
@@ -283,3 +283,20 @@ dc ps                             # api và caddy phải healthy
 - Rate limit chỉ có trong ứng dụng (theo IP và theo cookie), chưa có ở Caddy.
 - Log của API ở dạng mặc định của uvicorn: có địa chỉ IP và query string của callback đăng nhập (mã dùng một lần). Không có log nào ghi câu hỏi, câu trả lời hay nội dung file.
 - Hộp thoại đồng ý chỉ ghi nhận phiên bản thông báo. Khi sửa `contract/notice.py` hay trang `/data-policy`, đổi `NOTICE_VERSION` nếu nội dung thay đổi về bản chất, để mọi người được hỏi lại.
+
+## 9. Lưu file đính kèm ở Cloudflare R2 (tùy chọn)
+
+Mặc định file nằm trong volume Docker `attachment_files` (`CLAUSECHECK_FILE_STORE=local`). Muốn chuyển sang R2 thì làm các bước dưới, rồi đặt `CLAUSECHECK_FILE_STORE=s3`. Code chỉ biết một cổng lưu file; R2 chỉ là một endpoint S3, nên bucket nào tương thích S3 cũng dùng được.
+
+**Việc làm trên Cloudflare (bạn làm tay):**
+
+1. **Tạo bucket** (R2, Object Storage, *Create bucket*), không bật truy cập công khai và không gắn tên miền. Ghi tên bucket.
+2. **Ghi endpoint:** `https://<account_id>.r2.cloudflarestorage.com` (Account ID ở trang R2).
+3. **Tạo API token giới hạn bucket:** *Manage API tokens*, quyền **Object Read & Write**, chỉ cho bucket vừa tạo (không dùng token cho cả tài khoản). Cloudflare chỉ hiện *Secret Access Key* một lần: chép ngay *Access Key ID* và *Secret Access Key* vào `.env`.
+4. **Lifecycle rule làm lưới an toàn:** trong *Settings* của bucket, thêm rule xóa object sau **2 ngày**. App tự xóa file sau 24 giờ (job dọn chạy mỗi giờ); rule này chỉ nhặt những gì app bỏ sót. Đặt 2 ngày vì rule tính theo ngày, nên không thể ngắn hơn 1 ngày, và 2 ngày vẫn khớp trang `/data-policy`. Không đặt dài hơn.
+5. Điền `.env` (xem `.env.example`): `CLAUSECHECK_FILE_STORE=s3`, `CLAUSECHECK_S3_BUCKET`, `CLAUSECHECK_S3_ENDPOINT_URL`, `CLAUSECHECK_S3_ACCESS_KEY_ID`, `CLAUSECHECK_S3_SECRET_ACCESS_KEY`. Khóa chỉ nằm trong `.env`, không đưa vào repo.
+6. `dc up -d api`, rồi tải thử một file lên và xem object xuất hiện dưới `users/<user_id>/...` trong bucket.
+
+**Khi R2 lỗi:** upload trả `503 internal_error` và hoàn lại lượt dùng; file nửa chừng không để lại. Các file còn trong volume cũ không tự chuyển sang bucket (chúng đã hết hạn sau 24 giờ); volume `attachment_files` xóa được sau đó.
+
+**Thu hồi khóa:** xóa token ở Cloudflare trước, rồi tạo token mới, sửa `.env` và `dc up -d api`.

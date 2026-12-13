@@ -13,3 +13,7 @@ class InMemoryFileStore:
 
     async def delete(self, key: str) -> None:
         self._files.pop(key, None)
+
+    def keys(self) -> list[str]:
+        """For tests: what is stored, to check that nothing is left behind."""
+        return list(self._files)
