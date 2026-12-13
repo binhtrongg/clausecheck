@@ -6,8 +6,10 @@ services:
     image: caddy:2.11.9-alpine
     restart: unless-stopped
     ports:
-      - "80:80"
-      - "443:443"
+      # PUBLISH_ADDRESS=127.0.0.1 keeps both ports off the network, for a Cloudflare Tunnel on
+      # this machine that reaches Caddy as http://localhost:80 (docs/DEPLOY.md, "Máy ở nhà").
+      - "${PUBLISH_ADDRESS:-0.0.0.0}:80:80"
+      - "${PUBLISH_ADDRESS:-0.0.0.0}:443:443"
     networks: [edge]
     environment:
       # Read from the shell or from `--env-file .env`; the secrets in .env stay out of Caddy.
@@ -50,7 +52,7 @@ services:
     command:
       - sh
       - -c
-      - alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers
+      - alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-proxy-headers
     env_file:
       - ../.env
     environment:
@@ -73,8 +75,11 @@ services:
       # Questions per day: a guest by cookie, and a signed-in user.
       CLAUSECHECK_GUEST_COOKIE_DAILY_LIMIT: ${CLAUSECHECK_GUEST_COOKIE_DAILY_LIMIT:-3}
       CLAUSECHECK_USER_DAILY_QUESTIONS: ${CLAUSECHECK_USER_DAILY_QUESTIONS:-10}
-      # Believe X-Forwarded-For only from the edge network, where only caddy lives.
-      FORWARDED_ALLOW_IPS: ${EDGE_SUBNET:-172.30.0.0/24}
+      # The app (not uvicorn) reads the caller's address from headers, and only from the edge
+      # network, where only caddy lives. CLAUSECHECK_TRUSTED_PROXY=cloudflare also believes
+      # CF-Connecting-IP; turn it on only behind a Cloudflare Tunnel.
+      CLAUSECHECK_TRUSTED_NETWORKS: '["${EDGE_SUBNET:-172.30.0.0/24}"]'
+      CLAUSECHECK_TRUSTED_PROXY: ${CLAUSECHECK_TRUSTED_PROXY:-none}
     # The API publishes no port. It is on the edge network (to talk to caddy) and the default one.
     networks: [edge, default]
     healthcheck:

@@ -34,5 +34,12 @@ def test_fake_sign_in_is_allowed_on_localhost_and_by_default() -> None:
 
 
 def test_google_sign_in_is_allowed_on_a_public_domain() -> None:
-    settings = Settings(auth_provider="google", site_address="clausecheck.example.com")
+    settings = Settings.model_validate(
+        {
+            "auth_provider": "google",
+            "site_address": "clausecheck.example.com",
+            "google_redirect_uri": "https://clausecheck.example.com/api/auth/google/callback",
+            "allowed_origins": ("https://clausecheck.example.com",),
+        }
+    )
     assert settings.auth_provider == "google"

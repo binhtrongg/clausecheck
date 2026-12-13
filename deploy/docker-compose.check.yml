@@ -2,6 +2,9 @@
 # slowly (question "mock:long"), so that streaming through Caddy can be measured.
 services:
   api:
+    environment:
+      # The mock server is run by uvicorn itself, which does the proxy-header work here.
+      FORWARDED_ALLOW_IPS: ${EDGE_SUBNET:-172.30.0.0/24}
     command:
       - uvicorn
       - contract.mock.app:app

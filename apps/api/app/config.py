@@ -7,11 +7,12 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, IPvAnyNetwork, SecretStr, model_validator
 from pydantic_settings import SettingsConfigDict
 
+from app.http.client_address import TrustedProxy
 from app.retrieval_config import RetrievalSettings
-from app.site_address import is_local_site_address
+from app.site_address import TRUSTED_NETWORKS_MISSING, public_site_problem
 from contract.notice import DEFAULT_POLICY_URL
 
 Profile = Literal["default", "shipping", "shipping_v2"]
@@ -145,6 +146,11 @@ class Settings(RetrievalSettings):
     guest_ip_daily_limit: int = Field(default=30, ge=0)
     user_daily_questions: int = Field(default=10, ge=0)
     user_daily_uploads: int = Field(default=5, ge=0)
+    # Proxies in front of the API whose headers name the caller: the networks they connect from
+    # (Docker Compose sets the edge network), and who is behind them. "cloudflare" also believes
+    # CF-Connecting-IP, but only from those networks. Off by default.
+    trusted_networks: tuple[IPvAnyNetwork, ...] = ()
+    trusted_proxy: TrustedProxy = "none"
     log_json: bool = False
     # Conversations are deleted this long after their last activity.
     guest_conversation_days: int = Field(default=7, gt=0)
@@ -288,14 +294,16 @@ class Settings(RetrievalSettings):
     pending_amendments_file: Path = Path("../../data/laws/notes/pending_amendments.json")
 
     @model_validator(mode="after")
-    def _refuse_fake_sign_in_on_a_public_site(self) -> Self:
-        if self.auth_provider == "fake" and not is_local_site_address(self.site_address):
-            raise ValueError(
-                f"SITE_ADDRESS is {self.site_address!r}, which is not localhost, but "
-                "CLAUSECHECK_AUTH_PROVIDER is 'fake': every visitor would be the same signed-in "
-                "user. Set CLAUSECHECK_AUTH_PROVIDER=google (with the Google variables and "
-                "CLAUSECHECK_JWT_SECRET), or use SITE_ADDRESS=localhost."
-            )
+    def _check_the_public_site_setup(self) -> Self:
+        problem = public_site_problem(
+            self.site_address,
+            self.auth_provider,
+            (self.google_redirect_uri, *self.allowed_origins),
+        )
+        if problem is None and self.trusted_proxy != "none" and not self.trusted_networks:
+            problem = TRUSTED_NETWORKS_MISSING.format(proxy=self.trusted_proxy)
+        if problem is not None:
+            raise ValueError(problem)
         return self
 
     @model_validator(mode="after")
