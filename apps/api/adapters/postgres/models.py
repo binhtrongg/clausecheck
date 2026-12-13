@@ -96,6 +96,8 @@ class DocumentRow(Base):
     created_at: Mapped[datetime]
     expires_at: Mapped[datetime] = mapped_column(index=True)
     filename: Mapped[str] = mapped_column(server_default="")
+    kind: Mapped[str | None]
+    size_bytes: Mapped[int | None] = mapped_column(BigInteger)
 
 
 class ConversationRow(Base):
@@ -127,4 +129,7 @@ class MessageRow(Base):
     status: Mapped[str]
     citations: Mapped[list[dict[str, str | int | None]]] = mapped_column(JSONB)
     article_ids: Mapped[list[int]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    attachments: Mapped[list[dict[str, str | int | None]]] = mapped_column(
+        JSONB, server_default=text("'[]'::jsonb")
+    )
     created_at: Mapped[datetime]

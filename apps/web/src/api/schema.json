@@ -792,6 +792,12 @@
     },
     "Message": {
       "properties": {
+        "attachments": {
+          "items": {
+            "$ref": "#/$defs/MessageAttachment"
+          },
+          "type": "array"
+        },
         "citations": {
           "items": {
             "$ref": "#/$defs/Citation"
@@ -853,6 +859,64 @@
         "created_at"
       ],
       "title": "Message",
+      "type": "object"
+    },
+    "MessageAttachment": {
+      "description": "A file sent with a question: its facts only, never its content, text or location.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "image",
+                "pdf"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "size_bytes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "enum": [
+            "available",
+            "expired"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "size_bytes",
+        "status"
+      ],
+      "title": "MessageAttachment",
       "type": "object"
     },
     "Point": {

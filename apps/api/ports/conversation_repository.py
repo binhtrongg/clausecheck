@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, Protocol
 
+from ports.document_repository import AttachmentKind
 from ports.errors import PortError
 
 MessageRole = Literal["user", "assistant"]
@@ -23,6 +24,21 @@ class CitationRef:
 
 
 @dataclass(frozen=True)
+class AttachmentRef:
+    """What a question was sent with: a copy of the document's facts, never its content.
+
+    The document row is deleted when it expires, so the message keeps its own copy.
+    """
+
+    doc_id: str
+    # None when the document had no name recorded.
+    name: str | None
+    kind: AttachmentKind | None
+    size_bytes: int | None
+    expires_at: datetime
+
+
+@dataclass(frozen=True)
 class MessageRecord:
     id: str
     conversation_id: str
@@ -34,6 +50,8 @@ class MessageRecord:
     citations: tuple[CitationRef, ...] = ()
     # Numbers of the articles the run's searches found, cited or not.
     article_ids: tuple[int, ...] = ()
+    # Only on a user's message.
+    attachments: tuple[AttachmentRef, ...] = ()
 
 
 @dataclass(frozen=True)

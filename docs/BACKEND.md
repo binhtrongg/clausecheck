@@ -213,6 +213,11 @@ Endpoint `law/` làm thật ở bước 3; `InputGuard` cho chat ở bước 6, 
 - Chi phí OCR: tác vụ nạp nền chạy trong phạm vi đo riêng (`run_scope`), xong thì cộng vào `daily_cost` cả khi lỗi; trần ngày (`max_daily_usd`) tính chung chat và OCR vì cùng một `UsageMeter`. `attachment_ocr_max_pages` (10) giới hạn số trang gửi OCR mỗi tài liệu, quá thì `failed` (`ocr_failed`) trước khi trả tiền. Trang có lớp chữ không tính.
 - Guard cho chữ của file chạy lúc chat (nơi chữ rời server), không lúc nạp: chỉ gắn cờ, chưa chuyển cờ cho planner.
 - Migration 0006 thêm `documents.filename` và `documents.pages_done`.
+- **Tệp đính kèm của tin nhắn** (migration 0011). Tin của người dùng trả thêm `attachments: [{id, name, kind, size_bytes, status}]`, rỗng nếu không có; tin của trợ lý luôn rỗng. `kind` là `image` hoặc `pdf`; `status` là `available` hoặc `expired`. Không trả nội dung, chữ trích, key object hay URL.
+  - Dữ liệu là **bản sao theo tin** (`messages.attachments`, JSONB), chụp lúc gửi câu hỏi, vì dòng `documents` bị xóa khi hết hạn (24 giờ) còn tin sống 7 hoặc 30 ngày. Mỗi phần tử giữ `doc_id`, tên, loại, dung lượng và `expires_at`.
+  - `status = expired` khi `expires_at` đã qua (không cần đợi job dọn); file đã bị job dọn xóa thì chắc chắn đã quá hạn.
+  - `name` là tên người dùng đặt, làm sạch khi lưu (`ingestion/attachments/names.py`): bỏ ký tự điều khiển, cắt 120 ký tự, rỗng thì thành `file`. `name`, `kind`, `size_bytes` có thể là `null` với tài liệu tạo trước migration (`documents.kind` và `documents.size_bytes` nullable, bản ghi cũ để null); không đoán.
+  - Chỉ chủ hội thoại đọc được: đi qua `GET /api/conversations/{id}` vốn lọc theo chủ, người khác nhận 404. Tên file có thể chứa tên người và được giữ cùng hội thoại (7 hoặc 30 ngày), lâu hơn file (24 giờ).
 
 ### Test hợp đồng cho server thật
 

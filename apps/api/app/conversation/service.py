@@ -16,9 +16,11 @@ from contract.models import (
     ConversationList,
     ConversationSummary,
     Message,
+    MessageAttachment,
 )
 from ports.clock import Clock
 from ports.conversation_repository import (
+    AttachmentRef,
     CitationRef,
     ConversationRecord,
     ConversationRepository,
@@ -46,6 +48,7 @@ class _Draft:
     status: MessageStatus
     citations: tuple[CitationRef, ...] = ()
     article_ids: tuple[int, ...] = ()
+    attachments: tuple[AttachmentRef, ...] = ()
 
 
 def _summary(record: ConversationRecord) -> ConversationSummary:
@@ -64,7 +67,17 @@ def _rating_of(record: MessageRecord, ratings: dict[str, Rating]) -> Rating | No
     return ratings.get(record.run_id) if record.role == "assistant" else None
 
 
-def _message(record: MessageRecord, rating: Rating | None) -> Message:
+def _attachment(ref: AttachmentRef, now: datetime) -> MessageAttachment:
+    return MessageAttachment(
+        id=ref.doc_id,
+        name=ref.name,
+        kind=ref.kind,
+        size_bytes=ref.size_bytes,
+        status="expired" if ref.expires_at <= now else "available",
+    )
+
+
+def _message(record: MessageRecord, rating: Rating | None, now: datetime) -> Message:
     citations = [
         Citation(law_id=ref.law_id, article_no=ref.article_no, clause_no=ref.clause_no)
         for ref in record.citations
@@ -78,6 +91,7 @@ def _message(record: MessageRecord, rating: Rating | None) -> Message:
         citations=citations,
         feedback=rating,
         created_at=record.created_at,
+        attachments=[_attachment(ref, now) for ref in record.attachments],
     )
 
 
@@ -120,6 +134,7 @@ class ConversationService:
         record = await self._owned(subject, conversation_id)
         messages = await self._repository.messages(record.id)
         ratings = await self._ratings(subject, messages)
+        now = self._clock.now()
         return Conversation(
             id=record.id,
             title=record.title,
@@ -128,7 +143,7 @@ class ConversationService:
             updated_at=record.updated_at,
             expires_at=record.expires_at,
             running=self._is_running(record),
-            messages=[_message(m, _rating_of(m, ratings)) for m in messages],
+            messages=[_message(m, _rating_of(m, ratings), now) for m in messages],
         )
 
     async def _ratings(
@@ -186,9 +201,15 @@ class ConversationService:
         return record
 
     async def add_question(
-        self, subject: Subject, record: ConversationRecord, run_id: str, question: str
+        self,
+        subject: Subject,
+        record: ConversationRecord,
+        run_id: str,
+        question: str,
+        attachments: tuple[AttachmentRef, ...] = (),
     ) -> None:
-        await self._add(subject, record, run_id, _Draft("user", question, "complete"))
+        draft = _Draft("user", question, "complete", attachments=attachments)
+        await self._add(subject, record, run_id, draft)
 
     async def add_reply(
         self, subject: Subject, record: ConversationRecord, run_id: str, reply: Reply
@@ -213,6 +234,7 @@ class ConversationService:
             created_at=now,
             citations=draft.citations,
             article_ids=draft.article_ids,
+            attachments=draft.attachments,
         )
         await self._repository.add_message(message, self._expiry(subject, now))
 

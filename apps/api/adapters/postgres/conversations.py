@@ -11,6 +11,7 @@ from adapters.postgres.engine import Sessions
 from adapters.postgres.models import ConversationRow, MessageRow
 from adapters.postgres.values import literal
 from ports.conversation_repository import (
+    AttachmentRef,
     CitationRef,
     ConversationPage,
     ConversationRecord,
@@ -21,6 +22,7 @@ from ports.conversation_repository import (
 )
 
 _CITATIONS = TypeAdapter(tuple[CitationRef, ...])
+_ATTACHMENTS = TypeAdapter(tuple[AttachmentRef, ...])
 
 
 def _conversation(row: ConversationRow) -> ConversationRecord:
@@ -49,6 +51,7 @@ def _message(row: MessageRow) -> MessageRecord:
         created_at=row.created_at,
         citations=_CITATIONS.validate_python(row.citations),
         article_ids=tuple(row.article_ids),
+        attachments=_ATTACHMENTS.validate_python(row.attachments),
     )
 
 
@@ -112,6 +115,7 @@ class PostgresConversationRepository:
             status=message.status,
             citations=_CITATIONS.dump_python(message.citations, mode="json"),
             article_ids=list(message.article_ids),
+            attachments=_ATTACHMENTS.dump_python(message.attachments, mode="json"),
             created_at=message.created_at,
         )
         touched = (

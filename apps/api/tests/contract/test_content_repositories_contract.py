@@ -8,6 +8,7 @@ import pytest
 
 from app.composition.storage import Repositories
 from ports.conversation_repository import (
+    AttachmentRef,
     CitationRef,
     ConversationRecord,
     InvalidCursorError,
@@ -184,3 +185,30 @@ async def test_renaming_does_not_move_the_conversation_in_the_list(
     await conversations.rename("old", "u1", "Đổi tên")
     page = await conversations.list_for("u1", 10)
     assert [c.id for c in page.items] == ["new", "old"]
+
+
+async def test_a_message_keeps_its_attachment_facts_after_the_document_is_deleted(
+    repositories: Repositories,
+) -> None:
+    documents, conversations = repositories.documents, repositories.conversations
+    await documents.add(
+        replace(_document("d1"), kind="pdf", size_bytes=1536, expires_at=NOW + timedelta(hours=1))
+    )
+    await conversations.create(_conversation("c1"))
+    refs = (
+        AttachmentRef("d1", "hợp đồng.pdf", "pdf", 1536, NOW + timedelta(hours=1)),
+        AttachmentRef("d_old", None, None, None, NOW + timedelta(hours=1)),
+    )
+    question = MessageRecord("m1", "c1", "r1", "user", "hỏi", "complete", NOW, attachments=refs)
+    await conversations.add_message(question, LATER)
+    (expired,) = await documents.delete_expired(NOW + timedelta(hours=2))
+    assert (expired.kind, expired.size_bytes) == ("pdf", 1536)
+    assert await documents.get("d1", "u1") is None
+    (stored,) = await conversations.messages("c1")
+    assert stored.attachments == refs
+
+
+async def test_an_older_document_has_no_kind_or_size(repositories: Repositories) -> None:
+    await repositories.documents.add(_document("d1"))
+    found = await repositories.documents.get("d1", "u1")
+    assert found is not None and (found.kind, found.size_bytes) == (None, None)

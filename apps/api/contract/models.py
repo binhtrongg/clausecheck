@@ -152,6 +152,25 @@ class Citation(BaseModel):
     clause_no: str | None
 
 
+AttachmentKind = Literal["image", "pdf"]
+AttachmentStatus = Literal["available", "expired"]
+
+
+class MessageAttachment(BaseModel):
+    """A file sent with a question: its facts only, never its content, text or location."""
+
+    # The document id; once the file has expired it names nothing any more.
+    id: str
+    # The name the user gave it, cleaned (no control characters, at most 120 characters). Null
+    # when none was recorded. It may hold personal data: it is shown to the owner only.
+    name: str | None
+    # Null for files uploaded before the kind and size were kept.
+    kind: AttachmentKind | None
+    size_bytes: int | None
+    # expired: the file's 24 hours are over and it has been (or is being) removed.
+    status: AttachmentStatus
+
+
 class Message(BaseModel):
     id: str
     run_id: str
@@ -164,6 +183,8 @@ class Message(BaseModel):
     # Always null on user messages.
     feedback: Literal["up", "down"] | None
     created_at: datetime
+    # Only a user's message has any; an empty list otherwise.
+    attachments: list[MessageAttachment] = Field(default_factory=list)
 
 
 class Conversation(ConversationSummary):
