@@ -162,7 +162,7 @@ docs/        thiết kế và ghi chép
 - [DESIGN](docs/DESIGN.md): thiết kế, eval, giới hạn.
 - [BACKEND](docs/BACKEND.md): API, hội thoại, quota, upload.
 - [Nhật ký quyết định](docs/rag-decision-log.md): từng thí nghiệm và lý do chọn.
-- [DEPLOY](docs/DEPLOY.md): triển khai lên máy chủ, dừng khẩn cấp, backup, rollback.
+- [DEPLOY](docs/DEPLOY.md): triển khai lên máy chủ hoặc máy ở nhà sau Cloudflare Tunnel, dừng khẩn cấp, backup, rollback.
 - [DEVELOPMENT](docs/DEVELOPMENT.md): chạy không dùng Docker, flag, test, kiểm tra Caddy.
 
 ## License

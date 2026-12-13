@@ -50,6 +50,7 @@ Trong `.env`. `.env.example` có đủ danh sách và giá trị mặc định.
 | `CLAUSECHECK_MAX_DAILY_USD` | trần chi phí mỗi ngày UTC. Compose mặc định **0.5** |
 | `CLAUSECHECK_GUEST_COOKIE_DAILY_LIMIT`, `CLAUSECHECK_USER_DAILY_QUESTIONS` | câu mỗi ngày của khách (mặc định 3) và của người đăng nhập (mặc định 10). Khách còn bị giới hạn 30 câu mỗi ngày theo địa chỉ IP (`CLAUSECHECK_GUEST_IP_DAILY_LIMIT`) |
 | `MAX_UPLOAD_BODY`, `MAX_API_BODY` | cỡ body tối đa Caddy cho qua: `11MiB` cho `/api/upload`, `64KiB` cho phần còn lại của `/api/*` |
+| `PUBLISH_ADDRESS`, `CLAUSECHECK_TRUSTED_PROXY` | sau Cloudflare Tunnel: `127.0.0.1` và `cloudflare` (mục 7). Mặc định `0.0.0.0` và `none` |
 | `CLAUSECHECK_PROFILE` | bỏ trống: Compose chạy `shipping_v2` |
 | `CLAUSECHECK_AGENTIC` | không cần đặt: các profile đã bật. Chỉ đặt `false` để đo không có agentic search |
 
@@ -146,7 +147,137 @@ Thử khôi phục vào một máy khác định kỳ; một bản backup chưa 
 
 Nếu lùi không đủ, khôi phục từ backup (mục 5).
 
-## 7. Việc còn lại sau khi lên
+## 7. Máy ở nhà (sau Cloudflare Tunnel)
+
+Chạy trên một máy ở nhà, không mở cổng nào trên router: `cloudflared` trên máy gọi ra Cloudflare, và Cloudflare chuyển lưu lượng của tên miền về `http://localhost:80` (Caddy). Cloudflare lo HTTPS; Caddy chỉ nói HTTP trên cổng 80.
+
+Các lệnh của `cloudflared`, `winget`, `powercfg` và `age` dưới đây lấy từ tài liệu và trí nhớ, **chưa chạy thử trên máy thật**. Đối chiếu với tài liệu của Cloudflare trước khi làm: [Downloads](https://developers.cloudflare.com/tunnel/downloads/), [tạo tunnel quản lý cục bộ](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/local-management/create-local-tunnel/), [chạy như service trên Linux](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/local-management/as-a-service/linux/) và [trên Windows](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/local-management/as-a-service/windows/).
+
+Phần phía repo đã chạy thử (model giả, qua Caddy thật): cổng chỉ ở `127.0.0.1`, `SITE_ADDRESS=:80` không chuyển hướng sang HTTPS, cookie vẫn có `Secure`, hạn mức theo IP phân biệt hai giá trị `CF-Connecting-IP`, origin `https://` của tên miền được nhận còn `http://` bị từ chối.
+
+### 7.1 `.env` cho kiểu này
+
+```bash
+SITE_ADDRESS=:80                       # không bật HTTPS tự động: tunnel đã lo
+PUBLISH_ADDRESS=127.0.0.1              # Caddy chỉ mở cổng 80 và 443 trên chính máy này
+CLAUSECHECK_TRUSTED_PROXY=cloudflare   # đọc IP thật từ CF-Connecting-IP
+CLAUSECHECK_AUTH_PROVIDER=google
+CLAUSECHECK_GOOGLE_REDIRECT_URI=https://<tên-miền>/api/auth/google/callback
+CLAUSECHECK_ALLOWED_ORIGINS=["https://<tên-miền>"]
+# cùng JWT_SECRET, GOOGLE_*, POSTGRES_PASSWORD như mục 2 và 3
+```
+
+- **`PUBLISH_ADDRESS=127.0.0.1` là bắt buộc khi bật `CLAUSECHECK_TRUSTED_PROXY=cloudflare`.** API tin `CF-Connecting-IP` từ Caddy; nếu cổng 80 mở ra mạng nhà, ai trong mạng cũng gửi được header giả và đổi IP của mình để lách hạn mức theo IP.
+- API **không khởi động** nếu `SITE_ADDRESS` không phải `localhost` mà redirect URI hay một origin không bắt đầu bằng `https://` (tên miền công khai, dù Caddy chỉ nghe HTTP), hoặc nếu đăng nhập còn là `fake`, hoặc nếu bật `CLAUSECHECK_TRUSTED_PROXY` mà thiếu `CLAUSECHECK_TRUSTED_NETWORKS` (Compose đặt sẵn).
+- Cookie luôn có `Secure`; trình duyệt thấy HTTPS của Cloudflare nên vẫn nhận cookie.
+- Không bật `CLAUSECHECK_TRUSTED_PROXY` khi không có tunnel: mặc định `none`, khi đó `CF-Connecting-IP` bị bỏ qua.
+
+### 7.2 Cài `cloudflared` và tạo tunnel
+
+Cần một tên miền đã nằm trong tài khoản Cloudflare (DNS do Cloudflare quản lý). Làm một lần, trên máy sẽ chạy:
+
+```bash
+cloudflared tunnel login                              # mở trình duyệt, chọn tên miền
+cloudflared tunnel create clausecheck                 # in ra UUID, ghi file credentials
+cloudflared tunnel route dns clausecheck <tên-miền>   # tạo bản ghi CNAME
+```
+
+File cấu hình (ingress), ví dụ `/etc/cloudflared/config.yml` (Linux) hoặc `C:\Users\<bạn>\.cloudflared\config.yml` (Windows). Thay `<UUID>`:
+
+```yaml
+tunnel: <UUID>
+credentials-file: /etc/cloudflared/<UUID>.json   # Windows: đường dẫn tới file .json cùng thư mục
+ingress:
+  - hostname: <tên-miền>
+    service: http://localhost:80
+  - service: http_status:404                      # bắt buộc, đứng cuối
+```
+
+Kiểm tra: `cloudflared tunnel ingress validate`. Cách khác là tạo tunnel ở bảng điều khiển Zero Trust ("remotely-managed"): khi đó cấu hình ingress nằm trên Cloudflare, không có `config.yml`, và `service` vẫn là `http://localhost:80`.
+
+### 7.3a Ubuntu Server
+
+1. **Cài Docker** theo tài liệu của Docker và bật khi khởi động: `sudo systemctl enable --now docker`. Các container có `restart: unless-stopped` nên tự lên theo Docker.
+2. **Cài `cloudflared`** từ kho apt của Cloudflare (các lệnh thêm khóa và kho ở trang Downloads), rồi làm mục 7.2. Chép `~/.cloudflared/config.yml` và file `<UUID>.json` vào `/etc/cloudflared/`.
+3. **Chạy như service:**
+   ```bash
+   sudo cloudflared --config /etc/cloudflared/config.yml service install
+   sudo systemctl enable --now cloudflared
+   systemctl status cloudflared
+   ```
+   `--config` cần vì `sudo` đặt `$HOME` là `/root`, nơi không có cấu hình của bạn.
+4. **Không ngủ máy.** Ubuntu Server mặc định không ngủ; nếu cài bản desktop, `sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target`.
+5. **Tự cập nhật và tự khởi động lại.** `sudo apt install unattended-upgrades`, rồi trong `/etc/apt/apt.conf.d/50unattended-upgrades` đặt `Unattended-Upgrade::Automatic-Reboot "true";` và `Unattended-Upgrade::Automatic-Reboot-Time "04:00";` (sau giờ backup 03:00). Máy khởi động lại thì Docker, `cloudflared` và các container tự lên.
+6. **Backup:** script và lịch ở 7.4.
+
+### 7.3b Windows với WSL2 và Docker Desktop
+
+1. **Cài WSL2 và Docker Desktop** (bật "Use the WSL 2 based engine"). Trong Docker Desktop: Settings, General, bật **Start Docker Desktop when you sign in**. Docker Desktop chỉ chạy khi có người đăng nhập, nên bật tự đăng nhập cho một tài khoản dùng riêng cho máy này (`netplwiz`, bỏ chọn "Users must enter a user name and password") và khóa màn hình thay vì đăng xuất. Cổng publish của Docker Desktop hiện ra ở `localhost` của Windows, nên `cloudflared` chạy trên Windows gọi được `http://localhost:80`.
+2. **Repo và Compose nằm trong WSL2** (ví dụ `~/clausecheck`), không để trên ổ `C:` được mount vào WSL: chậm và dễ lỗi quyền.
+3. **Cài `cloudflared` trên Windows:** `winget install --id Cloudflare.cloudflared` (hoặc tải file cài ở trang Downloads), rồi làm mục 7.2 trong PowerShell. Tạo service trong PowerShell chạy bằng Administrator: `cloudflared.exe service install`; trang Windows ở trên nói chỗ đặt `config.yml` cho service.
+4. **Không ngủ máy:** PowerShell (Administrator):
+   ```powershell
+   powercfg /change standby-timeout-ac 0
+   powercfg /change hibernate-timeout-ac 0
+   powercfg /change monitor-timeout-ac 0   # tùy chọn
+   ```
+5. **Windows Update tự khởi động lại.** Settings, Windows Update, Advanced options: đặt **Active hours** ngoài giờ bạn dùng. Khi máy khởi động lại, tự đăng nhập (bước 1) kéo theo Docker Desktop và các container lên. Sau mỗi lần khởi động lại, kiểm tra mục 7.6.
+6. **Backup bằng Task Scheduler.** Lưu script ở 7.4 vào WSL (ví dụ `~/backup-clausecheck.sh`, rồi `chmod +x`). Trong Task Scheduler tạo tác vụ chạy hằng ngày lúc 03:00, hành động: chương trình `wsl.exe`, tham số `-d Ubuntu -- /home/<user>/backup-clausecheck.sh` (đổi tên bản phân phối nếu khác).
+
+### 7.4 Backup và chép ra ngoài máy
+
+Một bản backup chỉ nằm trên ổ của chính máy không cứu được khi hỏng ổ hay mất máy. Script (Ubuntu hoặc WSL), `~/backup-clausecheck.sh`:
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+cd ~/clausecheck                      # thư mục repo
+mkdir -p backups
+file="backups/clausecheck-$(date +%F).dump"
+docker compose --env-file .env -f deploy/docker-compose.yml exec -T postgres \
+  sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$file"
+chmod 600 "$file"
+find backups -name 'clausecheck-*.dump' -mtime +14 -delete
+# Chép ra ngoài máy. File chứa nội dung hội thoại của người dùng: mã hóa trước khi gửi.
+age -r "$(cat ~/.backup-age-recipient)" -o "$file.age" "$file"
+rclone copy "$file.age" remote:clausecheck-backups/     # hoặc: rsync tới một máy khác qua Tailscale
+rm -f "$file.age"
+```
+
+`age` (`sudo apt install age`) mã hóa bằng khóa công khai (đặt vào `~/.backup-age-recipient`); giữ khóa riêng ở nơi khác máy này. `rclone config` cấu hình `remote:` (Google Drive, S3, ổ khác...). Khôi phục theo mục 5, sau khi giải mã bằng `age -d -i <khóa-riêng>`. Cron trên Ubuntu: `0 3 * * * /home/<user>/backup-clausecheck.sh >> /home/<user>/backup.log 2>&1`. Thử khôi phục từ bản chép ngoài ít nhất một lần.
+
+### 7.5 Mạng và quản trị từ xa
+
+- **Nguồn điện:** trong BIOS/UEFI đặt **Restore on AC Power Loss** (hoặc "After Power Loss", "AC Back") là **Power On**, để mất điện rồi có điện lại máy tự mở. Tên mục khác nhau theo hãng.
+- **IP cố định trong mạng nhà:** đặt DHCP reservation cho máy ở trang quản trị router (gán IP theo địa chỉ MAC). Tunnel không cần IP cố định để chạy, nhưng bạn cần nó để SSH vào máy.
+- **Dây mạng:** nối máy bằng cáp Ethernet vào router, không dùng Wi-Fi.
+- **Tailscale** để quản trị từ xa mà không mở cổng SSH ra internet: cài Tailscale trên máy và trên máy của bạn, `sudo tailscale up` (Windows: đăng nhập trong ứng dụng), rồi `ssh <user>@<tên-máy-tailscale>`. Không chuyển cổng SSH trên router.
+
+### 7.6 Log, dừng khẩn cấp, kiểm tra từ bên ngoài
+
+**Xem log**
+
+```bash
+dc logs -f api                    # API: không có nội dung câu hỏi hay file
+dc logs -f caddy
+journalctl -u cloudflared -f      # Ubuntu; Windows: Event Viewer, Windows Logs, Application
+dc ps                             # api và caddy phải healthy
+```
+
+**Dừng khẩn cấp** (thêm vào các cách ở mục 4)
+
+- Cắt cả trang khỏi internet, giữ nguyên mọi thứ khác: `sudo systemctl stop cloudflared` (Windows, PowerShell Administrator: `Stop-Service cloudflared`). Người dùng thấy trang lỗi của Cloudflare.
+- Chỉ cắt API: `dc stop api`. Cắt chi phí: đặt `CLAUSECHECK_MAX_DAILY_USD=0` rồi `dc up -d api`.
+
+**Kiểm tra từ bên ngoài mạng nhà.** Tắt Wi-Fi trên điện thoại, dùng 4G:
+
+1. Mở `https://<tên-miền>`: trang tải, có ổ khóa HTTPS, hộp thoại đồng ý hiện, "Chính sách dữ liệu" mở được.
+2. Đăng nhập Google, hỏi một câu, và (nếu thử) tải một file nhỏ.
+3. Mở `https://<tên-miền>/health/ready`: `{"status":"ok",...}`.
+4. Hạn mức theo IP: là khách (chưa đăng nhập) hỏi tới khi bị chặn ở câu thứ 4. Xóa cookie của trang rồi hỏi lại: vẫn còn lượt cho tới khi đủ 30 câu mỗi IP mỗi ngày. Nếu một người khác dùng mạng khác bị chặn ngay ở câu đầu, API đang thấy chung một IP (thường do `CLAUSECHECK_TRUSTED_PROXY` chưa bật).
+5. Từ một máy khác **trong** mạng nhà, `http://<IP-máy>:80` phải **không** mở được (cổng chỉ ở `127.0.0.1`).
+
+## 8. Việc còn lại sau khi lên
 
 - CSP của Caddy còn `'unsafe-eval'` trong `script-src`, vì thư viện Ajv ở giao diện dựng bộ kiểm tra bằng `new Function`. Biên dịch trước các bộ kiểm tra lúc build thì bỏ được.
 - Rate limit chỉ có trong ứng dụng (theo IP và theo cookie), chưa có ở Caddy.

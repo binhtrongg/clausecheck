@@ -29,6 +29,7 @@ from app.conversation.router import conversation_router
 from app.feedback.router import feedback_router
 from app.health.router import health_router
 from app.health.service import HealthService
+from app.http.client_address import ClientAddressMiddleware
 from app.http.errors import register_error_handlers
 from app.http.logging import configure_logging
 from app.http.origin import OriginMiddleware
@@ -127,10 +128,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     law = LawService(settings.law_id, load_articles(settings.articles_file))
     app.include_router(law_router(law))
     register_error_handlers(app)
-    # The last one added is the outermost: ids and logs cover refused requests too.
+    # The last one added is the outermost, so ids and logs cover refused requests too.
     app.add_middleware(RateLimitMiddleware, rules=_rate_rules(settings))
     app.add_middleware(OriginMiddleware, allowed_origins=settings.allowed_origins)
     app.add_middleware(RequestContextMiddleware)
+    # Outermost: the rate limits and the quota below it see the caller's real address.
+    app.add_middleware(
+        ClientAddressMiddleware,
+        networks=settings.trusted_networks,
+        trusted_proxy=settings.trusted_proxy,
+    )
 
     return app
 
