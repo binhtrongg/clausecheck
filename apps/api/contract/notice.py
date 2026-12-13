@@ -9,4 +9,4 @@ NOTICE_TEXT = (
     "để tạo câu trả lời. Thông tin cá nhân được che trước khi gửi nhưng bạn không nên tải "
     "hợp đồng hoặc giấy tờ thật. Đây là bản demo kỹ thuật, không phải tư vấn pháp lý."
 )
-DEFAULT_POLICY_URL = "https://github.com/binhtrongg/clausecheck#chính-sách-dữ-liệu"
+DEFAULT_POLICY_URL = "/data-policy"

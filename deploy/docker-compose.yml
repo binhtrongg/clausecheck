@@ -12,11 +12,22 @@ services:
     environment:
       # Read from the shell or from `--env-file .env`; the secrets in .env stay out of Caddy.
       SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+      # Largest request bodies the edge lets through: an upload, and every other API call.
+      MAX_UPLOAD_BODY: ${MAX_UPLOAD_BODY:-11MiB}
+      MAX_API_BODY: ${MAX_API_BODY:-64KiB}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - web_dist:/srv:ro
       - caddy_data:/data
       - caddy_config:/config
+    healthcheck:
+      # Caddy's admin endpoint answers inside the container whatever the site is. It listens on
+      # IPv4 only, and `localhost` resolves to IPv6 first there, so the address is spelled out.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     depends_on:
       web:
         condition: service_completed_successfully
@@ -55,10 +66,29 @@ services:
       CLAUSECHECK_EMBEDDING_CACHE_DIR: /data/cache/embeddings
       CLAUSECHECK_FILE_STORE: local
       CLAUSECHECK_FILE_STORE_DIR: /data/files
+      # Refuses to start with the fake sign-in unless this is localhost.
+      CLAUSECHECK_SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+      # What one UTC day may cost, in USD; 0 stops every paid call (docs/DEPLOY.md).
+      CLAUSECHECK_MAX_DAILY_USD: ${CLAUSECHECK_MAX_DAILY_USD:-0.5}
+      # Questions per day: a guest by cookie, and a signed-in user.
+      CLAUSECHECK_GUEST_COOKIE_DAILY_LIMIT: ${CLAUSECHECK_GUEST_COOKIE_DAILY_LIMIT:-3}
+      CLAUSECHECK_USER_DAILY_QUESTIONS: ${CLAUSECHECK_USER_DAILY_QUESTIONS:-10}
       # Believe X-Forwarded-For only from the edge network, where only caddy lives.
       FORWARDED_ALLOW_IPS: ${EDGE_SUBNET:-172.30.0.0/24}
     # The API publishes no port. It is on the edge network (to talk to caddy) and the default one.
     networks: [edge, default]
+    healthcheck:
+      # Ready means Postgres and Qdrant answer; urlopen raises on any non-2xx status.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      # The schema is migrated before the server starts.
+      start_period: 30s
     volumes:
       - ../data/laws/parsed:/data/laws:ro
       - ../data/laws/notes:/data/notes:ro
@@ -77,6 +107,8 @@ services:
       service: api
     profiles: [index]
     restart: "no"
+    healthcheck:
+      disable: true
     command: ["python", "-m", "ingestion.index"]
     networks: [default]
     depends_on:

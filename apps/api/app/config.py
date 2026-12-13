@@ -11,6 +11,7 @@ from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import SettingsConfigDict
 
 from app.retrieval_config import RetrievalSettings
+from app.site_address import is_local_site_address
 from contract.notice import DEFAULT_POLICY_URL
 
 Profile = Literal["default", "shipping", "shipping_v2"]
@@ -118,6 +119,9 @@ class Settings(RetrievalSettings):
     deepseek_api_key: SecretStr | None = None
     # Sign-in. The fake provider needs no network; production uses google.
     auth_provider: Literal["fake", "google"] = "fake"
+    # The address Caddy serves (SITE_ADDRESS); the compose file passes it on. Read only to
+    # refuse the fake sign-in on a public site, where every visitor would be the same user.
+    site_address: str = "localhost"
     google_client_id: str | None = None
     google_client_secret: SecretStr | None = None
     google_redirect_uri: str = "http://localhost:5173/api/auth/google/callback"
@@ -137,9 +141,9 @@ class Settings(RetrievalSettings):
     # Browser writes from any other Origin are refused with 403; no Origin passes.
     allowed_origins: tuple[str, ...] = ("http://localhost:5173",)
     # A guest is counted by cookie and by address; the address allows more, since it may be shared.
-    guest_cookie_daily_limit: int = Field(default=5, ge=0)
+    guest_cookie_daily_limit: int = Field(default=3, ge=0)
     guest_ip_daily_limit: int = Field(default=30, ge=0)
-    user_daily_questions: int = Field(default=30, ge=0)
+    user_daily_questions: int = Field(default=10, ge=0)
     user_daily_uploads: int = Field(default=5, ge=0)
     log_json: bool = False
     # Conversations are deleted this long after their last activity.
@@ -169,6 +173,7 @@ class Settings(RetrievalSettings):
     rate_limit_auth_per_ip: int = Field(default=20, gt=0)
     rate_limit_chat_per_ip: int = Field(default=30, gt=0)
     rate_limit_chat_per_cookie: int = Field(default=10, gt=0)
+    rate_limit_upload_per_ip: int = Field(default=10, gt=0)
     cloudflare_account_id: SecretStr | None = None
     cloudflare_api_token: SecretStr | None = None
     cerebras_api_key: SecretStr | None = None
@@ -281,6 +286,17 @@ class Settings(RetrievalSettings):
     # default until the dated (group D) questions show it helps.
     pending_amendments: bool = False
     pending_amendments_file: Path = Path("../../data/laws/notes/pending_amendments.json")
+
+    @model_validator(mode="after")
+    def _refuse_fake_sign_in_on_a_public_site(self) -> Self:
+        if self.auth_provider == "fake" and not is_local_site_address(self.site_address):
+            raise ValueError(
+                f"SITE_ADDRESS is {self.site_address!r}, which is not localhost, but "
+                "CLAUSECHECK_AUTH_PROVIDER is 'fake': every visitor would be the same signed-in "
+                "user. Set CLAUSECHECK_AUTH_PROVIDER=google (with the Google variables and "
+                "CLAUSECHECK_JWT_SECRET), or use SITE_ADDRESS=localhost."
+            )
+        return self
 
     @model_validator(mode="after")
     def _apply_profile(self) -> Self:

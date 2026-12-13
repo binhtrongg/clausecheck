@@ -38,6 +38,16 @@ async def test_auth_routes_are_limited_per_address_with_a_contract_error() -> No
     assert "retry-after" not in health.headers
 
 
+async def test_uploads_are_limited_per_address_before_anything_else_is_checked() -> None:
+    async with _client(rate_limit_upload_per_ip=2) as client:
+        codes = []
+        for _ in range(3):
+            reply = await client.post("/api/upload", files={"file": ("a.pdf", b"%PDF-")})
+            codes.append(reply.status_code)
+    # The first two get as far as the notice check (403); the third never reaches it.
+    assert codes == [403, 403, 429]
+
+
 async def test_routes_outside_the_rules_are_not_limited() -> None:
     async with _client() as client:
         codes = {(await client.get("/api/me")).status_code for _ in range(10)}

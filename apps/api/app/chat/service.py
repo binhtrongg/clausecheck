@@ -18,7 +18,7 @@ from app.conversation.title import temporary_title
 from app.upload.errors import DocumentNotFoundError
 from app.upload.service import Attachment
 from events.emitter import RunEmitter
-from events.messages import TRUNCATED_MESSAGE
+from events.messages import GUEST_QUOTA_MESSAGE, TRUNCATED_MESSAGE
 from events.schema import Event
 from ports.conversation_repository import ConversationRecord
 from ports.daily_cost import DailyCost
@@ -127,7 +127,11 @@ class ChatService:
         run.status = "quota_exceeded"
         existing = await self._drop_conversation(run)
         await emitter.run_start(existing.id if existing else None)
-        await emitter.error("quota_exceeded", retryable=False)
+        message = None
+        if run.opened.caller.subject.kind == "guest":
+            limit = self._deps.quota.signed_in_daily_questions
+            message = GUEST_QUOTA_MESSAGE.format(limit=limit)
+        await emitter.error("quota_exceeded", retryable=False, message=message)
 
     async def _block(
         self, emitter: RunEmitter, run: Run, screened: Screened, remaining: int

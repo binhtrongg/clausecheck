@@ -30,7 +30,8 @@ async def test_a_new_caller_is_a_guest_and_keeps_the_same_cookie() -> None:
         first = await client.get("/api/me")
         second = await client.get("/api/me")
     assert first.json()["kind"] == "guest"
-    assert first.json()["quota"] == {"questions_remaining": 5, "uploads_remaining": 0}
+    guest_limit = Settings().guest_cookie_daily_limit
+    assert first.json()["quota"] == {"questions_remaining": guest_limit, "uploads_remaining": 0}
     assert "guest=" in first.headers["set-cookie"]
     assert "set-cookie" not in second.headers
 

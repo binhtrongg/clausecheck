@@ -34,6 +34,11 @@ class QuotaService:
         self._limits = limits
         self._ip_key = ip_key
 
+    @property
+    def signed_in_daily_questions(self) -> int:
+        """What signing in is worth, for the message a guest gets on running out."""
+        return self._limits.user_questions
+
     def _ip_subject(self, client_ip: str) -> str:
         # Only a keyed hash of the address is stored.
         digest = hmac.new(self._ip_key, client_ip.encode(), hashlib.sha256).hexdigest()

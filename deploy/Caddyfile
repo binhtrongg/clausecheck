@@ -1,9 +1,44 @@
 # SITE_ADDRESS is a domain in production (Caddy then gets an HTTPS certificate by itself),
 # "localhost" for a local run, or ":80" for plain HTTP.
+# MAX_UPLOAD_BODY and MAX_API_BODY cap request bodies at the edge (see docs/DEPLOY.md); the
+# compose file gives them the defaults used below.
 {$SITE_ADDRESS:localhost} {
+	header {
+		# Browsers ignore this over plain HTTP, so it is harmless on a local run. No
+		# includeSubDomains: this site does not own its subdomains.
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		# The bundle loads only from this origin. Inline styles are allowed because the UI
+		# library sets style attributes. `unsafe-eval` is needed because Ajv, which checks
+		# server messages against the JSON Schema, builds its validators with `new Function`;
+		# without it the page stays blank. Inline scripts are still refused. Precompiling the
+		# validators would let this go (docs/DEPLOY.md).
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		# Hide the server software; `defer` also removes the header the API sends.
+		-Server
+		defer
+	}
+
+	# A file may be this big; the API refuses more than its own limit (10 MiB) after the
+	# multipart envelope is counted, so the cap here is a little above it.
+	@upload path /api/upload
+	handle @upload {
+		request_body {
+			max_size {$MAX_UPLOAD_BODY:11MiB}
+		}
+		reverse_proxy api:8000 {
+			flush_interval -1
+		}
+	}
+
 	# The API. Caddy does not compress responses unless told to with `encode`, and it is not
 	# told to here, so a stream is never held back to be compressed.
 	handle /api/* {
+		request_body {
+			max_size {$MAX_API_BODY:64KiB}
+		}
 		reverse_proxy api:8000 {
 			# Send every chunk to the client the moment it arrives (needed for SSE).
 			flush_interval -1

@@ -5,7 +5,7 @@ import { chunkedStream, fixtureText, type FixtureName } from "./fixtures";
 export const NOTICE: ConsentStatus["notice"] = {
   version: "v1",
   text: "Nội dung thông báo.",
-  policy_url: "https://example.com/policy",
+  policy_url: "/data-policy",
 };
 const ACCEPTED: ConsentStatus = { notice: NOTICE, accepted: true };
 
@@ -14,14 +14,14 @@ export const GUEST: Me = {
   kind: "guest",
   email: null,
   name: null,
-  quota: { questions_remaining: 5, uploads_remaining: 0 },
+  quota: { questions_remaining: 3, uploads_remaining: 0 },
 };
 export const USER: Me = {
   consent: ACCEPTED,
   kind: "user",
   email: "user@example.com",
   name: "Mock User",
-  quota: { questions_remaining: 30, uploads_remaining: 5 },
+  quota: { questions_remaining: 10, uploads_remaining: 5 },
 };
 export const ARTICLE_25: Article = {
   article_no: 25,

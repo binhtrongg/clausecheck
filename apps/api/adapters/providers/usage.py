@@ -85,7 +85,10 @@ class UsageMeter:
         return self._ledger.neuron_day == self._clock.now().date()
 
     def check(self, *, usd: float = 0.0, neurons: float = 0.0) -> None:
-        """Raise if spending this much more would break a cap."""
+        """Raise if spending this much more would break a cap.
+
+        A cap of 0 refuses every call, even the first one, so that setting it is a stop switch.
+        """
         checks = (
             ("run cost (USD)", self.run.cost_usd + usd, self.caps.run_usd),
             ("session cost (USD)", self.session_usd + usd, self.caps.session_usd),
@@ -93,7 +96,7 @@ class UsageMeter:
             ("cost today (USD)", self.usd_today() + usd, self.caps.daily_usd),
         )
         for name, total, cap in checks:
-            if cap is not None and total > cap:
+            if cap is not None and (total > cap or cap == 0):
                 raise BudgetExceededError(f"{name} would reach {total:.4f}, cap {cap}")
 
     def record(

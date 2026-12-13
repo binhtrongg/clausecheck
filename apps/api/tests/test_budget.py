@@ -56,6 +56,12 @@ def test_daily_cap_survives_a_restart_and_resets_the_next_day(tmp_path: Path) ->
     _meter(ledger, NOW + timedelta(days=1)).check(usd=0.01)
 
 
+def test_a_daily_cap_of_zero_refuses_even_the_first_call() -> None:
+    meter = UsageMeter(FixedClock(NOW), dataclasses.replace(CAPS, daily_usd=0.0), None)
+    with pytest.raises(BudgetExceededError, match="today"):
+        meter.check()
+
+
 def test_api_has_no_lifetime_session_cap() -> None:
     caps = api_caps(Settings())
     assert caps.session_usd is None
