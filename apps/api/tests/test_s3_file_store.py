@@ -1,5 +1,8 @@
 """S3FileStore with a fake client: key layout, failures and what is left behind."""
 
+import asyncio
+import time
+
 import pytest
 
 from adapters.fakes.s3_client import FakeS3Client
@@ -55,3 +58,31 @@ async def test_the_error_message_has_no_file_content() -> None:
     with pytest.raises(FileStoreError) as caught:
         await store_with(client).put("k", b"SECRET-CONTRACT-TEXT")
     assert "SECRET" not in str(caught.value)
+
+
+class SlowS3Client(FakeS3Client):
+    """A blocking call, like boto3 waiting on a timeout."""
+
+    def put_object(self, *, Bucket: str, Key: str, Body: bytes) -> None:
+        time.sleep(SLOW_CALL_S)
+        super().put_object(Bucket=Bucket, Key=Key, Body=Body)
+
+
+SLOW_CALL_S = 0.3
+
+
+async def test_a_slow_store_call_does_not_block_the_event_loop() -> None:
+    store = store_with(SlowS3Client())
+    ticks = 0
+
+    async def ticker() -> None:
+        nonlocal ticks
+        while True:
+            await asyncio.sleep(0.01)
+            ticks += 1
+
+    task = asyncio.create_task(ticker())
+    await store.put("k", b"x")
+    task.cancel()
+    # A blocked loop would have run the ticker about once during the 0.3 s call.
+    assert ticks >= 10

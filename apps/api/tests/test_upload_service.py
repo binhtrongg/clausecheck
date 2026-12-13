@@ -1,13 +1,15 @@
 """Uploads: file checks, the pending/ready/failed machine, quota, expiry, restart, owners."""
 
 import dataclasses
-from datetime import timedelta
+import hashlib
+from datetime import datetime, timedelta
 
 import pytest
 
 from adapters.fakes.ocr import FakeOCR
 from app.auth.subject import Subject
 from app.composition import upload_service
+from app.composition.container import Container
 from app.config import Settings
 from app.http.errors import ApiError
 from app.upload.errors import DocumentNotFoundError, DocumentNotReadyError
@@ -242,3 +244,54 @@ async def test_no_file_is_left_when_the_record_cannot_be_saved(
     with pytest.raises(OSError):
         await service.accept(ALICE, ADDRESS, "a.png", png())
     assert not container.file_store.keys()  # type: ignore[attr-defined]  # fake-only helper
+
+
+async def test_object_keys_hold_only_ids_never_what_the_user_typed() -> None:
+    container, _ = container_with()
+    service = service_for(container)
+    name = "../Hợp đồng lao động (bản 1).png"
+    started = await service.accept(ALICE, ADDRESS, name, png())
+    await service.wait_idle()
+    keys = container.file_store.keys()  # type: ignore[attr-defined]  # fake-only helper
+    assert keys
+    sha256 = hashlib.sha256(png()).hexdigest()
+    allowed = {
+        f"users/{ALICE.id}/{started.doc_id}/original",
+        f"users/{ALICE.id}/{started.doc_id}/text",
+        f"users/{ALICE.id}/ocr/{sha256}",
+    }
+    assert set(keys) <= allowed
+    for key in keys:
+        assert "Hợp" not in key and ".." not in key and " " not in key and ".png" not in key
+
+
+async def _old_layout_record(container: Container, expires_at: datetime) -> DocumentRecord:
+    """A ready document made before the move to s3: its files are not in the new store."""
+    record = DocumentRecord(
+        doc_id="d_old",
+        user_id=ALICE.id,
+        status="ready",
+        sha256="0" * 64,
+        created_at=container.clock.now(),
+        expires_at=expires_at,
+        pages=1,
+        tokens=10,
+        filename="cu.pdf",
+    )
+    await container.repositories.documents.add(record)
+    return record
+
+
+async def test_a_document_whose_files_are_not_in_the_store_reads_as_not_found() -> None:
+    container, clock = container_with()
+    service = service_for(container)
+    await _old_layout_record(container, clock.now() + timedelta(hours=1))
+    with pytest.raises(DocumentNotFoundError):
+        await service.load(ALICE, ["d_old"])
+
+
+async def test_expiry_does_not_crash_on_files_that_are_not_in_the_store() -> None:
+    container, clock = container_with()
+    service = service_for(container)
+    await _old_layout_record(container, clock.now() - timedelta(seconds=1))
+    assert await service.delete_expired() == 1
