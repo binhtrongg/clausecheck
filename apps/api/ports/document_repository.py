@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Literal, Protocol
 
 DocumentStatus = Literal["pending", "ready", "failed"]
+AttachmentKind = Literal["image", "pdf"]
 
 
 @dataclass(frozen=True)
@@ -22,6 +23,9 @@ class DocumentRecord:
     error_code: str | None = None
     # Shown back to the owner only; never logged.
     filename: str = ""
+    # Unknown (None) for documents made before these were kept.
+    kind: AttachmentKind | None = None
+    size_bytes: int | None = None
 
 
 class DocumentRepository(Protocol):

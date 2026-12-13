@@ -19,16 +19,16 @@ from app.upload.errors import (
 )
 from app.upload.ingest import Ingestor
 from contract.models import DocErrorCode, Document
-from ingestion.attachments.inspect import RejectedFileError, UploadLimits, inspect_file
+from ingestion.attachments.inspect import FileKind, RejectedFileError, UploadLimits, inspect_file
+from ingestion.attachments.names import clean_filename
 from ingestion.attachments.stored import delete_document, load_pages, original_key, text_key
 from ports.clock import Clock
-from ports.document_repository import DocumentRecord, DocumentRepository
+from ports.document_repository import AttachmentKind, DocumentRecord, DocumentRepository
 from ports.file_store import FileStore, FileStoreError
 from ports.vision_ocr import PageText
 
 logger = logging.getLogger(__name__)
 
-FILENAME_MAX_CHARS = 255
 HTTP_UNAUTHORIZED = 401
 HTTP_TOO_LARGE = 413
 HTTP_UNSUPPORTED = 415
@@ -44,6 +44,17 @@ class Attachment:
     filename: str
     pages: tuple[PageText, ...]
     tokens: int
+    # What a message keeps about the file (never its content), for the attachment list.
+    kind: AttachmentKind | None
+    size_bytes: int | None
+    expires_at: datetime
+
+
+_KIND_NAMES: dict[FileKind, AttachmentKind] = {
+    FileKind.PDF: "pdf",
+    FileKind.PNG: "image",
+    FileKind.JPEG: "image",
+}
 
 
 def _view(record: DocumentRecord) -> Document:
@@ -123,7 +134,9 @@ class UploadService:
             created_at=now,
             expires_at=now + self._ttl,
             pages=info.pages,
-            filename=name[:FILENAME_MAX_CHARS] or "file",
+            filename=clean_filename(name),
+            kind=_KIND_NAMES[info.kind],
+            size_bytes=len(data),
         )
         try:
             await self._store(record, data)
@@ -178,7 +191,17 @@ class UploadService:
             if pages is None:
                 logger.error("document %s: text is missing from the store", doc_id)
                 raise DocumentNotFoundError
-            loaded.append(Attachment(doc_id, record.filename, tuple(pages), record.tokens or 0))
+            loaded.append(
+                Attachment(
+                    doc_id,
+                    record.filename,
+                    tuple(pages),
+                    record.tokens or 0,
+                    record.kind,
+                    record.size_bytes,
+                    record.expires_at,
+                )
+            )
         if sum(a.tokens for a in loaded) > self._direct_max_tokens:
             # RAG mode would take over here once it exists.
             raise AttachmentsTooLargeError(ATTACHMENTS_TOO_LARGE_MESSAGE)

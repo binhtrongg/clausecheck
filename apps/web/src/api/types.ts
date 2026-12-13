@@ -266,6 +266,7 @@ export interface Conversation {
  * via the `definition` "Message".
  */
 export interface Message {
+  attachments?: MessageAttachment[];
   citations: Citation[];
   content: string;
   created_at: string;
@@ -274,6 +275,19 @@ export interface Message {
   role: "user" | "assistant";
   run_id: string;
   status: "complete" | "partial" | "cancelled" | "error";
+}
+/**
+ * A file sent with a question: its facts only, never its content, text or location.
+ *
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "MessageAttachment".
+ */
+export interface MessageAttachment {
+  id: string;
+  kind: ("image" | "pdf") | null;
+  name: string | null;
+  size_bytes: number | null;
+  status: "available" | "expired";
 }
 /**
  * This interface was referenced by `ApiContract`'s JSON-Schema

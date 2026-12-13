@@ -8,7 +8,7 @@ from sqlalchemy import delete, select, update
 from adapters.postgres.engine import Sessions
 from adapters.postgres.models import DocumentRow
 from adapters.postgres.values import literal
-from ports.document_repository import DocumentRecord, DocumentStatus
+from ports.document_repository import AttachmentKind, DocumentRecord, DocumentStatus
 
 
 def _record(row: DocumentRow) -> DocumentRecord:
@@ -24,6 +24,8 @@ def _record(row: DocumentRow) -> DocumentRecord:
         tokens=row.tokens,
         error_code=row.error_code,
         filename=row.filename,
+        kind=None if row.kind is None else literal(row.kind, get_args(AttachmentKind)),
+        size_bytes=row.size_bytes,
     )
 
 
@@ -44,6 +46,8 @@ class PostgresDocumentRepository:
             created_at=document.created_at,
             expires_at=document.expires_at,
             filename=document.filename,
+            kind=document.kind,
+            size_bytes=document.size_bytes,
         )
         async with self._sessions.begin() as session:
             session.add(row)

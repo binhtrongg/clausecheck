@@ -8,7 +8,7 @@ from dataclasses import asdict
 
 from agent.context import RunContext
 from agent.timings import StageTimings
-from app.chat.outcome import attachment_texts, error_code, message_status
+from app.chat.outcome import attachment_refs, attachment_texts, error_code, message_status
 from app.chat.records import finished_record, started_record
 from app.chat.screening import Screened
 from app.chat.state import REFUNDED_STATUSES, Caller, ChatDependencies, OpenedChat, Run
@@ -161,7 +161,13 @@ class ChatService:
             run.conversation = await conversations.start_new(
                 subject, opened.question, opened.run_id, title
             )
-        await conversations.add_question(subject, run.conversation, opened.run_id, opened.question)
+        await conversations.add_question(
+            subject,
+            run.conversation,
+            opened.run_id,
+            opened.question,
+            attachment_refs(opened.attachments),
+        )
         run.admitted = True
 
     def _start_titling(
