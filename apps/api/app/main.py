@@ -45,6 +45,8 @@ def _rate_rules(settings: Settings) -> tuple[RateRule, ...]:
         RateRule("/api/auth/", per_ip=settings.rate_limit_auth_per_ip),
         # Each acceptance stores a row, and a caller without a cookie is a new one every time.
         RateRule("/api/consent", per_ip=settings.rate_limit_auth_per_ip, methods=("POST",)),
+        # Counted before the file is looked at, so a refused upload costs a request too.
+        RateRule("/api/upload", per_ip=settings.rate_limit_upload_per_ip, methods=("POST",)),
         RateRule(
             "/api/chat",
             per_ip=settings.rate_limit_chat_per_ip,

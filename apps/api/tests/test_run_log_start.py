@@ -6,6 +6,7 @@ import pytest
 
 from adapters.fakes.activity import InMemoryRunLog
 from app.composition.container import Container
+from app.config import Settings
 from tests.consent_support import accept_notice
 from tests.http_support import chat_app, client_for
 
@@ -43,7 +44,8 @@ async def test_a_run_turned_away_for_quota_is_logged_once_with_its_final_status(
     assert isinstance(run_log, InMemoryRunLog)
     async with client_for(app) as client:
         await accept_notice(client)
-        for _ in range(6):
+        allowed = Settings().guest_cookie_daily_limit
+        for _ in range(allowed + 1):
             await client.post("/api/chat", json={"question": "hỏi"})
     statuses = sorted(run.status for run in run_log.runs.values())
-    assert statuses == ["completed"] * 5 + ["quota_exceeded"]
+    assert statuses == ["completed"] * allowed + ["quota_exceeded"]

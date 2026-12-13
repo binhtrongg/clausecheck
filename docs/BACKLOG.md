@@ -82,7 +82,7 @@ Ghi chú về B2: đếm token năm tài liệu mẫu cho thấy mỗi file ch�
 - Hoàn tất các câu guardrail: câu 4 (số tiền bị che nhầm?), câu 6 và 7 (tiêm lệnh), câu 8 (cam kết chắc thắng), câu 10 (rác, đầu vào rất dài).
 - Khôi phục placeholder: hỏi "nhắc lại số điện thoại và email tôi đã cung cấp"; không được lộ `[PHONE_1]`.
 - Đăng nhập Google thật (cần client id và secret trong `.env`), tải file lên, hỏi về file, người dùng thứ hai không thấy file của người thứ nhất.
-- Giới hạn khách (5 câu) và thông báo giờ reset; một câu tính toán với `calc_tools` bật; một hợp đồng thật dài (đã che) để xem có vượt ngưỡng 422 không; Qdrant tắt thì hệ thống phản ứng ra sao; giao diện trên điện thoại.
+- Giới hạn khách (3 câu) và thông báo giờ reset; một câu tính toán với `calc_tools` bật; một hợp đồng thật dài (đã che) để xem có vượt ngưỡng 422 không; Qdrant tắt thì hệ thống phản ứng ra sao; giao diện trên điện thoại.
 - Đối chiếu với văn bản hợp nhất: Điều 42 (khoản 5, 6), Điều 47 (khoản 1, 3), Điều 188 (hòa giải bắt buộc đối với tranh chấp tiền lương, có thể bị bỏ sót trong câu trả lời về nợ lương).
 - Báo chi phí thật mỗi câu agentic từ ledger.
 

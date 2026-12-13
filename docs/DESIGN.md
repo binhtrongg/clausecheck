@@ -452,7 +452,7 @@ Guard chạy ở hai chỗ: khi upload (giới hạn, kiểm tra file, rồi vă
 |---|---|
 | Câu hỏi tối đa 4.000 ký tự; lịch sử đưa vào prompt tối đa 10 tin và 2.000 token (chưa chặn số lượt của hội thoại) | chặn (độ dài câu hỏi); cắt bớt (lịch sử) |
 | Mỗi file tối đa 10 MB, 30 trang PDF, 25 triệu điểm ảnh; tối đa 10 trang gửi OCR | chặn |
-| Quota ngày (khách 5 câu theo cookie, 30 theo IP; người dùng 30 câu, 5 lượt tải) và rate limit mỗi phút | chặn (`quota_exceeded`, 429) |
+| Quota ngày (khách 3 câu theo cookie, 30 theo IP; người dùng 10 câu, 5 lượt tải) và rate limit mỗi phút | chặn (`quota_exceeded`, 429) |
 
 **b) Kiểm tra file:**
 
@@ -715,6 +715,6 @@ clausecheck/
 2. Quét PII rò rỉ và lộ prompt trên câu trả lời đang stream.
 3. `check_contract`, `search_attachment` và chế độ `rag`.
 4. Langfuse, bộ ca thử của guard, ngưỡng hồi quy trong CI.
-5. Đưa thông báo dữ liệu gửi cho nhà cung cấp lên giao diện trước khi có người dùng thật; deploy lên domain; ảnh chụp hoặc GIF cho README.
+5. Deploy lên domain (làm theo `docs/DEPLOY.md`); ảnh chụp hoặc GIF cho README. Thông báo dữ liệu và trang `/data-policy` đã có trên giao diện.
 
 Thứ tự cắt nếu trễ: trang Độ tin cậy (đưa vào README), thí nghiệm parent-child, ảnh (chỉ giữ PDF), `check_contract` chạy tuần tự thay vì song song. Không cắt eval.

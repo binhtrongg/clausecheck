@@ -2,7 +2,7 @@
 
 ClauseCheck trả lời câu hỏi về Bộ luật Lao động 2019 bằng tiếng Việt, dựa trên văn bản hợp nhất 18/VBHN-VPQH ngày 12/02/2026. Bên dưới là agentic RAG: agent tự tìm điều luật liên quan rồi trả lời kèm trích dẫn.
 
-Ngoài tra cứu, nó tính được trợ cấp thôi việc, trợ cấp mất việc, tiền làm thêm giờ và số ngày phép năm. Đăng nhập rồi thì bạn đính kèm được hợp đồng (PDF hoặc ảnh) để hỏi. Câu nào ngoài phạm vi, nó từ chối.
+Ngoài tra cứu, nó tính được trợ cấp thôi việc, trợ cấp mất việc, tiền làm thêm giờ và số ngày phép năm. Khách hỏi tối đa 3 câu mỗi ngày, người đăng nhập 10 câu. Đăng nhập rồi thì bạn đính kèm được hợp đồng (PDF hoặc ảnh) để hỏi. Câu nào ngoài phạm vi, nó từ chối.
 
 Backend dùng FastAPI, LangGraph, Qdrant và Postgres, frontend dùng React. Câu trả lời được stream qua SSE, có lớp kiểm tra đầu vào và che thông tin cá nhân (PII).
 
@@ -12,6 +12,8 @@ Backend dùng FastAPI, LangGraph, Qdrant và Postgres, frontend dùng React. Câ
 <!-- TODO: thêm GIF demo -->
 
 ## Chính sách dữ liệu
+
+Nội dung dưới đây cũng nằm ở trang `/data-policy` của chính ứng dụng, nơi hộp thoại đồng ý dẫn tới.
 
 Bản này là demo kỹ thuật. Đừng tải hợp đồng hoặc giấy tờ thật. Trước khi gửi câu hỏi hay file, bạn phải đồng ý với thông báo trên giao diện; không đồng ý thì chỉ xem được. Hệ thống lưu lại ai đã đồng ý (mã khách hoặc tài khoản), phiên bản thông báo và thời điểm, và hỏi lại khi phiên bản thay đổi.
 
@@ -58,7 +60,7 @@ CLAUSECHECK_CLOUDFLARE_API_TOKEN=...    # token có quyền Workers AI
 
 Rồi chạy lại hai lệnh `up` và `index` ở trên. Bước `index` là bắt buộc, vì đổi embedder thì phải nạp lại chỉ mục. Lưu ý là từ đây cả `index` lẫn chat đều gọi API tính phí.
 
-Đăng nhập lúc này vẫn là giả. Để dùng đăng nhập thật, đặt `CLAUSECHECK_AUTH_PROVIDER=google` cùng các biến Google và JWT trong `.env.example`. **Đừng mở bản đăng nhập giả ra internet.** Nếu chạy trên máy chủ, đặt `SITE_ADDRESS` là tên miền của bạn.
+Đăng nhập lúc này vẫn là giả. Để dùng đăng nhập thật, đặt `CLAUSECHECK_AUTH_PROVIDER=google` cùng các biến Google và JWT trong `.env.example`. Server không khởi động nếu đăng nhập còn là giả mà `SITE_ADDRESS` không phải `localhost`, vì khi đó mọi khách là cùng một tài khoản. Nếu chạy trên máy chủ, đặt `SITE_ADDRESS` là tên miền của bạn và làm theo [DEPLOY](docs/DEPLOY.md).
 
 `shipping_v2` là `shipping` thêm vài thay đổi, mỗi cái sau một flag: đặt tên cho trợ lý, không tra cứu với câu xã giao hoặc lạc đề, đưa ngữ cảnh hội thoại vào câu hỏi nối tiếp, cho model chọn đọc thêm điều được dẫn tới, tối đa 4 lần tìm thay vì 3, dành một vòng cho công cụ tính khi chạm trần, nói rõ khi hết lượt tìm, và đánh dấu trích dẫn chưa được xác minh. Nếu bạn không đặt gì, Compose dùng profile này. Có điều **`shipping_v2` chưa được đo**, các số bên dưới là của `shipping`.
 
@@ -160,6 +162,7 @@ docs/        thiết kế và ghi chép
 - [DESIGN](docs/DESIGN.md): thiết kế, eval, giới hạn.
 - [BACKEND](docs/BACKEND.md): API, hội thoại, quota, upload.
 - [Nhật ký quyết định](docs/rag-decision-log.md): từng thí nghiệm và lý do chọn.
+- [DEPLOY](docs/DEPLOY.md): triển khai lên máy chủ, dừng khẩn cấp, backup, rollback.
 - [DEVELOPMENT](docs/DEVELOPMENT.md): chạy không dùng Docker, flag, test, kiểm tra Caddy.
 
 ## License

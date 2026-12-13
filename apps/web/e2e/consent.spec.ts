@@ -18,10 +18,14 @@ test("a visitor who has not accepted cannot send", async ({ page }) => {
   });
   await page.goto("/");
   await expect(dialog(page)).toContainText("DeepSeek (Trung Quốc) và Cloudflare Workers AI");
-  await expect(dialog(page).getByRole("link", { name: "Chính sách dữ liệu" })).toHaveAttribute(
-    "href",
-    /github\.com\/.+#chính-sách-dữ-liệu$/,
-  );
+  const policyLink = dialog(page).getByRole("link", { name: "Chính sách dữ liệu" });
+  await expect(policyLink).toHaveAttribute("href", "/data-policy");
+  // The page is served by the app itself, so it opens whether or not any repository is public.
+  const [policy] = await Promise.all([page.context().waitForEvent("page"), policyLink.click()]);
+  await expect(policy.getByRole("heading", { name: "Chính sách dữ liệu", level: 1 })).toBeVisible();
+  await expect(policy.getByText("lưu và xử lý tại Trung Quốc")).toBeVisible();
+  await expect(policy.getByText(/không phải tư vấn pháp lý/).first()).toBeVisible();
+  await policy.close();
   await page.getByRole("button", { name: "Không đồng ý" }).click();
 
   await page.getByLabel(QUESTION_LABEL).fill("mock:answer");

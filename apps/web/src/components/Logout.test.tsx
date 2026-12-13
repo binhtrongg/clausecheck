@@ -21,7 +21,7 @@ describe("logout", () => {
     await userEvent.type(await screen.findByRole("textbox"), "một câu hỏi dở dang");
     await userEvent.click(await screen.findByRole("button", { name: "Đăng xuất" }));
 
-    expect(await screen.findByText(/Còn 5 lượt hỏi hôm nay/)).toBeVisible();
+    expect(await screen.findByText(/Còn 3 lượt hỏi hôm nay/)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Đăng xuất" })).not.toBeInTheDocument();
     expect(screen.getByRole("textbox")).toHaveValue("");
   });

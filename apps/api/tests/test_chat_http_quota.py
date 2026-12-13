@@ -8,6 +8,7 @@ from pydantic import TypeAdapter
 from app.composition.container import Container
 from app.config import Settings
 from app.main import create_app
+from events.messages import GUEST_QUOTA_MESSAGE
 from events.schema import ErrorEvent, Event, QuotaUpdate
 from ports.daily_cost import DailyCost
 from ports.errors import BudgetExceededError
@@ -59,6 +60,9 @@ async def test_a_guest_with_no_uses_is_told_so_in_the_stream() -> None:
     assert [e.type for e in events] == ["run_start", "error"]
     assert isinstance(events[-1], ErrorEvent) and events[-1].code == "quota_exceeded"
     assert me["quota"]["questions_remaining"] == 0
+    # The guest is told what signing in gives, from the configured limit.
+    assert events[-1].message == GUEST_QUOTA_MESSAGE.format(limit=Settings().user_daily_questions)
+    assert "10" in events[-1].message
 
 
 async def test_a_restart_resumes_the_days_spending_so_the_cap_still_holds() -> None:

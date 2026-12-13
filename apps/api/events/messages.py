@@ -15,3 +15,8 @@ ERROR_MESSAGES: dict[ErrorCode, str] = {
     "quota_exceeded": "Bạn đã hết lượt hỏi trong hôm nay.",
     "input_blocked": "Câu hỏi bị từ chối vì có nội dung không được phép.",
 }
+
+# A guest who is out of questions is told what signing in gives.
+GUEST_QUOTA_MESSAGE = (
+    "Bạn đã hết lượt hỏi trong hôm nay. Đăng nhập để có {limit} lượt hỏi mỗi ngày."
+)
