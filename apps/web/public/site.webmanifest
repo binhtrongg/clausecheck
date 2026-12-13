@@ -1,0 +1,14 @@
+{
+  "name": "Hỏi Đam",
+  "short_name": "Hỏi Đam",
+  "description": "Hỏi đáp Bộ luật Lao động có trích dẫn",
+  "lang": "vi",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#1f2a44",
+  "background_color": "#ffffff",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

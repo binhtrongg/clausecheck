@@ -6,6 +6,9 @@ RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
+# Public address used in link-preview tags; empty keeps the default from vite.config.ts.
+ARG VITE_SITE_URL=
+ENV VITE_SITE_URL=$VITE_SITE_URL
 RUN pnpm build
 
 FROM node:22.23.5-alpine

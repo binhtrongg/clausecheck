@@ -55,6 +55,9 @@
 	# The built web app. Compression is only for these static files.
 	handle {
 		encode zstd gzip
+		# Not every mime table knows .webmanifest, and nosniff stops browsers from guessing.
+		@manifest path /site.webmanifest
+		header @manifest Content-Type application/manifest+json
 		root * /srv
 		try_files {path} /index.html
 		file_server
