@@ -10,7 +10,7 @@ import { describeHttpFailure } from "./failureMessages";
 import type { RunAction } from "./reducer";
 import { runChat } from "./runChat";
 import { conversationToTurns } from "./storedTurns";
-import { chatReducer, initialChatState } from "./turns";
+import { chatReducer, initialChatState, previewUrlsOf, type TurnAttachment } from "./turns";
 
 type DocumentIds = NonNullable<ChatRequest["document_ids"]>;
 const MAX_DOCUMENTS = 5;
@@ -36,6 +36,23 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const lastDocumentIdsRef = useRef<readonly string[]>([]);
   const editingTitleIdRef = useRef<string | null>(null);
   const { conversationId } = state;
+
+  // A preview URL lives as long as a turn shows it: the ones that left the turns (a new or
+  // another conversation) are revoked, and all of them when the provider goes away.
+  const heldUrlsRef = useRef<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    const current = previewUrlsOf(state.turns);
+    for (const url of heldUrlsRef.current) {
+      if (!current.has(url)) URL.revokeObjectURL(url);
+    }
+    heldUrlsRef.current = current;
+  }, [state.turns]);
+  useEffect(
+    () => () => {
+      for (const url of heldUrlsRef.current) URL.revokeObjectURL(url);
+    },
+    [],
+  );
 
   // The URL is the source of truth for which conversation is open. The latest id is read from
   // a ref so this only reacts to URL changes: a new conversation gets its id from the server
@@ -101,12 +118,21 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   );
 
   const send = useCallback(
-    async (question: string, documentIds: readonly string[] = []) => {
+    async (
+      question: string,
+      documentIds: readonly string[] = [],
+      attachments: readonly TurnAttachment[] = [],
+    ) => {
       const controller = new AbortController();
       controllerRef.current = controller;
       lastDocumentIdsRef.current = documentIds;
       turnCounterRef.current += 1;
-      dispatch({ type: "submit", turnId: `turn-${turnCounterRef.current}`, question });
+      dispatch({
+        type: "submit",
+        turnId: `turn-${turnCounterRef.current}`,
+        question,
+        attachments,
+      });
       try {
         await runChat(
           {
@@ -131,12 +157,14 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     [conversationId, onRunAction, queryClient],
   );
 
-  const lastQuestion = state.turns[state.turns.length - 1]?.question;
+  const lastTurn = state.turns[state.turns.length - 1];
   const retry = useCallback(async () => {
-    if (lastQuestion === undefined) return;
+    if (lastTurn === undefined) return;
+    // Both dispatches land in one render, so the files move to the new turn and their
+    // preview URLs are never seen as gone.
     dispatch({ type: "drop_last_turn" });
-    await send(lastQuestion, lastDocumentIdsRef.current);
-  }, [lastQuestion, send]);
+    await send(lastTurn.question, lastDocumentIdsRef.current, lastTurn.attachments);
+  }, [lastTurn, send]);
 
   const newConversation = useCallback(() => {
     controllerRef.current?.abort();

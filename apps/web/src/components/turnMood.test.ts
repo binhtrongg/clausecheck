@@ -17,7 +17,7 @@ function runWith(kind: string | null): RunState {
 }
 
 function turnOf(run: RunState): Turn {
-  return { id: "t", question: "q", run, failure: null, stored: null };
+  return { id: "t", question: "q", attachments: [], run, failure: null, stored: null };
 }
 
 const moodFor = (run: RunState, celebrating = false) =>

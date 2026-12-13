@@ -180,3 +180,37 @@ test("streams unfinished Markdown, restored text, citations and plain code safel
   await expect(answer.locator("img, script")).toHaveCount(0);
   await expect(answer.getByRole("link", { name: "Điều 36, khoản 2" })).toHaveCount(0);
 });
+
+test("files go into the bubble of the message they were sent with, on a narrow screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  await page.getByRole("link", { name: "Đăng nhập với Google" }).first().click();
+  await expect(page.getByRole("button", { name: "Đính kèm tệp" })).toBeEnabled();
+
+  const picker = page.getByLabel("Chọn tệp PDF hoặc ảnh");
+  await picker.setInputFiles("e2e/fixtures/anh.png");
+  await expect(page.getByRole("img", { name: "anh.png" })).toBeVisible();
+  await picker.setInputFiles("e2e/fixtures/hop-dong-lao-dong-nguyen-van-a-2026-ban-cuoi.pdf");
+  await expect(page.getByText("Sẵn sàng")).toHaveCount(2, { timeout: 15000 });
+
+  await page.getByLabel(QUESTION_LABEL).fill("mock:answer");
+  await page.getByRole("button", { name: "Gửi" }).click();
+  const files = page.getByRole("list", { name: "Tệp đính kèm" });
+  await expect(files.getByRole("button", { name: "Xem ảnh anh.png" })).toBeVisible();
+  await expect(files.getByRole("link", { name: /hop-dong-lao-dong/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Bỏ tệp anh.png" })).toHaveCount(0);
+
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(false);
+
+  const thumbnail = files.getByRole("button", { name: "Xem ảnh anh.png" });
+  await thumbnail.click();
+  await expect(page.getByRole("dialog", { name: "anh.png" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(thumbnail).toBeFocused();
+});

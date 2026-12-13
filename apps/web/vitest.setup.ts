@@ -25,3 +25,10 @@ if (typeof window !== "undefined") {
     dispatchEvent: () => false,
   });
 }
+
+// jsdom has no Blob URLs; tests that look at them replace these with spies.
+if (typeof URL !== "undefined") {
+  let counter = 0;
+  URL.createObjectURL = () => `blob:test/${++counter}`;
+  URL.revokeObjectURL = () => undefined;
+}
