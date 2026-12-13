@@ -24,7 +24,7 @@ Bản này là demo kỹ thuật. Đừng tải hợp đồng hoặc giấy tờ
 
 **Che thông tin cá nhân chỉ được một phần.** Email, số điện thoại và số giấy tờ có nhãn được che trước khi gửi. Tên người, địa chỉ và số không có nhãn vẫn lọt. Ảnh và PDF scan được gửi nguyên cho DeepSeek để đọc chữ, trước khi có chữ để che.
 
-**Lưu trên máy chủ.** Hội thoại được giữ 7 ngày (khách) hoặc 30 ngày (đã đăng nhập) kể từ lần dùng cuối, và bạn xóa được. File đính kèm hết hạn sau 24 giờ. Bản ghi đồng ý chưa có thời hạn xóa.
+**Lưu trên máy chủ.** Hội thoại được giữ 7 ngày (khách) hoặc 30 ngày (đã đăng nhập) kể từ lần dùng cuối, và bạn xóa được. File đính kèm hết hạn sau 24 giờ; nếu máy chủ lưu file ở Cloudflare R2, bucket còn một quy tắc xóa nốt sau tối đa 2 ngày. Bản ghi đồng ý chưa có thời hạn xóa.
 
 ## Chạy thử
 

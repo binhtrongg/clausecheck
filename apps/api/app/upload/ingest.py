@@ -80,7 +80,7 @@ class Ingestor:
             if not any(page.text for page in pages):
                 await self._fail(document, ERROR_OCR)
                 return
-            await save_pages(self._files, text_key(document.doc_id), pages)
+            await save_pages(self._files, text_key(document.user_id, document.doc_id), pages)
             tokens = estimate_tokens(pages, self._settings.chars_per_token)
             ready = replace(document, status="ready", pages=len(pages), pages_done=len(pages))
             await self._documents.update(replace(ready, tokens=tokens))
@@ -95,7 +95,7 @@ class Ingestor:
         cached = await load_pages(self._files, cache_key(document.user_id, document.sha256))
         if cached is not None:
             return cached
-        data = await self._files.get(original_key(document.doc_id))
+        data = await self._files.get(original_key(document.user_id, document.doc_id))
 
         async def progress(done: int) -> None:
             await self._documents.update(replace(document, pages_done=done))

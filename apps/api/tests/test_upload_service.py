@@ -1,18 +1,21 @@
 """Uploads: file checks, the pending/ready/failed machine, quota, expiry, restart, owners."""
 
 import dataclasses
-from datetime import timedelta
+import hashlib
+from datetime import datetime, timedelta
 
 import pytest
 
 from adapters.fakes.ocr import FakeOCR
 from app.auth.subject import Subject
 from app.composition import upload_service
+from app.composition.container import Container
 from app.config import Settings
 from app.http.errors import ApiError
 from app.upload.errors import DocumentNotFoundError, DocumentNotReadyError
 from ports.document_repository import DocumentRecord
 from ports.errors import PortError
+from ports.file_store import FileStoreError
 from ports.vision_ocr import PageText
 from tests.slice.support import quota_service
 from tests.upload_support import (
@@ -189,7 +192,10 @@ async def test_expired_documents_are_deleted_with_their_files() -> None:
     assert await service.delete_expired() == 1
     with pytest.raises(DocumentNotFoundError):
         await service.status(ALICE, started.doc_id)
-    for key in (f"docs/{started.doc_id}/original", f"docs/{started.doc_id}/text"):
+    for key in (
+        f"users/{ALICE.id}/{started.doc_id}/original",
+        f"users/{ALICE.id}/{started.doc_id}/text",
+    ):
         with pytest.raises(KeyError):
             await container.file_store.get(key)
 
@@ -206,3 +212,86 @@ async def test_after_a_restart_pending_documents_are_failed() -> None:
     after = await service.status(ALICE, "d_lost")
     assert (after.status, after.error_code) == ("failed", "internal_error")
     assert (await service.status(ALICE, "d_done")).status == "ready"
+
+
+async def test_a_failing_file_store_gives_a_clear_error_and_returns_the_use(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    container, _ = container_with()
+    quota = quota_service(1)
+    service = upload_service(container, quota, Settings())
+
+    async def unavailable(key: str, data: bytes) -> None:
+        raise FileStoreError("store unreachable: ConnectTimeoutError")
+
+    monkeypatch.setattr(container.file_store, "put", unavailable)
+    with pytest.raises(ApiError) as caught:
+        await service.accept(ALICE, ADDRESS, "a.png", png())
+    assert caught.value.status == 503
+    assert await quota.consume(ALICE, ADDRESS, "uploads") is not None
+
+
+async def test_no_file_is_left_when_the_record_cannot_be_saved(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    container, _ = container_with()
+    service = upload_service(container, quota_service(1), Settings())
+
+    async def broken(document: DocumentRecord) -> None:
+        raise OSError("database down")
+
+    monkeypatch.setattr(container.repositories.documents, "add", broken)
+    with pytest.raises(OSError):
+        await service.accept(ALICE, ADDRESS, "a.png", png())
+    assert not container.file_store.keys()  # type: ignore[attr-defined]  # fake-only helper
+
+
+async def test_object_keys_hold_only_ids_never_what_the_user_typed() -> None:
+    container, _ = container_with()
+    service = service_for(container)
+    name = "../Hợp đồng lao động (bản 1).png"
+    started = await service.accept(ALICE, ADDRESS, name, png())
+    await service.wait_idle()
+    keys = container.file_store.keys()  # type: ignore[attr-defined]  # fake-only helper
+    assert keys
+    sha256 = hashlib.sha256(png()).hexdigest()
+    allowed = {
+        f"users/{ALICE.id}/{started.doc_id}/original",
+        f"users/{ALICE.id}/{started.doc_id}/text",
+        f"users/{ALICE.id}/ocr/{sha256}",
+    }
+    assert set(keys) <= allowed
+    for key in keys:
+        assert "Hợp" not in key and ".." not in key and " " not in key and ".png" not in key
+
+
+async def _old_layout_record(container: Container, expires_at: datetime) -> DocumentRecord:
+    """A ready document made before the move to s3: its files are not in the new store."""
+    record = DocumentRecord(
+        doc_id="d_old",
+        user_id=ALICE.id,
+        status="ready",
+        sha256="0" * 64,
+        created_at=container.clock.now(),
+        expires_at=expires_at,
+        pages=1,
+        tokens=10,
+        filename="cu.pdf",
+    )
+    await container.repositories.documents.add(record)
+    return record
+
+
+async def test_a_document_whose_files_are_not_in_the_store_reads_as_not_found() -> None:
+    container, clock = container_with()
+    service = service_for(container)
+    await _old_layout_record(container, clock.now() + timedelta(hours=1))
+    with pytest.raises(DocumentNotFoundError):
+        await service.load(ALICE, ["d_old"])
+
+
+async def test_expiry_does_not_crash_on_files_that_are_not_in_the_store() -> None:
+    container, clock = container_with()
+    service = service_for(container)
+    await _old_layout_record(container, clock.now() - timedelta(seconds=1))
+    assert await service.delete_expired() == 1

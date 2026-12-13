@@ -31,6 +31,8 @@ from adapters.postgres.engine import create_engine, create_sessions, database_ur
 from adapters.postgres.readiness import PostgresProbe
 from adapters.qdrant_readiness import QdrantProbe
 from adapters.qdrant_store import QdrantVectorStore
+from adapters.s3_client import create_s3_client
+from adapters.s3_file_store import S3FileStore
 from app.config import Settings
 from ports.consent_repository import ConsentRepository
 from ports.conversation_repository import ConversationRepository
@@ -74,7 +76,23 @@ def build_vector_store(settings: Settings) -> tuple[VectorStore, tuple[Readiness
 def build_file_store(settings: Settings) -> FileStore:
     if settings.file_store == "memory":
         return InMemoryFileStore()
+    if settings.file_store == "s3":
+        return build_s3_file_store(settings)
     return LocalFileStore(settings.file_store_dir)
+
+
+def build_s3_file_store(settings: Settings) -> S3FileStore:
+    secret = settings.s3_secret_access_key
+    if secret is None:  # Settings refuses this; the check narrows the type for the client.
+        raise ValueError("CLAUSECHECK_S3_SECRET_ACCESS_KEY is required")
+    client = create_s3_client(
+        settings.s3_endpoint_url,
+        settings.s3_access_key_id,
+        secret,
+        settings.s3_region,
+        settings.s3_timeout_s,
+    )
+    return S3FileStore(client, settings.s3_bucket, settings.s3_prefix)
 
 
 def postgres_url(settings: Settings) -> URL:

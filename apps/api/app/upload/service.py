@@ -23,7 +23,7 @@ from ingestion.attachments.inspect import RejectedFileError, UploadLimits, inspe
 from ingestion.attachments.stored import delete_document, load_pages, original_key, text_key
 from ports.clock import Clock
 from ports.document_repository import DocumentRecord, DocumentRepository
-from ports.file_store import FileStore
+from ports.file_store import FileStore, FileStoreError
 from ports.vision_ocr import PageText
 
 logger = logging.getLogger(__name__)
@@ -33,6 +33,7 @@ HTTP_UNAUTHORIZED = 401
 HTTP_TOO_LARGE = 413
 HTTP_UNSUPPORTED = 415
 HTTP_TOO_MANY = 429
+HTTP_UNAVAILABLE = 503
 
 
 @dataclass(frozen=True)
@@ -125,8 +126,7 @@ class UploadService:
             filename=name[:FILENAME_MAX_CHARS] or "file",
         )
         try:
-            await self._files.put(original_key(record.doc_id), data)
-            await self._documents.add(record)
+            await self._store(record, data)
         except Exception:
             await self._quota.refund(ticket)
             raise
@@ -134,6 +134,27 @@ class UploadService:
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
         return _view(record)
+
+    async def _store(self, record: DocumentRecord, data: bytes) -> None:
+        """Keep the original and register it; if either step fails, nothing stays behind."""
+        key = original_key(record.user_id, record.doc_id)
+        try:
+            await self._files.put(key, data)
+        except FileStoreError as exc:
+            logger.error("document %s: file store failed: %s", record.doc_id, type(exc).__name__)
+            raise ApiError(HTTP_UNAVAILABLE, "internal_error") from exc
+        try:
+            await self._documents.add(record)
+        except Exception:
+            # No record would ever point at the file, so the expiry job could never find it.
+            await self._discard(key)
+            raise
+
+    async def _discard(self, key: str) -> None:
+        try:
+            await self._files.delete(key)
+        except FileStoreError as exc:
+            logger.error("orphaned file %s not removed: %s", key, type(exc).__name__)
 
     async def status(self, subject: Subject, doc_id: str) -> Document:
         self._require_user(subject)
@@ -153,7 +174,7 @@ class UploadService:
                 raise DocumentNotFoundError
             if record.status != "ready":
                 raise DocumentNotReadyError
-            pages = await load_pages(self._files, text_key(doc_id))
+            pages = await load_pages(self._files, text_key(record.user_id, doc_id))
             if pages is None:
                 logger.error("document %s: text is missing from the store", doc_id)
                 raise DocumentNotFoundError
