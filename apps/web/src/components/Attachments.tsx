@@ -8,6 +8,8 @@ import {
   type Attachment,
   type Attachments,
 } from "../uploads/useAttachments";
+import { truncateMiddle } from "../uploads/fileInfo";
+import { FileLabel, ImageThumb, isImageFile } from "./AttachmentThumb";
 import { LoginLink } from "./LoginLink";
 import { InputGroupButton } from "@/components/ui/input-group";
 
@@ -65,25 +67,37 @@ export function AttachButton({ attachments }: { attachments: Attachments }) {
   );
 }
 
-/** One line per attached file with its upload or processing status. */
+/** One row per attached file: its picture or icon, and its upload or processing status. */
 export function AttachmentList({ attachments }: { attachments: Attachments }) {
   if (attachments.items.length === 0) return null;
   return (
-    <ul className="flex w-full flex-col gap-1 px-3 pt-3 text-sm">
+    <ul className="flex w-full flex-col gap-2 px-3 pt-3 text-sm">
       {attachments.items.map((item) => {
         const { text, alert } = statusText(item);
+        const file = item;
         return (
-          <li key={item.key} className="flex items-center gap-2">
-            <span className="truncate font-medium">{item.filename}</span>
-            <span
-              role={alert ? "alert" : "status"}
-              className={alert ? "text-destructive" : "text-muted-foreground"}
-            >
-              {text}
-            </span>
-            {isUnauthorized(item.uploadError) && <LoginLink />}
+          <li key={item.key} className="flex items-center gap-3">
+            {isImageFile(file) ? (
+              <ImageThumb file={file} className="size-16" />
+            ) : (
+              <FileLabel file={file} />
+            )}
+            <div className="flex min-w-0 flex-col">
+              {isImageFile(file) && (
+                <span className="truncate font-medium" title={item.filename}>
+                  {truncateMiddle(item.filename)}
+                </span>
+              )}
+              <span
+                role={alert ? "alert" : "status"}
+                className={alert ? "text-destructive" : "text-muted-foreground"}
+              >
+                {text}
+              </span>
+              {isUnauthorized(item.uploadError) && <LoginLink />}
+            </div>
             <InputGroupButton
-              className="ml-auto"
+              className="ml-auto shrink-0"
               size="icon-xs"
               aria-label={`Bỏ tệp ${item.filename}`}
               onClick={() => attachments.remove(item.key)}

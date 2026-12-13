@@ -46,7 +46,16 @@ export function ChatView() {
 
   const submit = (question: string) => {
     setDraft("");
-    void send(question, attachments.readyIds);
+    // The files move from the composer into the message they were sent with.
+    const readyIds = attachments.readyIds;
+    const sent = attachments.take().map(({ key, filename, mimeType, size, previewUrl }) => ({
+      key,
+      filename,
+      mimeType,
+      size,
+      previewUrl,
+    }));
+    void send(question, readyIds, sent);
   };
 
   return (

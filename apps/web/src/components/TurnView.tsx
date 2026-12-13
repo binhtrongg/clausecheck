@@ -13,6 +13,7 @@ import { Mascot } from "./Mascot";
 import { Timeline } from "./Timeline";
 import { TurnProblem } from "./TurnProblem";
 import { moodOf } from "./turnMood";
+import { MessageAttachments } from "./MessageAttachments";
 import { Message, MessageContent } from "./ai-elements/message";
 
 interface Props {
@@ -50,9 +51,12 @@ export function TurnView({ turn, isLast, canRetry, onRetry, onOpenCitation, regi
   return (
     <CitationScope value={scope}>
     <article className="flex flex-col gap-7">
-      {turn.question !== "" && (
+      {(turn.question !== "" || turn.attachments.length > 0) && (
         <Message from="user">
-          <MessageContent>{turn.question}</MessageContent>
+          <MessageContent>
+            <MessageAttachments attachments={turn.attachments} />
+            {turn.question}
+          </MessageContent>
         </Message>
       )}
       <Message from="assistant" className="relative flex-row items-start gap-3">

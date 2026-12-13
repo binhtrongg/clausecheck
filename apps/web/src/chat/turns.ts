@@ -3,9 +3,21 @@ import { runReducer, type RunAction } from "./reducer";
 import { initialRunState, type RunState } from "./runState";
 import type { StoredAnswer } from "./storedTurns";
 
+/** A file sent with a question, as the message shows it. */
+export interface TurnAttachment {
+  key: string;
+  filename: string;
+  mimeType: string;
+  size: number;
+  /** Blob URL while this page holds the file; null for a message loaded from history, whose
+   * file is no longer kept. */
+  previewUrl: string | null;
+}
+
 export interface Turn {
   id: string;
   question: string;
+  attachments: readonly TurnAttachment[];
   run: RunState;
   /** Set when the request was rejected over HTTP before any event (401, 409, 429, ...). */
   failure: ApiError | Error | null;
@@ -24,7 +36,12 @@ export interface ChatState {
 }
 
 export type ChatAction =
-  | { type: "submit"; turnId: string; question: string }
+  | {
+      type: "submit";
+      turnId: string;
+      question: string;
+      attachments?: readonly TurnAttachment[];
+    }
   | { type: "run"; action: RunAction }
   | { type: "request_failed"; error: ApiError | Error }
   | { type: "drop_last_turn" }
@@ -79,6 +96,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       const turn: Turn = {
         id: action.turnId,
         question: action.question,
+        attachments: action.attachments ?? [],
         run: initialRunState,
         failure: null,
         stored: null,
@@ -96,4 +114,15 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
     case "new_conversation":
       return { ...initialChatState, quotaRemaining: state.quotaRemaining };
   }
+}
+
+/** Every preview URL the turns hold; the provider revokes the ones that leave this set. */
+export function previewUrlsOf(turns: readonly Turn[]): ReadonlySet<string> {
+  const urls = new Set<string>();
+  for (const turn of turns) {
+    for (const attachment of turn.attachments) {
+      if (attachment.previewUrl !== null) urls.add(attachment.previewUrl);
+    }
+  }
+  return urls;
 }

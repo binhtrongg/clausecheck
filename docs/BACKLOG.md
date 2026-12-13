@@ -164,6 +164,15 @@ Nếu `check_contract` hoặc `rag` bị cắt, ghi trong DESIGN và README là 
 
 ---
 
+## K. Giao diện: tệp đính kèm sau khi tải lại hội thoại
+
+Chưa chốt làm hay bỏ. Hiện tin có đính kèm chỉ hiện tên, ảnh và dung lượng ở phiên đang mở (giữ bằng blob URL trong state). Sau khi tải lại hoặc mở lại hội thoại thì tin cũ không còn thấy tệp nào, vì `Message` trong API không có thông tin đính kèm.
+
+- Cần một PR backend nhỏ thêm metadata đính kèm vào `Message`: chỉ tên, loại, dung lượng, không chứa nội dung file. Với tin cũ, giao diện chỉ hiện những gì có sẵn; thẻ "file không còn lưu" đã có trong `MessageAttachments` và dùng khi `previewUrl` là null.
+- Nối tin với tệp cần liên kết tài liệu với tin nhắn (hiện `DocumentRecord` không có `message_id`), cùng cần cho việc xóa theo hội thoại ở mục J.
+
+---
+
 ## I. Eval: giữ câu trả lời đã sinh để chấm lại
 
 Chưa làm. Mục đích: đổi judge thì chấm lại được mà không sinh lại bằng DeepSeek.

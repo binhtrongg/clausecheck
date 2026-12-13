@@ -37,6 +37,8 @@ export function conversationToTurns(conversation: Conversation): Turn[] {
     turns.push({
       id: message.id,
       question: message.role === "user" ? message.content : "",
+      // The API sends no attachment data with a message yet (docs/BACKLOG.md).
+      attachments: [],
       run: initialRunState,
       failure: null,
       stored: message.role === "assistant" ? storedAnswer(message) : null,
