@@ -171,6 +171,8 @@ Chưa chốt làm hay bỏ. Hiện tin có đính kèm chỉ hiện tên, ảnh 
 - Cần một PR backend nhỏ thêm metadata đính kèm vào `Message`: chỉ tên, loại, dung lượng, không chứa nội dung file. Với tin cũ, giao diện chỉ hiện những gì có sẵn; thẻ "file không còn lưu" đã có trong `MessageAttachments` và dùng khi `previewUrl` là null.
 - Nối tin với tệp cần liên kết tài liệu với tin nhắn (hiện `DocumentRecord` không có `message_id`), cùng cần cho việc xóa theo hội thoại ở mục J.
 
+- Tăng `NOTICE_VERSION` (`contract/notice.py`) khi đổi chữ của chính thông báo đồng ý, hoặc khi đã có người dùng cũ. Quyết định 12/2026 (PR #84): chưa tăng, vì chưa có người dùng thật và thông báo không mô tả thời hạn lưu.
+
 ---
 
 ## I. Eval: giữ câu trả lời đã sinh để chấm lại
