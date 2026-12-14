@@ -875,3 +875,47 @@ Mỗi câu chạy một lần: đây là kiểm tra hành vi, không phải số
 
 **Chưa có:** số đo chất lượng, đo trên pipeline đầy đủ, hay bộ câu đủ lớn để thấy hiệu quả. Mỗi câu chỉ chạy hai lần. Bật dựa trên việc không thấy hại, không phải trên bằng chứng có lợi. `shipping` và `default` không đổi (so với `main` bằng model giả: cờ tắt giống từng byte). Mở rộng bộ câu thử ghi ở `docs/BACKLOG.md`.
 
+
+## Đo, dev set, chưa phải số công bố: `shipping_v2` và hybrid_folded+rerank (14/12/2026)
+
+**Đây là dev set (28 câu), không phải số công bố.** Số công bố vẫn là test đóng băng v1 (0,745, commit `244750e`). Judge phụ (`gpt-6-luna`) **chưa chạy**; mọi số dưới đây là của judge chính. Không sửa code, không đổi cờ, profile hay `.env`; không chạm tập test.
+
+**Cấu hình.** Commit `1353043`, profile `shipping_v2`, generator `deepseek-flash`, embedder `@cf/baai/bge-m3`, prompt `answer-v3`, judge Cerebras `gpt-oss-120b` (`judge-v2`). Chạy ngoài giờ cao điểm (từ 10:01 UTC). Nhánh 2 chỉ đặt biến môi trường cho lệnh chạy: `CLAUSECHECK_HYBRID_SEARCH`, `CLAUSECHECK_RERANK`, `CLAUSECHECK_RERANKER_PROVIDER=cloudflare`, `CLAUSECHECK_SPARSE_TOKENIZER=bigram_folded` (reranker `@cf/baai/bge-reranker-base`). Nhật ký chạy ghi `1353043-dirty` vì hằng số `SESSION_CAP_USD` được nâng lên 2,6 cục bộ cho phiên này, không commit.
+
+| | Run 1: `shipping_v2` | Run 2: + hybrid_folded + rerank |
+|---|---|---|
+| Điểm mềm | 0,865 | 0,845 |
+| behavior_ok | 27/28 | 25/28 |
+| Đạt tổng thể | 21/28 | 19/28 |
+| recall@5 của xếp hạng dense (22 câu có nhãn) | 0,595 | 0,644 |
+| recall của ngữ cảnh đưa vào câu trả lời | 0,871 | 0,871 |
+| Chi phí sinh | 0,1145 USD | 0,1168 USD |
+| Chi phí chấm | 0,0596 USD | 0,0682 USD |
+| Chữ đầu tiên p50 / p95 | 10,6 / 17,4 giây | 13,4 / 19,3 giây |
+| Tổng thời gian p50 / p95 | 12,9 / 19,4 giây | 14,9 / 21,8 giây |
+
+Run 1 theo nhóm (điểm mềm, behavior_ok): A 0,819, 8/9; B 0,944, 6/6; C 0,500, 3/3; D 1,000, 2/2; E 0,958, 8/8. Run 1: trung bình 3,89 lần gọi LLM, 28.587 token vào và 3.044 ra mỗi câu; dừng tìm vì `enough` 18, `token_budget` 7, `tool_limit` 3. Chi phí theo giá ngoài giờ cao điểm, đã trừ giảm giá cache; không so trực tiếp với các số trước ngày 10/12 (xem mục chi phí trước đây là cận trên).
+
+**Đọc kết quả.**
+- Hybrid_folded+rerank **không cải thiện điểm end-to-end** trên dev: chênh 0,02 điểm mềm và 2 câu behavior_ok nằm trong khoảng nhiễu của 28 câu (runner không in khoảng tin cậy), nên không kết luận bên nào kém hơn.
+- Recall@5 của xếp hạng tăng (0,595 lên 0,644), nhưng ngữ cảnh vào câu trả lời giữ nguyên 0,871: phần tăng không tới được câu trả lời.
+- Chữ đầu tiên chậm thêm khoảng 3 giây (p50 10,6 lên 13,4), tổng chậm thêm khoảng 2 giây.
+- Đây là kết quả đo, **không phải quyết định bỏ**. Các cờ `hybrid_search`, `rerank` vẫn OFF ở mọi profile.
+- So với dev gần nhất (`dev-shipping-20261209T115043Z`: `shipping` v1, `answer-v2`, commit khác): điểm mềm khoảng 0,854 (tự tính từ bảng nhóm) so với 0,865, behavior_ok 27/28 ở cả hai. Chênh trong nhiễu; khác profile, prompt, commit, và chi phí của báo cáo cũ chưa trừ giảm giá cache.
+
+**Theo `stop_reason` (run 1, phân tích từ answers đã lưu; gợi ý, không phải kết luận).** Điểm mềm tính lại từ verdict (partial = 0,5), có thể lệch nhẹ so với runner.
+
+| stop_reason | Số câu | Điểm mềm | behavior_ok | Ý thiếu | Search / read trung bình | Token vào TB | Nhóm |
+|---|---|---|---|---|---|---|---|
+| `enough` | 18 | 0,876 | 18/18 | 7/60 | 1,89 / 0,44 | 22.469 | E6, B6, A4, C1, D1 |
+| `token_budget` | 7 | 0,781 | 6/7 | 5/27 | 3,43 / 1,14 | 43.012 | A4, C2, E1 |
+| `tool_limit` | 3 | 1,000 | 3/3 | 0/12 | 4,00 / 0 | 31.638 | A1, D1, E1 |
+
+- `enough`: câu dễ hoặc có nhãn rõ (nhóm B, E) dừng sớm, token vào thấp nhất.
+- `token_budget`: tìm nhiều và đọc thêm điều, token vào gần gấp đôi; điểm thấp nhất, và hai ca yếu nhất (q036, q306) nằm ở đây, nhưng 4 trong 7 câu vẫn đạt 1,0 ý. n=7, không đủ để nói ngân sách token là nguyên nhân.
+- `tool_limit`: 3 câu, cả ba đủ ý; không có dấu hiệu trần 4 lần tìm gây hại ở đây.
+- Gợi ý cho việc xem sau: ngân sách token của planner và số lần tìm. Chưa sửa gì.
+
+**Chưa chốt.** Các hướng dưới đây chưa thử; chi tiết ở [BACKLOG](BACKLOG.md): đưa tiêu đề điều và câu dẫn vào `embed_text` (phải nạp lại chỉ mục), và parent-child chunking (tìm trên khoản, đưa cả điều vào ngữ cảnh). Chưa có số đo cho `shipping_v2` bằng judge phụ; sẽ bổ sung vào mục này mà không đổi số Cerebras ở trên.
+
+**Chưa làm.** Judge phụ `gpt-6-luna` (chờ proxy). Báo cáo (`eval/reports/`) nằm ngoài git: cần sao lưu riêng.
