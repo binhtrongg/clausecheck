@@ -1,4 +1,5 @@
 import type { Citation, Conversation, Message } from "../api/types";
+import type { TurnAttachment } from "./turns";
 import { initialRunState } from "./runState";
 import type { Turn } from "./turns";
 
@@ -21,6 +22,18 @@ function storedAnswer(message: Message): StoredAnswer {
   };
 }
 
+/** The files of a user message as the API lists them; no file is fetched again. */
+function storedAttachments(message: Message): TurnAttachment[] {
+  return (message.attachments ?? []).map((file) => ({
+    key: file.id,
+    filename: file.name,
+    kind: file.kind,
+    size: file.size_bytes,
+    previewUrl: null,
+    expired: file.status === "expired",
+  }));
+}
+
 /**
  * Pairs each user message with the assistant message that follows it. An assistant
  * message with no question before it still gets a turn (empty question), so no stored
@@ -37,8 +50,7 @@ export function conversationToTurns(conversation: Conversation): Turn[] {
     turns.push({
       id: message.id,
       question: message.role === "user" ? message.content : "",
-      // The API sends no attachment data with a message yet (docs/BACKLOG.md).
-      attachments: [],
+      attachments: storedAttachments(message),
       run: initialRunState,
       failure: null,
       stored: message.role === "assistant" ? storedAnswer(message) : null,

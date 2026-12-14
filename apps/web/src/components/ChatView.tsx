@@ -7,6 +7,7 @@ import { useChat } from "../chat/chatContext";
 import { useIsMobile } from "../hooks/use-mobile";
 import { useCitationPanel } from "../hooks/useCitationPanel";
 import { useRestoredDraft } from "../hooks/useRestoredDraft";
+import { kindOfMime } from "../uploads/fileInfo";
 import { useAttachments } from "../uploads/useAttachments";
 import { brand } from "../brand";
 import { ArticlePanel } from "./ArticlePanel";
@@ -51,9 +52,10 @@ export function ChatView() {
     const sent = attachments.take().map(({ key, filename, mimeType, size, previewUrl }) => ({
       key,
       filename,
-      mimeType,
+      kind: kindOfMime(mimeType),
       size,
       previewUrl,
+      expired: false,
     }));
     void send(question, readyIds, sent);
   };

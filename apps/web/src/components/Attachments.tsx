@@ -8,7 +8,7 @@ import {
   type Attachment,
   type Attachments,
 } from "../uploads/useAttachments";
-import { truncateMiddle } from "../uploads/fileInfo";
+import { kindOfMime, truncateMiddle } from "../uploads/fileInfo";
 import { FileLabel, ImageThumb, isImageFile } from "./AttachmentThumb";
 import { LoginLink } from "./LoginLink";
 import { InputGroupButton } from "@/components/ui/input-group";
@@ -74,7 +74,12 @@ export function AttachmentList({ attachments }: { attachments: Attachments }) {
     <ul className="flex w-full flex-col gap-2 px-3 pt-3 text-sm">
       {attachments.items.map((item) => {
         const { text, alert } = statusText(item);
-        const file = item;
+        const file = {
+          filename: item.filename,
+          kind: kindOfMime(item.mimeType),
+          size: item.size,
+          previewUrl: item.previewUrl,
+        };
         return (
           <li key={item.key} className="flex items-center gap-3">
             {isImageFile(file) ? (

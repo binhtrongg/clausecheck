@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { XIcon } from "lucide-react";
-import { ImageThumb, type FileView } from "./AttachmentThumb";
+import { displayName, ImageThumb, type FileView } from "./AttachmentThumb";
 
 /** An image thumbnail that opens full size over the page; Esc closes and focus returns. */
 export function ImageLightbox({ file }: { file: FileView }) {
@@ -32,7 +32,7 @@ export function ImageLightbox({ file }: { file: FileView }) {
       <button
         ref={triggerRef}
         type="button"
-        aria-label={`Xem ảnh ${file.filename}`}
+        aria-label={`Xem ảnh ${displayName(file)}`}
         className="max-w-full rounded-lg focus-visible:ring-2 focus-visible:ring-ring"
         onClick={() => setOpen(true)}
       >
@@ -42,13 +42,13 @@ export function ImageLightbox({ file }: { file: FileView }) {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={file.filename}
+          aria-label={displayName(file)}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
           onClick={() => setOpen(false)}
         >
           <img
             src={file.previewUrl ?? undefined}
-            alt={file.filename}
+            alt={displayName(file)}
             className="max-h-full max-w-full rounded-lg object-contain"
             onClick={(event) => event.stopPropagation()}
           />

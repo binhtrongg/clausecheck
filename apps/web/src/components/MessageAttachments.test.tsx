@@ -1,16 +1,18 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { TurnAttachment } from "../chat/turns";
 import { MessageAttachments } from "./MessageAttachments";
 
 const IMAGE: TurnAttachment = {
-  key: "a", filename: "anh.png", mimeType: "image/png", size: 2048, previewUrl: "blob:img",
+  key: "a", filename: "anh.png", kind: "image", size: 2048, previewUrl: "blob:img", expired: false,
 };
 const PDF: TurnAttachment = {
-  key: "b", filename: "hop-dong.pdf", mimeType: "application/pdf", size: 1536, previewUrl: "blob:pdf",
+  key: "b", filename: "hop-dong.pdf", kind: "pdf", size: 1536, previewUrl: "blob:pdf", expired: false,
 };
+/** What a message loaded from the API gives: no blob. */
+const STORED: TurnAttachment = { ...PDF, key: "c", previewUrl: null };
 
 describe("MessageAttachments", () => {
   it("shows nothing for a message without files", () => {
@@ -39,12 +41,44 @@ describe("MessageAttachments", () => {
     expect(screen.getByRole("list", { name: "Tệp đính kèm" })).toHaveClass("flex-wrap");
   });
 
-  it("shows only an icon card and a note for a file that is no longer kept", () => {
-    render(<MessageAttachments attachments={[{ ...PDF, previewUrl: null }]} />);
+  it("shows a stored file that is still available as icon, name and size, with no note", () => {
+    render(<MessageAttachments attachments={[STORED]} />);
     expect(screen.getByText("hop-dong.pdf")).toBeVisible();
-    expect(screen.getByText("file không còn lưu")).toBeVisible();
+    expect(screen.getByText("1,5 KB")).toBeVisible();
+    expect(screen.queryByText("file không còn lưu")).not.toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  });
+
+  it("shows an expired file as icon, name and the note, without its size", () => {
+    render(<MessageAttachments attachments={[{ ...STORED, expired: true }]} />);
+    expect(screen.getByText("hop-dong.pdf")).toBeVisible();
+    expect(screen.getByText("file không còn lưu")).toBeVisible();
+    expect(screen.queryByText("1,5 KB")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("shows a generic card when the name, kind and size are unknown", () => {
+    const unknown = { ...STORED, filename: null, kind: null, size: null };
+    render(<MessageAttachments attachments={[unknown]} />);
+    expect(screen.getByText("Tệp đính kèm")).toBeVisible();
+    expect(screen.queryByText(/KB|MB/)).not.toBeInTheDocument();
+  });
+
+  it("shows an expired file with an unknown name as the generic card plus the note", () => {
+    const unknown = { ...STORED, filename: null, kind: null, size: null, expired: true };
+    render(<MessageAttachments attachments={[unknown]} />);
+    expect(screen.getByText("Tệp đính kèm")).toBeVisible();
+    expect(screen.getByText("file không còn lưu")).toBeVisible();
+  });
+
+  it("shows several stored files in one list, each by its own state", () => {
+    const gone = { ...STORED, key: "d", filename: "cu.pdf", expired: true };
+    render(<MessageAttachments attachments={[STORED, gone]} />);
+    const items = screen.getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(within(items[0]).queryByText("file không còn lưu")).not.toBeInTheDocument();
+    expect(within(items[1]).getByText("file không còn lưu")).toBeVisible();
   });
 
   it("opens an image in a lightbox, closes it with Esc and returns the focus", async () => {

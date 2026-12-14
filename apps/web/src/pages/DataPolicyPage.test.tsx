@@ -20,6 +20,10 @@ describe("data policy page", () => {
     expect(screen.getByText(/không giữ đầu vào và đầu ra/)).toBeVisible();
     expect(screen.getByText(/Email, số điện thoại và số giấy tờ có nhãn được che/)).toBeVisible();
     expect(screen.getByText(/không phải tư vấn pháp lý/)).toBeVisible();
+    expect(screen.getByText(/Nội dung file đính kèm bị xóa sau 24 giờ/)).toBeVisible();
+    expect(screen.getByText(/Tên, loại và dung lượng file được giữ cùng tin nhắn/)).toBeVisible();
+    expect(screen.getByText(/không ghi vào log và không gửi cho model/)).toBeVisible();
+    expect(screen.getByText(/Đừng đặt tên người/)).toBeVisible();
     expect(screen.getByRole("link", { name: "Quay lại trò chuyện" })).toHaveAttribute("href", "/");
     expect(fetchMock).not.toHaveBeenCalled();
   });

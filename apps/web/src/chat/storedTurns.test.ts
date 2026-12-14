@@ -66,4 +66,25 @@ describe("conversationToTurns", () => {
     const kept = turns.flatMap((turn) => [turn.question, turn.stored?.content]).filter(Boolean);
     expect(kept.sort()).toEqual(["a", "b", "c", "d"]);
   });
+
+  it("takes the files of a question from the API, with no blob and the expired flag", () => {
+    const question: Message = {
+      ...message("1", "user", "hỏi"),
+      attachments: [
+        { id: "d1", name: "a.pdf", kind: "pdf", size_bytes: 1536, status: "available" },
+        { id: "d2", name: null, kind: null, size_bytes: null, status: "expired" },
+      ],
+    };
+    const [turn] = conversationToTurns(conversation([question, message("2", "assistant", "đáp")]));
+    expect(turn.attachments).toEqual([
+      { key: "d1", filename: "a.pdf", kind: "pdf", size: 1536, previewUrl: null, expired: false },
+      { key: "d2", filename: null, kind: null, size: null, previewUrl: null, expired: true },
+    ]);
+  });
+
+  it("gives a message without the field, or an answer, no files", () => {
+    const answer: Message = { ...message("2", "assistant", "đáp"), attachments: [] };
+    const [turn] = conversationToTurns(conversation([message("1", "user", "hỏi"), answer]));
+    expect(turn.attachments).toEqual([]);
+  });
 });

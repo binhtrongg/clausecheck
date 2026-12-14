@@ -18,6 +18,13 @@ export function truncateMiddle(name: string): string {
   return `${name.slice(0, NAME_HEAD_CHARS)}…${name.slice(-NAME_TAIL_CHARS)}`;
 }
 
-export function isImageType(mimeType: string): boolean {
-  return mimeType.startsWith("image/");
+export type FileKind = "image" | "pdf";
+
+/** The kind the API uses, from a browser's MIME type; null for anything else. */
+export function kindOfMime(mimeType: string): FileKind | null {
+  if (mimeType.startsWith("image/")) return "image";
+  return mimeType === "application/pdf" ? "pdf" : null;
 }
+
+/** Shown when a stored message has no name for the file (a file from before names were kept). */
+export const UNNAMED_FILE = "Tệp đính kèm";

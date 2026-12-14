@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatFileSize, isImageType, truncateMiddle } from "./fileInfo";
+import { formatFileSize, kindOfMime, truncateMiddle } from "./fileInfo";
 
 describe("fileInfo", () => {
   it("writes sizes with a decimal comma", () => {
@@ -20,8 +20,9 @@ describe("fileInfo", () => {
     expect(truncateMiddle("hd.pdf")).toBe("hd.pdf");
   });
 
-  it("tells images from other types", () => {
-    expect(isImageType("image/png")).toBe(true);
-    expect(isImageType("application/pdf")).toBe(false);
+  it("tells the kind of a file from its MIME type", () => {
+    expect(kindOfMime("image/png")).toBe("image");
+    expect(kindOfMime("application/pdf")).toBe("pdf");
+    expect(kindOfMime("text/plain")).toBeNull();
   });
 });
