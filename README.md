@@ -9,7 +9,9 @@ Backend dùng FastAPI, LangGraph, Qdrant và Postgres, frontend dùng React. Câ
 > [!WARNING]
 > Đây là dự án portfolio, **không phải tư vấn pháp lý**. Đừng nhập thông tin cá nhân thật; xem [Chính sách dữ liệu](#chính-sách-dữ-liệu).
 
-<!-- TODO: thêm GIF demo -->
+![Demo: hỏi về trợ cấp mất việc làm, nhận câu trả lời có tính toán và trích điều khoản](docs/assets/demo.gif)
+
+Bản quay lại được bằng `scripts/demo/record_demo.ts` và `scripts/demo/make_gif.sh` (mỗi lần quay tốn một câu hỏi thật).
 
 ## Chính sách dữ liệu
 
