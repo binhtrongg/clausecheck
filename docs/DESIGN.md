@@ -416,6 +416,14 @@ Nguyên tắc:
 | D | 3 | 0/3 | 0.222 |
 | E | 4 | 4/4 | 0.917 |
 
+Cách đọc các chỉ số:
+
+- `behavior_ok`: câu trả lời có đúng hành vi mong đợi không (cần trả lời thì trả lời, cần từ chối thì từ chối).
+- Điểm mềm: trung bình trên các ý bắt buộc; đủ ý được 1, một phần 0,5, thiếu 0.
+- Đạt tổng thể: `behavior_ok`, không thiếu ý bắt buộc nào và không nói điều bị cấm.
+- `tool_limit`: agent đã dùng hết số lần tìm kiếm cho một câu (3 ở `shipping`).
+- Chi phí sinh là cận trên: tính toàn bộ input theo giá thường, kể cả phần DeepSeek lấy từ cache với giá rẻ hơn nhiều.
+
 **n=24 là nhỏ:** khoảng tin cậy rất rộng, chênh lệch vài câu chưa nói lên điều gì, và mỗi nhóm chỉ có 3 đến 7 câu. Khoảng Wilson coi các câu là độc lập và không tính sai số của judge.
 
 Sinh: `deepseek-flash`; embedder `@cf/baai/bge-m3`; không rerank; judge `gpt-oss-120b`; prompt `answer-v3`; streaming. Chạy bằng `pipeline.run`, không qua lớp guard của chat. Báo cáo gốc: `../eval/reports/test-shipping-frozen-20261209T142350Z.md`.
@@ -699,7 +707,7 @@ clausecheck/
     web/            React (src/: chat, components, sse, api, ...)
   eval/             golden/, judge/, metrics/, runners/, reports/
   data/laws/        raw, parsed, notes
-  docs/             DESIGN.md, BACKEND.md, DESIGN-UI.md, BACKLOG.md, DEVELOPMENT.md, rag-decision-log.md
+  docs/             DESIGN.md, BACKEND.md, DESIGN-UI.md, BACKLOG.md, DEVELOPMENT.md, DATA-POLICY.md, rag-decision-log.md
   scripts/          nạp luật, kiểm và đóng băng golden set, check_edge.sh
   deploy/           docker-compose, Caddyfile
   README.md

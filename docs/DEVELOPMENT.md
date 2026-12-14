@@ -85,3 +85,33 @@ API chỉ tin `X-Forwarded-For` từ mạng `edge` (`EDGE_SUBNET`, mặc định
 ## Stack Docker
 
 `caddy`, `web` (build bản tĩnh rồi thoát), `api`, `qdrant`, `postgres`. Chỉ Caddy mở cổng (80 và 443); API, Qdrant và Postgres nằm trong mạng Docker. API chạy `alembic upgrade head` rồi mới phục vụ.
+
+## Chạy với model thật
+
+Chuyển từ README. Bản giả (không gọi API) chạy bằng các lệnh ở README, mục "Chạy thử cục bộ".
+
+Sửa các dòng này trong `.env`:
+
+```bash
+CLAUSECHECK_PROFILE=shipping_v2
+CLAUSECHECK_GENERATOR_PROVIDER=deepseek
+CLAUSECHECK_OCR_PROVIDER=deepseek
+CLAUSECHECK_EMBEDDER_PROVIDER=cloudflare
+CLAUSECHECK_DEEPSEEK_API_KEY=...
+CLAUSECHECK_CLOUDFLARE_ACCOUNT_ID=...
+CLAUSECHECK_CLOUDFLARE_API_TOKEN=...    # token có quyền Workers AI
+```
+
+Rồi chạy lại hai lệnh `up` và `index` trong README. Bước `index` là bắt buộc, vì đổi embedder thì phải nạp lại chỉ mục. Lưu ý là từ đây cả `index` lẫn chat đều gọi API tính phí.
+
+Đăng nhập lúc này vẫn là giả. Để dùng đăng nhập thật, đặt `CLAUSECHECK_AUTH_PROVIDER=google` cùng các biến Google và JWT trong `.env.example`. Server không khởi động nếu đăng nhập còn là giả mà `SITE_ADDRESS` không phải `localhost`, vì khi đó mọi khách là cùng một tài khoản. Nếu chạy trên máy chủ, đặt `SITE_ADDRESS` là tên miền của bạn và làm theo [DEPLOY](docs/DEPLOY.md).
+
+`shipping_v2` là `shipping` thêm vài thay đổi, mỗi cái sau một flag: đặt tên cho trợ lý, không tra cứu với câu xã giao hoặc lạc đề, đưa ngữ cảnh hội thoại vào câu hỏi nối tiếp, cho model chọn đọc thêm điều được dẫn tới, tối đa 4 lần tìm thay vì 3, dành một vòng cho công cụ tính khi chạm trần, nói rõ khi hết lượt tìm, và đánh dấu trích dẫn chưa được xác minh. Nếu bạn không đặt gì, Compose dùng profile này. Có điều `shipping_v2` chưa được đo trên tập test; số test công bố là của `shipping` (v1). Lần đo dev ngày 14/12/2026 nằm ở [nhật ký quyết định](rag-decision-log.md).
+
+## Kỹ thuật đáng chú ý
+
+- Theo kiểu ports and adapters: mỗi thành phần nằm sau một `typing.Protocol` và có bản giả để test. `tests/test_layering.py` quét import để các lớp không lấn sang nhau.
+- Sự kiện SSE đi theo khối (`block_start`, `block_delta`, `block_stop`), kiểu TypeScript được sinh từ schema.
+- Khi stream, server giữ lại phần đuôi văn bản để placeholder PII như `[PHONE_1]` không bị cắt làm đôi.
+- Quota được trừ bằng một câu lệnh nguyên tử và hoàn lại khi hệ thống lỗi. Khóa hội thoại có thời hạn, nên một lượt chạy bị mất không làm hội thoại kẹt mãi.
+- Eval gồm golden set, tập test đóng băng bằng SHA-256 và judge khác model sinh.
