@@ -182,3 +182,14 @@ Chưa làm. Mục đích: đổi judge thì chấm lại được mà không sin
 - Hiện trạng: `shipping_run` và `shipping_test_run` có ghi câu trả lời (`.json`, `.jsonl`) vào `eval/reports/`, nhưng các file này bị gitignore nên chỉ nằm ở checkout đã chạy. Xóa checkout hoặc worktree đó là mất, rồi muốn chấm lại phải sinh lại. Câu trả lời `dev-answers-*` và `dev-oracle-*` thì đã được git theo dõi.
 - Đề xuất: runner luôn lưu câu trả lời ở một nơi bền (git theo dõi, hoặc kho riêng ngoài checkout nếu không muốn đưa vào repo), kèm commit và cấu hình sinh (đã có trong `config` của báo cáo) và mã judge của lần chấm đầu.
 - Trước khi đưa vào git: kiểm câu trả lời không chứa dữ liệu riêng hoặc nội dung file đính kèm.
+
+---
+
+## J. Lưu file đính kèm: việc tiếp theo
+
+Chưa chốt làm hay bỏ. Nền là `S3FileStore` sau cờ `CLAUSECHECK_FILE_STORE=s3`; mặc định vẫn là `local`.
+
+- Xóa file theo conversation và theo tài khoản: thêm `delete_prefix` vào cổng `FileStore` (key đã bắt đầu bằng `users/<user_id>/`). Cần thêm liên kết giữa tài liệu và hội thoại, và chức năng xóa tài khoản, hiện chưa có. Đến lúc đó file chỉ biến mất nhờ hết hạn 24 giờ và lifecycle rule của bucket.
+- Lỗi của kho file lúc đọc file đính kèm (chat) hiện thành 500 `internal_error`; đổi sang 503. Job dọn xóa bản ghi DB trước rồi mới xóa file, nên lỗi kho để sót file; lifecycle rule 2 ngày là lưới an toàn.
+- Presigned download, khi giao diện cần mở file gốc.
+- Presigned upload. Cần kiểm trước R2 có giới hạn được kích thước object trong URL ký hay không, vì giới hạn 10 MB hiện kiểm ở server.
