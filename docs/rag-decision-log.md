@@ -878,7 +878,7 @@ Mỗi câu chạy một lần: đây là kiểm tra hành vi, không phải số
 
 ## Đo, dev set, chưa phải số công bố: `shipping_v2` và hybrid_folded+rerank (14/12/2026)
 
-**Đây là dev set (28 câu), không phải số công bố.** Số công bố vẫn là test đóng băng v1 (0,745, commit `244750e`). Judge phụ (`gpt-6-luna`) **chưa chạy**; mọi số dưới đây là của judge chính. Không sửa code, không đổi cờ, profile hay `.env`; không chạm tập test.
+**Đây là dev set (28 câu), không phải số công bố.** Số công bố vẫn là test đóng băng v1 (0,745, commit `244750e`). Các bảng ở trên là của judge chính (Cerebras). Judge phụ (`gpt-6-luna`) đã chạy ngày 14/12/2026, số ở mục "Judge phụ" bên dưới; hai judge không trộn trong một con số. Không sửa code, không đổi cờ, profile hay `.env`; không chạm tập test.
 
 **Cấu hình.** Commit `1353043`, profile `shipping_v2`, generator `deepseek-flash`, embedder `@cf/baai/bge-m3`, prompt `answer-v3`, judge Cerebras `gpt-oss-120b` (`judge-v2`). Chạy ngoài giờ cao điểm (từ 10:01 UTC). Nhánh 2 chỉ đặt biến môi trường cho lệnh chạy: `CLAUSECHECK_HYBRID_SEARCH`, `CLAUSECHECK_RERANK`, `CLAUSECHECK_RERANKER_PROVIDER=cloudflare`, `CLAUSECHECK_SPARSE_TOKENIZER=bigram_folded` (reranker `@cf/baai/bge-reranker-base`). Nhật ký chạy ghi `1353043-dirty` vì hằng số `SESSION_CAP_USD` được nâng lên 2,6 cục bộ cho phiên này, không commit.
 
@@ -916,6 +916,25 @@ Run 1 theo nhóm (điểm mềm, behavior_ok): A 0,819, 8/9; B 0,944, 6/6; C 0,5
 - `tool_limit`: 3 câu, cả ba đủ ý; không có dấu hiệu trần 4 lần tìm gây hại ở đây.
 - Gợi ý cho việc xem sau: ngân sách token của planner và số lần tìm. Chưa sửa gì.
 
-**Chưa chốt.** Các hướng dưới đây chưa thử; chi tiết ở [BACKLOG](BACKLOG.md): đưa tiêu đề điều và câu dẫn vào `embed_text` (phải nạp lại chỉ mục), và parent-child chunking (tìm trên khoản, đưa cả điều vào ngữ cảnh). Chưa có số đo cho `shipping_v2` bằng judge phụ; sẽ bổ sung vào mục này mà không đổi số Cerebras ở trên.
+**Chưa chốt.** Các hướng dưới đây chưa thử; chi tiết ở [BACKLOG](BACKLOG.md): đưa tiêu đề điều và câu dẫn vào `embed_text` (phải nạp lại chỉ mục), và parent-child chunking (tìm trên khoản, đưa cả điều vào ngữ cảnh). 
 
-**Chưa làm.** Judge phụ `gpt-6-luna` (chờ proxy). Báo cáo (`eval/reports/`) nằm ngoài git: cần sao lưu riêng.
+### Judge phụ `gpt-6-luna` (chấm ngày 14/12/2026, cùng answers đã lưu)
+
+Chấm lại từ hai file answers, không sinh lại. Judge phụ chạy qua proxy cục bộ (`openai_compatible`, model `gpt-6-luna`), chỉ đọc `behavior_ok` và `key_points`; `citations_ok` bỏ. Ghi vào thư mục verdict riêng, không lẫn với Cerebras. Cả 28 câu của mỗi run đều được chấm. Điểm mềm tính lại từ verdict (partial = 0,5) cho cả hai judge để so cùng một công thức, nên có thể lệch nhẹ so với số runner ở bảng trên (Cerebras: 0,866 và 0,851 theo công thức này).
+
+| | Run 1: `shipping_v2` | Run 2: + hybrid_folded + rerank |
+|---|---|---|
+| Điểm mềm, `gpt-6-luna` | 0,857 | 0,807 |
+| behavior_ok, `gpt-6-luna` | 27/28 | 25/28 |
+| Điểm mềm, Cerebras (cùng công thức) | 0,866 | 0,851 |
+| behavior_ok, Cerebras | 27/28 | 25/28 |
+
+Điểm mềm của `gpt-6-luna` theo nhóm (run 1 / run 2): A 0,782 / 0,778; B 1,000 / 1,000; C 0,550 / 0,408; D 1,000 / 1,000; E 0,911 / 0,797.
+
+**Đồng thuận với Cerebras trên các câu này.**
+- behavior_ok: giống nhau 26/28 ở mỗi run. Run 1 lệch ở q028 và q307; run 2 lệch ở q040 và q133. Tổng số câu đạt bằng nhau giữa hai judge ở cả hai run, nhưng không phải cùng các câu.
+- key_points: verdict từng ý giống nhau 88/99 (run 1) và 82/99 (run 2). Chênh tuyệt đối trung bình của điểm mềm từng câu: 0,054 và 0,097.
+
+**Hai judge có trái chiều không?** Không. Cả hai đều cho run 2 (hybrid+rerank) không hơn baseline: behavior_ok 27/28 so với 25/28 ở cả hai judge. Điểm mềm thấp hơn ở cả hai, `gpt-6-luna` thấp hơn nhiều hơn (0,050 so với 0,015 theo công thức trên), phần lớn ở nhóm C và E. Với 28 câu, chênh này nằm trong khoảng nhiễu và hai judge chỉ đồng thuận khoảng 83 đến 89% ở mức từng ý, nên không kết luận hybrid+rerank kém hơn baseline, chỉ là không thấy lợi ở cả hai judge. Cả hai judge vẫn là judge của chính họ, chưa được người hiệu chỉnh trên dev; các số này vẫn là dev set, không phải số công bố.
+
+**Việc còn lại.** Báo cáo (`eval/reports/`) nằm ngoài git; bản sao lưu cục bộ nằm ngoài repo.
