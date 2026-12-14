@@ -163,6 +163,7 @@ docs/        thiết kế và ghi chép
 - [BACKEND](docs/BACKEND.md): API, hội thoại, quota, upload.
 - [Nhật ký quyết định](docs/rag-decision-log.md): từng thí nghiệm và lý do chọn.
 - [DEPLOY](docs/DEPLOY.md): triển khai lên máy chủ hoặc máy ở nhà sau Cloudflare Tunnel, dừng khẩn cấp, backup, rollback.
+- [OPERATIONS](docs/OPERATIONS.md): các lệnh xem, cập nhật và sửa lỗi máy chạy app từ xa qua SSH.
 - [DEVELOPMENT](docs/DEVELOPMENT.md): chạy không dùng Docker, flag, test, kiểm tra Caddy.
 
 ## License
