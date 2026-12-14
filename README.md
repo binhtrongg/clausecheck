@@ -21,6 +21,9 @@ This is a personal project, not legal advice. Do not enter real personal data. T
 
 An example answer from the live demo, fetched from the page text as a fresh guest. The question: "I worked 5 years 3 months, salary 10 million, the company let me go because of downsizing. How much allowance do I get?" The answer is in Vietnamese and shortened with [...]. Each "Điều N · khoản M" is a citation chip in the UI. The GIF above is a different run, so its wording differs.
 
+<details>
+<summary>Example answer</summary>
+
 ```
 55.000.000 đồng (5,5 tháng lương × 10 triệu đồng), theo kết quả tính trợ cấp mất việc làm.
 
@@ -41,6 +44,8 @@ Trước khi cho thôi việc, công ty phải trao đổi ý kiến với tổ 
 ```
 
 In English: the allowance is 5.5 months of salary, 55,000,000 VND. The answer gives the legal basis (Article 42 for the reason, Article 47 for the rate, the salary base and the service period), then lists its assumptions (no unemployment insurance paid, no earlier allowance, how the 3 extra months round). It flags that the rounding rule comes from a government decree that is not in the corpus, and ends with two points to check, both from Article 42.
+
+</details>
 
 ## How it works
 
@@ -78,11 +83,11 @@ Method. The golden set has labeled questions in five groups. The test set (24 qu
 | E | out of scope | 4 | 4/4 | 0.917 |
 | all | | 24 | 21/24 | 0.745 |
 
-`behavior_ok` asks whether the system did the right kind of thing: answer when it should answer, refuse when it should refuse. The soft score averages over required key points (covered 1, partial 0.5, missing 0). Fully passing (right behavior, no missing point, nothing forbidden said) was 15/24. Other numbers: 3.33 LLM calls per question, time to first text p50 7.9 s and p95 16.6 s, generation cost 3.60 USD per 1000 questions (an upper bound, since cached input is priced at the full rate).
+`behavior_ok` asks whether the system did the right kind of thing: answer when it should answer, refuse when it should refuse. The soft score averages over required key points (covered 1, partial 0.5, missing 0). Fully passing (right behavior, no missing point, nothing forbidden said) was 15/24. Other numbers: 3.33 LLM calls per question, time to first text p50 7.9 s and p95 16.6 s, generation cost 3.60 USD per 1000 questions. That cost counts all input at the full price, including input the provider served from its cache, so it is an upper bound.
 
 The measured weak spot is group D: 0/3. My unverified guess is that the answer prompt does not see the effective date of an amendment. I have not fixed it, because the test set was used once.
 
-How far to trust this. 24 questions is small. The Wilson 95% interval for behavior_ok is 69.0% to 95.7%, and it ignores judge error. The judge was calibrated against grades from Claude on 20 dev questions, not against a human. On dev, a second judge (`gpt-6-luna`) re-graded the same 28 questions and the same stored answers for two runs, so this is not an independent measurement. It agreed with the first judge on behavior_ok for 26/28 questions in each run, and on 88/99 and 82/99 key-point verdicts. The two judges are never merged into one number. Dev labels are not reviewed, so dev numbers are not in the table above.
+How far to trust this. 24 questions is small. The Wilson 95% interval for behavior_ok is 69.0% to 95.7%, and it ignores judge error. The judge was calibrated against grades from Claude, not a human, in two rounds of 10 dev questions each. The first round (10 questions) showed faults in `judge-v1` and led to `judge-v2`. On the second round, `judge-v2` agreed with Claude on behavior_ok for 10/10 questions and on 31 of 36 key-point verdicts (33 of 36 when only covered or not covered is compared). On dev, a second judge (`gpt-6-luna`) re-graded the same 28 questions and the same stored answers for two runs, so this is not an independent measurement. It agreed with the first judge on behavior_ok for 26/28 questions in each run, and on 88/99 and 82/99 key-point verdicts. The two judges are never merged into one number. Dev labels are not reviewed, so dev numbers are not in the table above.
 
 The deployed demo runs `shipping_v2`, which adds a persona, off-topic skipping, follow-up context and a fourth search. It has not been run on the test set.
 
@@ -92,7 +97,7 @@ Everything here was measured on the dev set (28 questions, labels not reviewed),
 
 - Hybrid search (BM25 plus embeddings) and rerank: measured with both judges. Neither judge saw a gain end to end. Ranking recall improved a little, but the context that reached the answer did not change, and the first text came about 3 seconds later. The difference is within noise for 28 questions, so I do not conclude it is worse. The flags stay off.
 - The two judges are compared with each other, not blended into one score.
-- `citations_ok` (is each citation justified) is not a published number. On the 10-question dev calibration set the sample is too small to conclude anything.
+- `citations_ok` (is each citation justified) is not a published number. On the same 10 questions of the second round the judge agreed with Claude on 9, but it marked no citation as wrong and missed the one error Claude found. Ten questions are too few to conclude.
 - Not done and not measured: putting the article title into the embedded text (`embed_text`), and parent/child chunking (search on clauses, return the whole article). See [BACKLOG](docs/BACKLOG.md).
 
 Each experiment with its numbers and limits: [docs/rag-decision-log.md](docs/rag-decision-log.md).
@@ -104,7 +109,7 @@ Each experiment with its numbers and limits: [docs/rag-decision-log.md](docs/rag
 - Daily quota: 3 questions for guests (by cookie, 30 by IP), 10 for signed-in users. Taking a unit is one atomic statement. Units are refunded on system errors.
 - Cost caps. A cap per run and a global daily cap (default 1.5 USD, configurable in `app/config.py`), kept in Postgres and reloaded at startup.
 - Per-run log in Postgres: status, latency, tokens, cache hit and miss, tool calls. It stores no question or contract text.
-- Cost of generating an answer averaged about 0.004 USD per question, over the 28 dev questions, at off-peak prices with the cache discount applied. It does not include judging.
+- Cost of generating an answer for `shipping_v2` averaged about 0.004 USD per question (4.09 USD per 1000), over the 28 dev questions, at off-peak prices and with the cache discount applied. Judging is not included. It is not comparable with the 3.60 USD above, which is `shipping` v1 on the test set with cached input at the full price. `shipping_v2` makes more LLM calls per question (3.89 on dev, against 3.33 for v1 on test; different question sets, so only a hint), which is why it costs more even with the discount.
 - CI with four jobs: API lint, types and tests; API against Postgres with migrations; web typecheck, lint, tests and build; web end-to-end tests against a mock server.
 - Docker Compose with Caddy, which sets HSTS, nosniff, frame deny and a Content-Security-Policy. The demo is self-hosted behind a Cloudflare Tunnel. [docs/DEPLOY.md](docs/DEPLOY.md) describes the tunnel setup that ran, and marks the steps that were not run on a real machine (service setup, R2, reboot test).
 

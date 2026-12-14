@@ -21,6 +21,9 @@ Trợ lý hỏi đáp Bộ luật Lao động Việt Nam. Bạn hỏi bằng ti�
 
 Một câu trả lời mẫu từ demo thật, lấy từ chữ trên trang với tư cách khách mới. Câu hỏi: "Tôi làm 5 năm 3 tháng, lương 10 triệu, công ty cho nghỉ vì cắt giảm việc. Tôi được trợ cấp bao nhiêu?" Câu trả lời được rút gọn bằng [...]. Mỗi "Điều N · khoản M" là một nhãn trích dẫn trên giao diện. GIF ở trên là lần chạy khác nên chữ có thể không trùng.
 
+<details>
+<summary>Câu trả lời mẫu</summary>
+
 ```
 55.000.000 đồng (5,5 tháng lương × 10 triệu đồng), theo kết quả tính trợ cấp mất việc làm.
 
@@ -41,6 +44,8 @@ Trước khi cho thôi việc, công ty phải trao đổi ý kiến với tổ 
 ```
 
 Con số là 5,5 tháng lương, tức 55.000.000 đồng. Câu trả lời nêu căn cứ (Điều 42 cho lý do, Điều 47 cho mức, tiền lương tính trợ cấp và thời gian tính), rồi liệt kê các giả định (chưa đóng bảo hiểm thất nghiệp, chưa nhận trợ cấp trước đó, cách làm tròn tháng lẻ). Nó nói rõ quy tắc làm tròn nằm trong một nghị định ngoài kho luật, và kết bằng hai điểm nên kiểm tra, đều lấy từ Điều 42.
+
+</details>
 
 ## Cách hoạt động
 
@@ -78,11 +83,11 @@ Phương pháp. Golden set có các câu hỏi gắn nhãn, chia năm nhóm. T�
 | E | ngoài phạm vi | 4 | 4/4 | 0,917 |
 | tất cả | | 24 | 21/24 | 0,745 |
 
-`behavior_ok` hỏi hệ thống có làm đúng loại việc không: cần trả lời thì trả lời, cần từ chối thì từ chối. Điểm mềm là trung bình trên các ý bắt buộc (đủ ý 1, một phần 0,5, thiếu 0). Đạt tổng thể (đúng hành vi, không thiếu ý nào, không nói điều bị cấm) là 15/24. Các số khác: 3,33 lần gọi LLM mỗi câu, chữ đầu tiên p50 7,9 giây và p95 16,6 giây, chi phí sinh 3,60 USD mỗi 1000 câu (là cận trên, vì phần input đã cache vẫn tính giá thường).
+`behavior_ok` hỏi hệ thống có làm đúng loại việc không: cần trả lời thì trả lời, cần từ chối thì từ chối. Điểm mềm là trung bình trên các ý bắt buộc (đủ ý 1, một phần 0,5, thiếu 0). Đạt tổng thể (đúng hành vi, không thiếu ý nào, không nói điều bị cấm) là 15/24. Các số khác: 3,33 lần gọi LLM mỗi câu, chữ đầu tiên p50 7,9 giây và p95 16,6 giây, chi phí sinh 3,60 USD mỗi 1000 câu. Chi phí này tính toàn bộ input theo giá đầy đủ, kể cả phần input nhà cung cấp lấy từ cache, nên là cận trên.
 
 Điểm yếu đã đo là nhóm D: 0/3. Giả thuyết của tôi, chưa kiểm chứng, là prompt trả lời không thấy ngày hiệu lực của phần sửa đổi. Tôi chưa sửa, vì tập test chỉ dùng một lần.
 
-Tin các số này đến đâu. 24 câu là ít. Khoảng Wilson 95% của behavior_ok là 69,0% đến 95,7%, và khoảng này không tính sai số của judge. Judge được hiệu chỉnh bằng bản chấm của Claude trên 20 câu dev, chưa có người chấm tay. Trên dev, judge phụ (`gpt-6-luna`) chấm lại cùng 28 câu và cùng câu trả lời đã lưu, trong hai lần chạy, nên đây không phải đo độc lập. Judge phụ đồng thuận với judge chính về behavior_ok ở 26/28 câu mỗi lần chạy, và về verdict từng ý ở 88/99 và 82/99. Hai judge không bao giờ được trộn thành một con số. Nhãn dev chưa được duyệt, nên số dev không nằm trong bảng trên.
+Tin các số này đến đâu. 24 câu là ít. Khoảng Wilson 95% của behavior_ok là 69,0% đến 95,7%, và khoảng này không tính sai số của judge. Judge được hiệu chỉnh bằng bản chấm của Claude, không phải người chấm, qua hai vòng, mỗi vòng 10 câu dev. Vòng đầu (10 câu) lộ lỗi của `judge-v1` và dẫn tới `judge-v2`. Ở vòng hai, `judge-v2` đồng thuận với Claude về behavior_ok ở 10/10 câu và về 31 trên 36 verdict từng ý (33 trên 36 nếu chỉ so covered hay không). Trên dev, judge phụ (`gpt-6-luna`) chấm lại cùng 28 câu và cùng câu trả lời đã lưu, trong hai lần chạy, nên đây không phải đo độc lập. Judge phụ đồng thuận với judge chính về behavior_ok ở 26/28 câu mỗi lần chạy, và về verdict từng ý ở 88/99 và 82/99. Hai judge không bao giờ được trộn thành một con số. Nhãn dev chưa được duyệt, nên số dev không nằm trong bảng trên.
 
 Bản demo chạy `shipping_v2`: thêm persona, bỏ tra cứu với câu lạc đề, ngữ cảnh cho câu nối tiếp và lần tìm thứ tư. Bản này chưa được chạy trên tập test.
 
@@ -92,7 +97,7 @@ Mọi thứ ở đây đo trên tập dev (28 câu, nhãn chưa duyệt), nên c
 
 - Hybrid search (BM25 cộng embedding) và rerank: đã đo với cả hai judge. Không judge nào thấy lợi ở điểm cuối. Recall của xếp hạng tăng một chút, nhưng ngữ cảnh đưa vào câu trả lời không đổi, và chữ đầu tiên chậm thêm khoảng 3 giây. Chênh lệch nằm trong nhiễu của 28 câu, nên tôi không kết luận là kém hơn. Các cờ vẫn tắt.
 - Hai judge so sánh với nhau, không trộn thành một điểm.
-- `citations_ok` (trích dẫn có đúng chỗ không) không dùng làm số công bố. Trên bộ hiệu chỉnh 10 câu dev, mẫu quá nhỏ để kết luận.
+- `citations_ok` (trích dẫn có đúng chỗ không) không dùng làm số công bố. Trên chính 10 câu của vòng hai, judge đồng thuận với Claude ở 9 câu, nhưng không đánh sai câu trích dẫn nào và bỏ sót lỗi duy nhất Claude thấy. Mười câu là quá ít để kết luận.
 - Chưa làm, chưa đo: đưa tiêu đề điều vào văn bản được nhúng (`embed_text`), và chia chunk cha/con (tìm trên khoản, đưa cả điều vào ngữ cảnh). Xem [BACKLOG](docs/BACKLOG.md).
 
 Từng thử nghiệm kèm số liệu và giới hạn: [docs/rag-decision-log.md](docs/rag-decision-log.md).
@@ -104,7 +109,7 @@ Từng thử nghiệm kèm số liệu và giới hạn: [docs/rag-decision-log.
 - Quota ngày: khách 3 câu (theo cookie, 30 theo IP), người đăng nhập 10 câu. Trừ lượt bằng một câu lệnh nguyên tử. Lỗi hệ thống thì hoàn lượt.
 - Trần chi phí. Một trần cho mỗi lượt và một trần toàn cục mỗi ngày (mặc định 1,5 USD, cấu hình được trong `app/config.py`), lưu trong Postgres và nạp lại khi khởi động.
 - Nhật ký từng lượt trong Postgres: trạng thái, độ trễ, token, cache hit và miss, số lần gọi công cụ. Không lưu nội dung câu hỏi hay hợp đồng.
-- Chi phí sinh câu trả lời trung bình khoảng 0,004 USD mỗi câu, tính trên 28 câu dev, theo giá ngoài giờ cao điểm và đã trừ giảm giá cache. Chưa gồm chi phí chấm.
+- Chi phí sinh câu trả lời của `shipping_v2` trung bình khoảng 0,004 USD mỗi câu (4,09 USD mỗi 1000 câu), tính trên 28 câu dev, theo giá ngoài giờ cao điểm và đã trừ giảm giá cache. Chưa gồm chi phí chấm. Số này không so trực tiếp được với 3,60 USD ở trên, vốn là `shipping` v1 trên tập test với input đã cache vẫn tính giá đầy đủ. `shipping_v2` gọi LLM nhiều lần hơn mỗi câu (3,89 trên dev so với 3,33 của v1 trên test; hai tập câu khác nhau nên chỉ là gợi ý), nên đắt hơn dù có giảm giá.
 - CI bốn job: lint, kiểu và test của API; API với Postgres và migration; typecheck, lint, test và build của web; test end-to-end của web với server giả.
 - Docker Compose với Caddy, đặt HSTS, nosniff, chặn frame và Content-Security-Policy. Demo chạy tự host sau một Cloudflare Tunnel. [docs/DEPLOY.md](docs/DEPLOY.md) mô tả phần tunnel đã chạy, và đánh dấu các bước chưa chạy thử trên máy thật (cài service, R2, thử khởi động lại máy).
 
