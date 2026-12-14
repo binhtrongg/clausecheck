@@ -10,7 +10,7 @@ Trợ lý hỏi đáp Bộ luật Lao động Việt Nam. Bạn hỏi bằng ti�
 
 ## Vì sao tôi làm cái này
 
-<!-- TODO(tác giả): 2 đến 3 câu, tự viết. -->
+Câu hỏi về luật lao động rất hay gặp: bị cho nghỉ thì được trợ cấp bao nhiêu, làm thêm giờ tính thế nào, báo trước mấy ngày. Người hỏi thường nhận về câu trả lời không dẫn điều nào, hoặc mỗi người nói một kiểu. Tôi muốn thử làm một trợ lý trả lời kèm điều khoản để đối chiếu được, và tính tiền bằng công thức thay vì đoán.
 
 ## Làm được gì
 

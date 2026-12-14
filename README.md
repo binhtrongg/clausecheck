@@ -10,7 +10,7 @@ This is a personal project, not legal advice. Do not enter real personal data. T
 
 ## Why I built this
 
-<!-- TODO(author): 2 to 3 sentences, written by the author. -->
+Labor law questions come up all the time: how much severance after a layoff, how overtime is paid, how many days of notice. The answers people get are often vague or cite no article. I wanted to try an assistant that answers with the article attached so you can check it, and works out the money with a formula instead of a guess.
 
 ## What it does
 
