@@ -52,7 +52,7 @@ Lý do chi tiết nằm ở `reviewer_notes` của từng nhãn trong `labels.js
 
 ## Trạng thái sau khi chốt 46 câu
 
-- Đã đánh `verified: true` (`verified_by: "trong"`, `verified_at: "2026-12-15"`) và giữ `split: "heldout_v2"` cho **46 câu** (`high` + `medium`).
+- Đã đánh `verified: true` (`verified_by: "trong"`, `verified_at: "2026-12-15"`), giữ `split: "heldout_v2"` và đóng băng mã băm trong `TEST_FROZEN.md` cho **46 câu** (`high` + `medium`).
 - 6 câu `low` (`hA15`, `hA16`, `hD02`, `hD05`, `hD07`, `hD08`) tạm chuyển `split: ""` và giữ `verified: false`:
   - `hD07`, `hD08` chỉ nên đưa lại vào tập test sau khi mục tương ứng trong `pending_amendments.json` đã đối chiếu văn bản chính thức (`verified: true`).
   - `hD02`, `hA15`, `hA16` đặt `interpretive: true`; `hD05` còn lấn cấn giữa `out_of_corpus` và `refuse_out_of_scope`.

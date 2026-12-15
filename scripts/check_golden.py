@@ -235,9 +235,15 @@ def main() -> int:
     failures += check_public_files(golden_dir)
     failures += check_question_fields(golden_dir / "questions.jsonl")
     if main_set:
-        # The freeze hash and the dev roles file describe the main set only.
+        # The dev roles file describes the main set only.
         failures += check_freeze(golden_dir)
         failures += check_roles_file(golden_dir, questions, labels)
+    else:
+        failures += check_freeze(
+            golden_dir,
+            split=golden_dir.name,
+            allowed_splits={"", golden_dir.name},
+        )
     for question in questions.values():
         failures += check_attachments(question, golden_dir)
     for label in labels:

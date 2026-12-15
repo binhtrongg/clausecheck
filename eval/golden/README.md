@@ -110,9 +110,9 @@ uv run --project apps/api python scripts/check_golden.py
 ```
 
 Script kiểm tra: id không trùng, nhóm hợp lệ, số câu theo nhóm, mỗi `expected_articles` tồn tại, mỗi `evidence` khớp nguyên văn, không có `source_url` trong tệp công khai.
-## Tập held-out v2 (46 câu đã duyệt, chưa đóng băng mã băm)
+## Tập held-out v2 (46 câu đã duyệt và đóng băng)
 
-Tập test mới, tách khỏi `dev` và khỏi tập test đã đóng băng ngày 09/12/2026 (đã chạy một lần nên không đo sạch được cấu hình mới). Nằm trong `heldout_v2/`, **không** nằm trong `questions.jsonl` và `labels.jsonl`, nên không làm đổi mã băm của tập đóng băng. Trạng thái: chủ dự án đã chốt **46/52** câu (`split: "heldout_v2"`, `verified: true`, gồm toàn bộ nhãn `high` và `medium`); **6 câu `low`** (`hA15`, `hA16`, `hD02`, `hD05`, `hD07`, `hD08`) tạm để `split: ""` và `verified: false` để dự phòng. Chưa tính mã băm đóng băng; chưa chạy hệ thống trên bất kỳ câu nào.
+Tập test mới, tách khỏi `dev` và khỏi tập test đã đóng băng ngày 09/12/2026 (đã chạy một lần nên không đo sạch được cấu hình mới). Nằm trong `heldout_v2/`, **không** nằm trong `questions.jsonl` và `labels.jsonl`, nên không làm đổi mã băm của tập đóng băng cũ. Trạng thái: chủ dự án đã chốt **46/52** câu (`split: "heldout_v2"`, `verified: true`, gồm toàn bộ nhãn `high` và `medium`) và đóng băng ngày 15/12/2026, xem `heldout_v2/TEST_FROZEN.md`; **6 câu `low`** (`hA15`, `hA16`, `hD02`, `hD05`, `hD07`, `hD08`) tạm để `split: ""` và `verified: false` ngoài mã băm. Chưa chạy hệ thống trên bất kỳ câu nào.
 
 ### Quy tắc chọn câu (viết trước khi thu thập)
 

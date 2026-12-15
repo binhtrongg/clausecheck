@@ -25,7 +25,9 @@ jobs:
       - name: Tests (integration tests excluded by default)
         run: uv run pytest
       - name: Golden set
-        run: uv run python ../../scripts/check_golden.py
+        run: |
+          uv run python ../../scripts/check_golden.py
+          uv run python ../../scripts/check_golden.py --dir eval/golden/heldout_v2
 
   api-postgres:
     # Integration tests that need only a real Postgres: free, no paid service is called.

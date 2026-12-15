@@ -8,16 +8,18 @@ label, and the attached documents. TEST_FROZEN.md records the ids and the hash.
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import re
+from collections.abc import Collection
 from pathlib import Path
 
-from golden_models import GOLDEN_DIR, Label, Question
+from golden_models import GOLDEN_DIR, ROOT, Label, Question
 
 FREEZE_FILE_NAME = "TEST_FROZEN.md"
 SPLITS = {"", "dev", "test"}
-ID_LINE = re.compile(r"^- (q\d+)$", re.MULTILINE)
+ID_LINE = re.compile(r"^- (q\d+|h[A-E]\d+)$", re.MULTILINE)
 HASH_LINE = re.compile(r"^sha256: ([0-9a-f]{64})$", re.MULTILINE)
 Row = dict[str, object]
 
@@ -42,19 +44,24 @@ def frozen_hash(golden_dir: Path, ids: list[str]) -> str:
     return digest.hexdigest()
 
 
-def test_ids(golden_dir: Path) -> list[str]:
+def test_ids(golden_dir: Path, split: str = "test") -> list[str]:
     rows = read_rows(golden_dir / "questions.jsonl")
-    return sorted(item_id for item_id, row in rows.items() if row.get("split") == "test")
+    return sorted(item_id for item_id, row in rows.items() if row.get("split") == split)
 
 
-def check_freeze(golden_dir: Path) -> list[str]:
+def check_freeze(
+    golden_dir: Path,
+    *,
+    split: str = "test",
+    allowed_splits: Collection[str] = SPLITS,
+) -> list[str]:
     questions = read_rows(golden_dir / "questions.jsonl")
     failures = [
         f"{item_id}: unknown split {row.get('split')!r}"
         for item_id, row in questions.items()
-        if row.get("split", "") not in SPLITS
+        if row.get("split", "") not in allowed_splits
     ]
-    marked = test_ids(golden_dir)
+    marked = test_ids(golden_dir, split)
     path = golden_dir / FREEZE_FILE_NAME
     if not path.is_file():
         return failures + ([f"test questions exist without {FREEZE_FILE_NAME}"] if marked else [])
@@ -76,5 +83,25 @@ def check_freeze(golden_dir: Path) -> list[str]:
     return failures
 
 
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Compute the frozen test set hash.")
+    parser.add_argument(
+        "--dir",
+        type=Path,
+        default=GOLDEN_DIR,
+        help="golden-set directory under the repo, for example eval/golden/heldout_v2",
+    )
+    parser.add_argument(
+        "--split",
+        default="",
+        help="split name marked as test (default: test for main set, directory name otherwise)",
+    )
+    args = parser.parse_args()
+    golden_dir = (ROOT / args.dir).resolve()
+    split = args.split or ("test" if golden_dir == GOLDEN_DIR.resolve() else golden_dir.name)
+    print(frozen_hash(golden_dir, test_ids(golden_dir, split)))
+    return 0
+
+
 if __name__ == "__main__":
-    print(frozen_hash(GOLDEN_DIR, test_ids(GOLDEN_DIR)))
+    raise SystemExit(main())
