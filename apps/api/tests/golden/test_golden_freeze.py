@@ -82,3 +82,22 @@ def test_unverified_test_label_fails(golden: Path) -> None:
 def test_test_questions_need_a_freeze_file(golden: Path) -> None:
     (golden / FREEZE_FILE_NAME).unlink()
     assert check_freeze(golden)
+
+
+def test_named_heldout_split_and_prefixed_ids_can_be_frozen(tmp_path: Path) -> None:
+    heldout = tmp_path / "heldout_v2"
+    heldout.mkdir()
+    write_rows(
+        heldout / "questions.jsonl",
+        {**question(split="heldout_v2"), "id": "hC01"},
+        {**question(split=""), "id": "hD07", "attachments": []},
+    )
+    write_rows(
+        heldout / "labels.jsonl",
+        {**label(), "id": "hC01"},
+        {**label(verified=False), "id": "hD07"},
+    )
+    (heldout / "doc.md").write_text("hợp đồng", encoding="utf-8")
+    digest = frozen_hash(heldout, ["hC01"])
+    (heldout / FREEZE_FILE_NAME).write_text(f"- hC01\n\nsha256: {digest}\n", encoding="utf-8")
+    assert check_freeze(heldout, split="heldout_v2", allowed_splits={"", "heldout_v2"}) == []
