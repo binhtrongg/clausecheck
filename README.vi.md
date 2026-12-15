@@ -51,24 +51,64 @@ Con số là 5,5 tháng lương, tức 55.000.000 đồng. Câu trả lời nêu
 
 RAG (retrieval-augmented generation) nghĩa là model không trả lời từ trí nhớ. Nó tìm đoạn văn trong một kho tài liệu trước, rồi trả lời dựa trên những gì tìm được. Ở đây kho là 220 điều ("Điều") của Bộ luật Lao động. Điều là đơn vị đánh số của luật, gồm các khoản. Thường mỗi Điều là một đoạn (chunk) trong chỉ mục.
 
-```
-trình duyệt (React) --SSE--> API (FastAPI)
-                                |
-                     guard_input: chỉ dùng quy tắc, không gọi LLM
-                     giới hạn, kiểm tra file, mẫu injection, che PII
-                                |
-                     agent (LangGraph), tối đa 4 lần tìm mỗi câu
-                       công cụ: search_law      nhúng câu hỏi, tìm trong Qdrant
-                                get_article     lấy một điều theo số
-                                read_articles   đọc các điều được một kết quả dẫn tới
-                                calc_severance / calc_overtime / calc_leave
-                       vòng:    lập kế hoạch -> chạy công cụ -> đủ căn cứ? -> trả lời
-                                |
-                     câu trả lời kèm trích dẫn, stream thành các khối SSE
-                     (block_start, block_delta, block_stop)
+```mermaid
+flowchart TD
+    B[Browser] -->|HTTPS| T[Cloudflare Tunnel]
+    T --> C["Caddy: headers, proxy"]
+    C --> S1
+    subgraph API["API (FastAPI)"]
+        S1["Origin check, rate limit"] --> S2["Guest or signed-in user"]
+        S2 --> S3["Consent check"]
+        S3 --> S4["Open conversation"]
+        S4 --> S5["Daily quota"]
+        S5 --> S6["guard_input rules"]
+        S6 --> AG["Agent (LangGraph)"]
+        AG --> AN["Answer streamed as SSE"]
+    end
+    S1 -.->|"403 origin, 429 rate"| X(["Run refused"])
+    S3 -.->|"403 consent_required"| X
+    S4 -.->|"404, 409 busy"| X
+    S5 -.->|quota_exceeded| X
+    S6 -.->|input_blocked| X
+    AG -.->|budget_exceeded| X
+    AG --> Q[("Qdrant: law index")]
+    AG --> W["Cloudflare Workers AI: embeddings"]
+    AG --> D["DeepSeek: plan, answer"]
+    AN --> P[("Postgres: state, run log, cost")]
 ```
 
-Mỗi thành phần nằm sau một cổng `typing.Protocol` (embedder, reranker, kho vector, LLM client, OCR, quota, run log và các cổng khác). Chỉ composition root tạo adapter cụ thể, và mỗi cổng có bản giả để test. `tests/test_layering.py` quét import để các lớp không lấn sang nhau. Kiểu TypeScript của sự kiện SSE được sinh từ schema của backend.
+Các lần từ chối. Lỗi origin, giới hạn tốc độ, đồng ý và hội thoại là lỗi HTTP thường, trước khi stream mở. `quota_exceeded`, `input_blocked` và `budget_exceeded` đến dưới dạng sự kiện lỗi trong stream. Câu bị guard chặn vẫn mất một lượt hỏi trong ngày; lỗi ngân sách thì được hoàn lượt. Trần chi phí (mặc định 0,5 USD mỗi lượt chạy và 1,5 USD mỗi ngày) được kiểm trước mỗi lần gọi tốn tiền, và một lượt chạy bị dừng sau 240 giây.
+
+Vòng lặp của agent, chi tiết hơn:
+
+```mermaid
+flowchart TD
+    Q["Question after guard"] --> P["Plan: model picks tools"]
+    P -->|"small talk, v2 only"| NS["Reply without search"]
+    P -->|"no tools asked"| EN["enough"]
+    P -->|"tools asked"| T
+    P -.->|"60 s or planner error"| FB["Dense search if nothing found"]
+    subgraph T["Run tools"]
+        S["search_law, get_article: max 4"]
+        R["read_articles: max 3 calls"]
+        K["calc_*: max 2 calls"]
+    end
+    T --> L{"Limit reached?"}
+    L -->|"no, evaluate"| P
+    L -->|"4 searches used"| TL["tool_limit"]
+    L -->|"30,000 planner tokens"| TB["token_budget"]
+    TL --> CR{"No calc ran yet?"}
+    TB --> CR
+    CR -->|"yes (v2)"| XC["One extra calc call"]
+    CR -->|no| A
+    XC --> A
+    EN --> A["Answer with found articles"]
+    FB --> A
+```
+
+`search_law` nhúng câu truy vấn rồi tìm trong Qdrant. `get_article` lấy một điều theo số. `read_articles` đọc nguyên các điều mà một kết quả tìm kiếm dẫn tới. `calc_severance`, `calc_overtime` và `calc_leave` là các công cụ tính. Các giới hạn trong sơ đồ là của `shipping_v2`; `shipping` v1 cho phép 3 lần tìm. Vòng lặp kết thúc bằng `enough` khi model không gọi thêm công cụ, `tool_limit` khi hết lượt tìm, hoặc `token_budget` khi bước lập kế hoạch đã dùng 30.000 token (chữ của các điều đã lấy không tính). Kiểm token đi trước. Giới hạn 60 giây cho bước tìm hoặc lỗi của bước lập kế hoạch thì chuyển sang tìm dense thuần nếu chưa tìm được gì.
+
+Mỗi thành phần nằm sau một cổng `typing.Protocol` (embedder, reranker, kho vector, LLM client, OCR, quota, run log và các cổng khác). Chỉ composition root tạo adapter cụ thể, và mỗi cổng có bản giả để test. `tests/test_layering.py` quét import để các lớp không lấn sang nhau. Câu trả lời stream thành các khối SSE (`block_start`, `block_delta`, `block_stop`). Kiểu TypeScript của sự kiện được sinh từ schema của backend.
 
 ## Đánh giá
 
