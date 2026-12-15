@@ -15,6 +15,7 @@ from check_golden import (
 from golden_grading import states_money_amount
 from golden_models import (
     Article,
+    ArticleRef,
     Clause,
     Evidence,
     KeyPoint,
@@ -61,6 +62,13 @@ def test_evidence_must_be_verbatim_in_the_referenced_point() -> None:
     assert check_references(make_label(), {1: ARTICLE}) == []
     assert check_references(make_label(quote="200%;"), {1: ARTICLE})
     assert check_references(make_label(clause=2), {1: ARTICLE})
+
+
+def test_duplicate_expected_articles_are_rejected() -> None:
+    dup = make_label().model_copy(
+        update={"expected_articles": [ArticleRef(article=1, clause=1)] * 2}
+    )
+    assert check_references(dup, {1: ARTICLE}) == ["q1: duplicate expected_article 1 clause 1"]
 
 
 def test_started_group_must_be_complete() -> None:

@@ -64,6 +64,14 @@ def segment_text(article: Article, ref: ArticleRef) -> str | None:
 
 def check_references(label: Label, articles: dict[int, Article]) -> list[str]:
     failures = []
+    seen_expected: set[tuple[int, int | str | None]] = set()
+    for ref in label.expected_articles:
+        key = (ref.article, ref.clause)
+        if key in seen_expected:
+            failures.append(
+                f"{label.id}: duplicate expected_article {ref.article} clause {ref.clause}"
+            )
+        seen_expected.add(key)
     for ref in [*label.expected_articles, *label.evidence]:
         article = articles.get(ref.article)
         text = segment_text(article, ref) if article else None
@@ -208,19 +216,30 @@ def print_statistics(labels: list[Label], questions: dict[str, Question]) -> Non
 def main() -> int:
     parser = argparse.ArgumentParser(description="Check the golden labels.")
     parser.add_argument("--require-all", action="store_true")
-    require_all = parser.parse_args().require_all
-    questions = {q.id: q for q in read_jsonl(GOLDEN_DIR / "questions.jsonl", Question)}
-    labels = read_jsonl(GOLDEN_DIR / "labels.jsonl", Label)
+    parser.add_argument(
+        "--dir",
+        type=Path,
+        default=GOLDEN_DIR,
+        help="a golden-set directory under the repo, for example eval/golden/heldout_v2",
+    )
+    args = parser.parse_args()
+    require_all = args.require_all
+    golden_dir = (ROOT / args.dir).resolve()
+    main_set = golden_dir == GOLDEN_DIR.resolve()
+    questions = {q.id: q for q in read_jsonl(golden_dir / "questions.jsonl", Question)}
+    labels = read_jsonl(golden_dir / "labels.jsonl", Label)
     articles = {a.article_no: a for a in read_jsonl(ARTICLES_FILE, Article)}
     pending = PendingFile.model_validate_json(PENDING_FILE.read_text(encoding="utf-8"))
     pending_ids = {entry.id for entry in pending.pending}
     failures = check_coverage(labels, questions, require_all)
-    failures += check_public_files(GOLDEN_DIR)
-    failures += check_question_fields(GOLDEN_DIR / "questions.jsonl")
-    failures += check_freeze(GOLDEN_DIR)
-    failures += check_roles_file(GOLDEN_DIR, questions, labels)
+    failures += check_public_files(golden_dir)
+    failures += check_question_fields(golden_dir / "questions.jsonl")
+    if main_set:
+        # The freeze hash and the dev roles file describe the main set only.
+        failures += check_freeze(golden_dir)
+        failures += check_roles_file(golden_dir, questions, labels)
     for question in questions.values():
-        failures += check_attachments(question, GOLDEN_DIR)
+        failures += check_attachments(question, golden_dir)
     for label in labels:
         failures += check_references(label, articles)
         failures += check_pending_ref(label, pending_ids)

@@ -10,3 +10,7 @@ def minimum_probation_salary(job_salary: int) -> int:
 
 def q207() -> int:
     return minimum_probation_salary(18_000_000)
+
+
+def hb06() -> int:
+    return minimum_probation_salary(25_000_000)
