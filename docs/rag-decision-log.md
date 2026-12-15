@@ -945,7 +945,7 @@ Run 1 theo nhóm (điểm mềm, behavior_ok): A 0,819, 8/9; B 0,944, 6/6; C 0,5
 
 ### Judge phụ `gpt-6-luna` (chấm ngày 14/12/2026, cùng answers đã lưu)
 
-Chấm lại từ hai file answers, không sinh lại. Judge phụ chạy qua proxy cục bộ (`openai_compatible`, model `gpt-6-luna`), chỉ đọc `behavior_ok` và `key_points`; `citations_ok` bỏ. Ghi vào thư mục verdict riêng, không lẫn với Cerebras. Cả 28 câu của mỗi run đều được chấm. Điểm mềm tính lại từ verdict (partial = 0,5) cho cả hai judge để so cùng một công thức, nên có thể lệch nhẹ so với số runner ở bảng trên (Cerebras: 0,866 và 0,851 theo công thức này).
+Chấm lại từ hai file answers, không sinh lại. Judge phụ là một model khác (`gpt-6-luna`), chạy qua một endpoint tương thích OpenAI (`openai_compatible`), chỉ đọc `behavior_ok` và `key_points`; `citations_ok` bỏ. Ghi vào thư mục verdict riêng, không lẫn với Cerebras. Cả 28 câu của mỗi run đều được chấm. Điểm mềm tính lại từ verdict (partial = 0,5) cho cả hai judge để so cùng một công thức, nên có thể lệch nhẹ so với số runner ở bảng trên (Cerebras: 0,866 và 0,851 theo công thức này).
 
 | | Run 1: `shipping_v2` | Run 2: + hybrid_folded + rerank |
 |---|---|---|

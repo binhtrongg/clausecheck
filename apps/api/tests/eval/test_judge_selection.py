@@ -37,7 +37,7 @@ def _settings(**values: object) -> Settings:
 def _local() -> Settings:
     return _settings(
         judge_provider="openai_compatible",
-        judge_base_url="http://127.0.0.1:8765/v1",
+        judge_base_url="http://localhost:9999/v1",
         judge_model="m2",
     )
 
