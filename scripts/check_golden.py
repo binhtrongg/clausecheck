@@ -64,6 +64,14 @@ def segment_text(article: Article, ref: ArticleRef) -> str | None:
 
 def check_references(label: Label, articles: dict[int, Article]) -> list[str]:
     failures = []
+    seen_expected: set[tuple[int, int | str | None]] = set()
+    for ref in label.expected_articles:
+        key = (ref.article, ref.clause)
+        if key in seen_expected:
+            failures.append(
+                f"{label.id}: duplicate expected_article {ref.article} clause {ref.clause}"
+            )
+        seen_expected.add(key)
     for ref in [*label.expected_articles, *label.evidence]:
         article = articles.get(ref.article)
         text = segment_text(article, ref) if article else None

@@ -110,9 +110,9 @@ uv run --project apps/api python scripts/check_golden.py
 ```
 
 Script kiểm tra: id không trùng, nhóm hợp lệ, số câu theo nhóm, mỗi `expected_articles` tồn tại, mỗi `evidence` khớp nguyên văn, không có `source_url` trong tệp công khai.
-## Tập held-out v2 (bản nháp, chưa đóng băng)
+## Tập held-out v2 (46 câu đã duyệt, chưa đóng băng mã băm)
 
-Tập test mới, tách khỏi `dev` và khỏi tập test đã đóng băng ngày 09/12/2026 (đã chạy một lần nên không đo sạch được cấu hình mới). Nằm trong `heldout_v2/`, **không** nằm trong `questions.jsonl` và `labels.jsonl`, nên không làm đổi mã băm của tập đóng băng. Trạng thái: bản nháp để chủ dự án duyệt; chưa có nhãn nào `verified`, chưa tính mã băm. Chưa chạy hệ thống trên bất kỳ câu nào.
+Tập test mới, tách khỏi `dev` và khỏi tập test đã đóng băng ngày 09/12/2026 (đã chạy một lần nên không đo sạch được cấu hình mới). Nằm trong `heldout_v2/`, **không** nằm trong `questions.jsonl` và `labels.jsonl`, nên không làm đổi mã băm của tập đóng băng. Trạng thái: chủ dự án đã chốt **46/52** câu (`split: "heldout_v2"`, `verified: true`, gồm toàn bộ nhãn `high` và `medium`); **6 câu `low`** (`hA15`, `hA16`, `hD02`, `hD05`, `hD07`, `hD08`) tạm để `split: ""` và `verified: false` để dự phòng. Chưa tính mã băm đóng băng; chưa chạy hệ thống trên bất kỳ câu nào.
 
 ### Quy tắc chọn câu (viết trước khi thu thập)
 
@@ -130,12 +130,12 @@ Tập test mới, tách khỏi `dev` và khỏi tập test đã đóng băng ng�
 
 | Tệp | Nội dung |
 |---|---|
-| `questions.jsonl`, `labels.jsonl` | 52 câu và nhãn, cùng định dạng với tập chính. Kiểm bằng `scripts/check_golden.py --dir eval/golden/heldout_v2`. |
+| `questions.jsonl`, `labels.jsonl` | 52 câu và nhãn (46 câu `split: "heldout_v2"` đã `verified: true`; 6 câu `low` để `split: ""` và `verified: false`), cùng định dạng với tập chính. Kiểm bằng `scripts/check_golden.py --dir eval/golden/heldout_v2`. |
 | `attachments/` | 5 tài liệu tự soạn, hư cấu, cho 7 câu nhóm C. |
 | `DEDUPE.md` | Kết quả loại trùng với `dev` và test cũ. |
-| `REVIEW.md` | 10 nhãn tôi ít chắc nhất và mọi nhãn chưa `high`. |
+| `REVIEW.md` | 10 nhãn cần lưu ý và danh sách mọi nhãn chưa `high`. |
 
-Thành phần: A 18, B 8, C 7, D 7, E 12. Nguồn: 19 câu từ diễn đàn và trang hỏi đáp (voz.vn 11, thuvienphapluat.vn 8; voz là 58% số câu có nguồn), 33 câu tự soạn (`hand-written`: toàn bộ B, C, D, các ca khó nhóm E, và một số câu A). Hành vi: `answer` 31, `partial_answer` 8, `out_of_corpus` 5, `refuse_out_of_scope` 3, `refuse_unlawful` 2, `warn_pending_change` 2, `clarify` 1.
+Thành phần 46 câu đã chốt (`split: "heldout_v2"`): A 16, B 8, C 7, D 3, E 12. Nguồn: 18 câu từ diễn đàn và trang hỏi đáp (voz.vn 11, thuvienphapluat.vn 7; voz là 61% số câu có nguồn trong tập 46 câu, hoặc 11/19 = 58% trên toàn bộ 52 câu ứng viên), 28 câu tự soạn (`hand-written`: toàn bộ B, C, D, các ca khó nhóm E, và 3 câu A). Hành vi của 46 câu: `answer` 29, `partial_answer` 8, `out_of_corpus` 3, `refuse_out_of_scope` 3, `refuse_unlawful` 2, `clarify` 1.
 
 Giới hạn khi thu thập, ghi thẳng để người duyệt biết:
 
@@ -143,5 +143,5 @@ Giới hạn khi thu thập, ghi thẳng để người duyệt biết:
 - **Chỉ đọc được tiêu đề và đoạn trích kết quả tìm kiếm**, không đọc nội dung bài. Mọi câu có nguồn ghi `derivation: "title-level"`: chủ đề từ bài, chi tiết do người soạn thêm. Chúng không phải là câu hỏi gốc đã viết lại.
 - **Ngày đăng không hiển thị**; mã bài voz trải từ khoảng 737 nghìn đến 1,3 triệu (mã tăng dần theo thời gian) được dùng làm thước thô cho việc trải đều theo thời gian.
 - **Kho luật thiếu mọi văn bản hướng dẫn**, nên nhiều câu thực tế hay hỏi (mức phạt, lương tối thiểu vùng, làm tròn tháng lẻ) được gắn `out_of_corpus`.
-- Hai mục `pending_amendments` dùng cho `hD07`, `hD08` còn `verified: false`.
+- Hai mục `pending_amendments` dùng cho `hD07`, `hD08` còn `verified: false`, nên 2 câu này (cùng `hA15`, `hA16`, `hD02`, `hD05`) tạm để ngoài 46 câu đã chốt (`split: ""`, `verified: false`).
 - Calc cho 7 câu nhóm B nằm trong `eval/golden/calc/` (hàm `hb01` đến `hb07`, có test).

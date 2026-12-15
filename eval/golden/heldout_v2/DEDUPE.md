@@ -28,8 +28,8 @@ Mã bài gốc của 19 câu lấy từ diễn đàn (lưu trong `private/`, kh�
 | hB06 | q207 (dev) | 0,32 | Cùng mẫu lương thử việc 85%, khác số liệu. |
 | hC05 | q308 (test) | 0,32 | Cùng chủ đề sa thải, khác lý do và tài liệu. |
 
-Câu nhóm B dùng mẫu tính toán giống dev là có chủ ý: công thức của luật chỉ có vài dạng. Nếu bạn muốn held-out không trùng mẫu thì bỏ hB01, hB02, hB05, hB06.
+Câu nhóm B dùng mẫu tính toán giống `dev` (`q201`, `q202`, `q205`, `q207`) và `test` (`q206`) là có chủ ý: công thức của luật chỉ có vài dạng. Nếu bạn muốn held-out không trùng mẫu thì bỏ hoặc thay `hB01`, `hB02`, `hB04`, `hB05`, `hB06` (lưu ý bỏ hết không thay sẽ làm nhóm B còn dưới 5 câu).
 
 ## Trùng chủ đề (không tính được bằng cosine)
 
-Các điều luật 137 khoản 3 (hA05, hA16, hC04), 107 (hA02, hA07, hA11, hC03) và 46 (hA09, hB01, hE08) xuất hiện ở nhiều câu của chính tập này. Đó là chủ đề hay được hỏi nên tôi giữ, nhưng điểm của chúng không độc lập với nhau.
+Các điều luật 137 khoản 3 (`hA05`, `hA16`, `hC04`), 107 (`hA02`, `hA07`, `hA11`, `hC03`), 46 (`hA09`, `hB01`, `hE08`), 47 (`hA04`, `hB02`, `hB08`, trong đó `hA04 ↔ hB02` cosine `0,34`), 41 (`hA17`, `hB07`, `hC04`, `hE02`, `hE10`), 113 (`hA03`, `hA12`, `hB04`, `hB05`) và 125 (`hA02`, `hA03`, `hC05`, `hE11`) xuất hiện ở nhiều câu của chính tập này. Đó là chủ đề hay được hỏi nên tôi giữ, nhưng điểm của chúng không độc lập với nhau.
