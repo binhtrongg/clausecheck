@@ -133,15 +133,18 @@ docker compose --env-file .env -f deploy/docker-compose.yml --profile index run 
 
 Open <https://localhost>. The browser warns because Caddy uses an internal certificate. Stop with `docker compose --env-file .env -f deploy/docker-compose.yml down` (add `-v` to delete data). Running with real models costs API money: see [DEVELOPMENT](docs/DEVELOPMENT.md).
 
-## Stack and docs
+## Stack
 
-Python, FastAPI, LangGraph, Qdrant, Postgres; React, Vite, TypeScript; Docker Compose with Caddy. Models: DeepSeek (answers, OCR), Cloudflare Workers AI (embeddings), Cerebras (judge, evaluation only). The docs below are in Vietnamese.
+Python, FastAPI, LangGraph, Qdrant, Postgres; React, Vite, TypeScript; Docker Compose with Caddy. Models: DeepSeek (answers, OCR), Cloudflare Workers AI (embeddings), Cerebras (judge, evaluation only).
+
+## Docs (in Vietnamese)
 
 - [DESIGN](docs/DESIGN.md): design, evaluation, limits.
-- [BACKEND](docs/BACKEND.md): API, conversations, quota, upload.
 - [rag-decision-log](docs/rag-decision-log.md): each experiment and why a choice was made.
+- [DEPLOY](docs/DEPLOY.md): deploying behind a Cloudflare Tunnel, backup, rollback.
 - [BACKLOG](docs/BACKLOG.md): what is not done.
-- [DEPLOY](docs/DEPLOY.md), [OPERATIONS](docs/OPERATIONS.md), [DEVELOPMENT](docs/DEVELOPMENT.md): deploying, running, developing.
+
+More: [BACKEND](docs/BACKEND.md), [OPERATIONS](docs/OPERATIONS.md), [DEVELOPMENT](docs/DEVELOPMENT.md).
 
 ## License and data
 

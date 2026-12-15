@@ -133,15 +133,18 @@ docker compose --env-file .env -f deploy/docker-compose.yml --profile index run 
 
 Mở <https://localhost>; trình duyệt sẽ cảnh báo vì Caddy dùng chứng chỉ nội bộ. Dừng bằng `docker compose --env-file .env -f deploy/docker-compose.yml down` (thêm `-v` để xóa dữ liệu). Chạy với model thật tốn tiền API: xem [DEVELOPMENT](docs/DEVELOPMENT.md).
 
-## Stack và tài liệu
+## Stack
 
 Python, FastAPI, LangGraph, Qdrant, Postgres; React, Vite, TypeScript; Docker Compose với Caddy. Model: DeepSeek (sinh câu trả lời, OCR), Cloudflare Workers AI (embedding), Cerebras (judge, chỉ khi đánh giá).
 
+## Tài liệu (tiếng Việt)
+
 - [DESIGN](docs/DESIGN.md): thiết kế, eval, giới hạn.
-- [BACKEND](docs/BACKEND.md): API, hội thoại, quota, upload.
 - [rag-decision-log](docs/rag-decision-log.md): từng thí nghiệm và lý do chọn.
+- [DEPLOY](docs/DEPLOY.md): triển khai sau Cloudflare Tunnel, backup, rollback.
 - [BACKLOG](docs/BACKLOG.md): việc chưa làm.
-- [DEPLOY](docs/DEPLOY.md), [OPERATIONS](docs/OPERATIONS.md), [DEVELOPMENT](docs/DEVELOPMENT.md): triển khai, vận hành, phát triển.
+
+Thêm: [BACKEND](docs/BACKEND.md), [OPERATIONS](docs/OPERATIONS.md), [DEVELOPMENT](docs/DEVELOPMENT.md).
 
 ## License và dữ liệu
 
