@@ -52,61 +52,20 @@ In English: the allowance is 5.5 months of salary, 55,000,000 VND. The answer gi
 RAG (retrieval-augmented generation) means the model does not answer from memory. It first looks up passages in a document store, then answers from what it found. Here the store holds the 220 articles ("Điều") of the Labor Code. An article is a numbered unit of the law and is made of clauses ("khoản"). Each article is usually one chunk in the index.
 
 ```mermaid
-flowchart TD
-    B[Browser] -->|HTTPS| T[Cloudflare Tunnel]
-    T --> C["Caddy: headers, proxy"]
-    C --> S1
-    subgraph API["API (FastAPI)"]
-        S1["Origin check, rate limit"] --> S2["Guest or signed-in user"]
-        S2 --> S3["Consent check"]
-        S3 --> S4["Open conversation"]
-        S4 --> S5["Daily quota"]
-        S5 --> S6["guard_input rules"]
-        S6 --> AG["Agent (LangGraph)"]
-        AG --> AN["Answer streamed as SSE"]
-    end
-    S1 -.->|"403 origin, 429 rate"| X(["Run refused"])
-    S3 -.->|"403 consent_required"| X
-    S4 -.->|"404, 409 busy"| X
-    S5 -.->|quota_exceeded| X
-    S6 -.->|input_blocked| X
-    AG -.->|budget_exceeded| X
-    AG --> Q[("Qdrant: law index")]
-    AG --> W["Cloudflare Workers AI: embeddings"]
-    AG --> D["DeepSeek: plan, answer"]
-    AN --> P[("Postgres: state, run log, cost")]
+flowchart LR
+    A["Browser"] --> B["API: consent, quota, guard"]
+    B --> C["Agent: search, calculate, answer"]
+    C -. "SSE stream with citations" .-> A
+    C --- E[("Qdrant: law articles")]
+    C --- F["DeepSeek, Cloudflare AI"]
+    B --- G[("Postgres")]
 ```
 
-Refusals. Origin, rate limit, consent and conversation errors are plain HTTP errors before the stream starts. `quota_exceeded`, `input_blocked` and `budget_exceeded` arrive as error events in the stream. A blocked question still uses up one daily question; a budget error gives it back. Cost caps (0.5 USD per run and 1.5 USD per day by default) are checked before each paid call, and a run is stopped after 240 seconds.
+- The model picks tools (`search_law`, `get_article`, `read_articles`, `calc_*`) and may search at most 4 times per question (3 in `shipping` v1).
+- The loop stops with `enough` (no more tools asked), `tool_limit` (searches used up) or `token_budget` (30,000 planner tokens). After 60 seconds of searching, or a planner error, it falls back to a plain dense search if nothing was found.
+- The calculators do the arithmetic for severance, overtime and leave. The model does not compute money itself.
 
-The agent loop, in more detail:
-
-```mermaid
-flowchart TD
-    Q["Question after guard"] --> P["Plan: model picks tools"]
-    P -->|"small talk, v2 only"| NS["Reply without search"]
-    P -->|"no tools asked"| EN["enough"]
-    P -->|"tools asked"| T
-    P -.->|"60 s or planner error"| FB["Dense search if nothing found"]
-    subgraph T["Run tools"]
-        S["search_law, get_article: max 4"]
-        R["read_articles: max 3 calls"]
-        K["calc_*: max 2 calls"]
-    end
-    T --> L{"Limit reached?"}
-    L -->|"no, evaluate"| P
-    L -->|"4 searches used"| TL["tool_limit"]
-    L -->|"30,000 planner tokens"| TB["token_budget"]
-    TL --> CR{"No calc ran yet?"}
-    TB --> CR
-    CR -->|"yes (v2)"| XC["One extra calc call"]
-    CR -->|no| A
-    XC --> A
-    EN --> A["Answer with found articles"]
-    FB --> A
-```
-
-`search_law` embeds the query and searches Qdrant. `get_article` fetches one article by number. `read_articles` reads whole articles that a search result linked to. `calc_severance`, `calc_overtime` and `calc_leave` are the calculators. The limits shown are `shipping_v2`; `shipping` v1 allows 3 searches. The loop ends with `enough` when the model asks for no more tools, with `tool_limit` when the searches are used up, or with `token_budget` when the planner has used 30,000 tokens (text of fetched articles is not counted). The token check comes first. A 60-second search time limit or a planner error falls back to a plain dense search if nothing was found.
+The full loop diagram and the order of steps for one question are in [DESIGN section 3.3a](docs/DESIGN.md#33a-sơ-đồ-vòng-lặp-agent-và-thứ-tự-xử-lý-một-câu-hỏi) (in Vietnamese).
 
 Every component sits behind a `typing.Protocol` port (embedder, reranker, vector store, LLM client, OCR, quota, run log and others). Only the composition root builds concrete adapters, and every port has a fake for tests. `tests/test_layering.py` scans imports so the layers cannot leak into each other. The answer streams as SSE blocks (`block_start`, `block_delta`, `block_stop`). Types for the events are generated from the backend schema into TypeScript.
 
