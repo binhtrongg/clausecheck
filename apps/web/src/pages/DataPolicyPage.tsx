@@ -19,7 +19,7 @@ function Section({ title, children }: SectionProps) {
 
 const PROVIDER_LINK = "underline underline-offset-4";
 
-/** The data policy, in plain Vietnamese. Keep it in step with README "Chính sách dữ liệu". */
+/** The data policy, in plain Vietnamese. Keep it in step with docs/DATA-POLICY.md. */
 export function DataPolicyPage() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-5 py-10 leading-relaxed">

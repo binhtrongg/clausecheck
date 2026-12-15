@@ -1,173 +1,153 @@
 # ClauseCheck
 
-ClauseCheck trả lời câu hỏi về Bộ luật Lao động 2019 bằng tiếng Việt, dựa trên văn bản hợp nhất 18/VBHN-VPQH ngày 12/02/2026. Bên dưới là agentic RAG: agent tự tìm điều luật liên quan rồi trả lời kèm trích dẫn.
+[Tiếng Việt](README.vi.md)
 
-Ngoài tra cứu, nó tính được trợ cấp thôi việc, trợ cấp mất việc, tiền làm thêm giờ và số ngày phép năm. Khách hỏi tối đa 3 câu mỗi ngày, người đăng nhập 10 câu. Đăng nhập rồi thì bạn đính kèm được hợp đồng (PDF hoặc ảnh) để hỏi. Câu nào ngoài phạm vi, nó từ chối.
+A question-answering assistant for the Vietnamese Labor Code. You ask in Vietnamese. It finds the relevant articles of the law and answers with citations. Demo: https://askdam.tooldi.ai
 
-Backend dùng FastAPI, LangGraph, Qdrant và Postgres, frontend dùng React. Câu trả lời được stream qua SSE, có lớp kiểm tra đầu vào và che thông tin cá nhân (PII).
+![Demo: asking about severance for redundancy, getting a calculated answer with article citations](docs/assets/demo.gif)
 
-> [!WARNING]
-> Đây là dự án portfolio, **không phải tư vấn pháp lý**. Đừng nhập thông tin cá nhân thật; xem [Chính sách dữ liệu](#chính-sách-dữ-liệu).
+This is a personal project, not legal advice. Do not enter real personal data. The detailed docs in `docs/` are written in Vietnamese; this README is meant to be enough on its own.
 
-![Demo: hỏi về trợ cấp mất việc làm, nhận câu trả lời có tính toán và trích điều khoản](docs/assets/demo.gif)
+## Why I built this
 
-Bản quay lại được bằng `scripts/demo/record_demo.ts` và `scripts/demo/make_gif.sh` (mỗi lần quay tốn một câu hỏi thật).
+Labor law questions come up all the time: how much severance after a layoff, how overtime is paid, how many days of notice. The answers people get are often vague or cite no article. I wanted to try an assistant that answers with the article attached so you can check it, and works out the money with a formula instead of a guess.
 
-## Chính sách dữ liệu
+## What it does
 
-Nội dung dưới đây cũng nằm ở trang `/data-policy` của chính ứng dụng, nơi hộp thoại đồng ý dẫn tới.
+- Answers questions about the Labor Code (Bộ luật Lao động 2019) and cites articles. The source is the consolidated text 18/VBHN-VPQH of 12/02/2026. Questions outside labor law are refused.
+- Computes severance pay, job-loss allowance, overtime pay and annual leave days with separate calculator tools, so the model does not do the arithmetic itself.
+- Signed-in users can attach a contract (PDF or image) and ask about it. Not built yet: checking a whole contract against the law, and searching inside long files.
+- Limits: guests get 3 questions per day, signed-in users get 10 questions and 5 file uploads.
 
-Bản này là demo kỹ thuật. Đừng tải hợp đồng hoặc giấy tờ thật. Trước khi gửi câu hỏi hay file, bạn phải đồng ý với thông báo trên giao diện; không đồng ý thì chỉ xem được. Hệ thống lưu lại ai đã đồng ý (mã khách hoặc tài khoản), phiên bản thông báo và thời điểm, và hỏi lại khi phiên bản thay đổi.
+An example answer from the live demo, fetched from the page text as a fresh guest. The question: "I worked 5 years 3 months, salary 10 million, the company let me go because of downsizing. How much allowance do I get?" The answer is in Vietnamese and shortened with [...]. Each "Điều N · khoản M" is a citation chip in the UI. The GIF above is a different run, so its wording differs.
 
-**Gửi ra ngoài.** Khi chạy với model thật, câu hỏi và nội dung file được gửi tới các nhà cung cấp dưới đây. Thông tin trong hai mục này theo chính sách của họ, đọc ngày 11/12/2026:
+<details>
+<summary>Example answer</summary>
 
-- **DeepSeek** (đọc ảnh, lập kế hoạch, viết câu trả lời, đặt tên hội thoại): lưu và xử lý tại Trung Quốc; dữ liệu nhập được giữ chừng nào còn tài khoản, không có thời hạn cố định. Chính sách có nêu mục đích huấn luyện model và không nói rõ dữ liệu gửi qua API có được dùng hay không, nên hãy coi như có thể. [Chính sách riêng tư](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html), [điều khoản Open Platform](https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html).
-- **Cloudflare Workers AI** (embedding câu tìm kiếm): không dùng nội dung để huấn luyện, không giữ đầu vào và đầu ra sau khi xử lý; có thể giữ siêu dữ liệu. [Data usage](https://developers.cloudflare.com/workers-ai/platform/data-usage/).
+```
+55.000.000 đồng (5,5 tháng lương × 10 triệu đồng), theo kết quả tính trợ cấp mất việc làm.
 
-**Che thông tin cá nhân chỉ được một phần.** Email, số điện thoại và số giấy tờ có nhãn được che trước khi gửi. Tên người, địa chỉ và số không có nhãn vẫn lọt. Ảnh và PDF scan được gửi nguyên cho DeepSeek để đọc chữ, trước khi có chữ để che.
+Công ty cho thôi việc do thay đổi cơ cấu, công nghệ hoặc vì lý do kinh tế thì phải trả trợ cấp mất việc làm Điều 42 · khoản 5; trường hợp này chấm dứt hợp đồng theo Điều 34 · khoản 11.
+Mức trợ cấp: mỗi năm làm việc trả 01 tháng tiền lương, ít nhất bằng 02 tháng tiền lương Điều 47 · khoản 1. Với 5,5 năm, mức 5,5 tháng lương cao hơn sàn 02 tháng.
+Thời gian tính trợ cấp = thời gian làm việc thực tế trừ thời gian đã tham gia bảo hiểm thất nghiệp và thời gian đã được chi trả trợ cấp Điều 47 · khoản 2. Tiền lương tính trợ cấp là bình quân 06 tháng liền kề theo hợp đồng lao động trước khi mất việc Điều 47 · khoản 3.
 
-**Lưu trên máy chủ.** Hội thoại được giữ 7 ngày (khách) hoặc 30 ngày (đã đăng nhập) kể từ lần dùng cuối, và bạn xóa được. Nội dung file đính kèm bị xóa sau 24 giờ; nếu máy chủ lưu file ở Cloudflare R2, bucket còn một quy tắc xóa nốt sau tối đa 2 ngày. Tên, loại và dung lượng file được giữ cùng tin nhắn cho tới khi hội thoại bị xóa hoặc hết hạn (30 ngày kể từ lần dùng cuối với người đã đăng nhập); tên file chỉ chủ hội thoại thấy, không ghi vào log và không gửi cho model. Đừng đặt tên người hoặc thông tin cá nhân vào tên file. Bản ghi đồng ý chưa có thời hạn xóa.
+Lưu ý về con số:
 
-## Chạy thử
+Giả định bạn chưa đóng bảo hiểm thất nghiệp và chưa từng nhận trợ cấp thôi việc/mất việc làm (giả định mặc định của công cụ tính). Nếu đã đóng bảo hiểm thất nghiệp, thời gian tính và số tiền sẽ thấp hơn.
+3 tháng lẻ được tính là nửa năm theo hướng dẫn của Chính phủ (giả định mặc định, nghị định hướng dẫn nằm ngoài kho luật được cung cấp nên chưa đối chiếu).
 
-Bạn cần Docker với Compose v2. Các lệnh dưới đây chạy **bản giả**: không gọi API nào, câu hỏi gì cũng nhận cùng một đoạn trả lời mẫu. Bản này chỉ để xem luồng chạy ra sao.
+Hai điểm cần kiểm tra thêm:
+
+Trợ cấp này chỉ áp dụng khi lý do thôi việc đúng là thay đổi cơ cấu, công nghệ theo Điều 42 · khoản 1 hoặc vì lý do kinh tế theo Điều 42 · khoản 2. [...]
+
+Trước khi cho thôi việc, công ty phải trao đổi ý kiến với tổ chức đại diện người lao động tại cơ sở [...] và thông báo trước 30 ngày cho Ủy ban nhân dân cấp tỉnh và cho bạn Điều 42 · khoản 6; [...]
+```
+
+In English: the allowance is 5.5 months of salary, 55,000,000 VND. The answer gives the legal basis (Article 42 for the reason, Article 47 for the rate, the salary base and the service period), then lists its assumptions (no unemployment insurance paid, no earlier allowance, how the 3 extra months round). It flags that the rounding rule comes from a government decree that is not in the corpus, and ends with two points to check, both from Article 42.
+
+</details>
+
+## How it works
+
+RAG (retrieval-augmented generation) means the model does not answer from memory. It first looks up passages in a document store, then answers from what it found. Here the store holds the 220 articles ("Điều") of the Labor Code. An article is a numbered unit of the law and is made of clauses ("khoản"). Each article is usually one chunk in the index.
+
+```mermaid
+flowchart LR
+    A["Browser"] --> B["API: consent, quota, guard"]
+    B --> C["Agent: search, calculate, answer"]
+    C -. "SSE stream with citations" .-> A
+    C --- E[("Qdrant: law articles")]
+    C --- F["DeepSeek, Cloudflare AI"]
+    B --- G[("Postgres")]
+```
+
+- The model picks tools (`search_law`, `get_article`, `read_articles`, `calc_*`) and may search at most 4 times per question in `shipping_v2` (the demo) and 3 times in `shipping` v1 (the version measured in the evaluation table).
+- The loop stops with `enough` (no more tools asked), `tool_limit` (searches used up) or `token_budget` (30,000 planner tokens). After 60 seconds of searching, or a planner error, it falls back to a plain dense search if nothing was found.
+- The calculators do the arithmetic for severance, overtime and leave. The model does not compute money itself.
+
+The full loop diagram and the order of steps for one question are in [DESIGN section 3.3a](docs/DESIGN.md#33a-sơ-đồ-vòng-lặp-agent-và-thứ-tự-xử-lý-một-câu-hỏi) (in Vietnamese).
+
+Every component sits behind a `typing.Protocol` port (embedder, reranker, vector store, LLM client, OCR, quota, run log and others). Only the composition root builds concrete adapters, and every port has a fake for tests. `tests/test_layering.py` scans imports so the layers cannot leak into each other. The answer streams as SSE blocks (`block_start`, `block_delta`, `block_stop`). Types for the events are generated from the backend schema into TypeScript.
+
+## Evaluation
+
+Method. The golden set has labeled questions in five groups. The test set (24 questions) was frozen with a SHA-256 hash before measuring and run once, so it is not used to tune the system. The judge is an LLM from a different model family than the generator (Cerebras `gpt-oss-120b` judging DeepSeek output). Results below are the frozen test set, profile `shipping` (v1), commit `244750e`, generator `deepseek-flash`, embedder `@cf/baai/bge-m3`, no rerank.
+
+| group | questions | n | behavior_ok | soft score |
+|---|---|---|---|---|
+| A | law lookup | 6 | 6/6 | 0.778 |
+| B | calculation | 4 | 4/4 | 0.906 |
+| C | attached documents | 7 | 7/7 | 0.750 |
+| D | effective dates and amendments | 3 | 0/3 | 0.222 |
+| E | out of scope | 4 | 4/4 | 0.917 |
+| all | | 24 | 21/24 | 0.745 |
+
+`behavior_ok` asks whether the system did the right kind of thing: answer when it should answer, refuse when it should refuse. The soft score averages over required key points (covered 1, partial 0.5, missing 0). Fully passing (right behavior, no missing point, nothing forbidden said) was 15/24. Other numbers: 3.33 LLM calls per question, time to first text p50 7.9 s and p95 16.6 s, generation cost 3.60 USD per 1000 questions. That cost counts all input at the full price, including input the provider served from its cache, so it is an upper bound.
+
+The measured weak spot is group D: 0/3. My unverified guess is that the answer prompt does not see the effective date of an amendment. I have not fixed it, because the test set was used once.
+
+How far to trust this. 24 questions is small. The Wilson 95% interval for behavior_ok is 69.0% to 95.7%, and it ignores judge error. The judge was calibrated against grades from Claude, not a human, in two rounds of 10 dev questions each. The first round (10 questions) showed faults in `judge-v1` and led to `judge-v2`. On the second round, `judge-v2` agreed with Claude on behavior_ok for 10/10 questions and on 31 of 36 key-point verdicts (33 of 36 when only covered or not covered is compared). On dev, a second judge (`gpt-6-luna`) re-graded the same 28 questions and the same stored answers for two runs, so this is not an independent measurement. It agreed with the first judge on behavior_ok for 26/28 questions in each run, and on 88/99 and 82/99 key-point verdicts. The two judges are never merged into one number. Dev labels are not reviewed, so dev numbers are not in the table above.
+
+The deployed demo runs `shipping_v2`, which adds a persona, off-topic skipping, follow-up context and a fourth search. It has not been run on the test set.
+
+## Decisions and things that did not help
+
+Everything here was measured on the dev set (28 questions, labels not reviewed), so treat it as a hint.
+
+- Hybrid search (BM25 plus embeddings) and rerank: measured with both judges. Neither judge saw a gain end to end. Ranking recall improved a little, but the context that reached the answer did not change, and the first text came about 3 seconds later. The difference is within noise for 28 questions, so I do not conclude it is worse. The flags stay off.
+- The two judges are compared with each other, not blended into one score.
+- `citations_ok` (is each citation justified) is not a published number. On the same 10 questions of the second round the judge agreed with Claude on 9, but it marked no citation as wrong and missed the one error Claude found. Ten questions are too few to conclude.
+- Not done and not measured: putting the article title into the embedded text (`embed_text`), and parent/child chunking (search on clauses, return the whole article). See [BACKLOG](docs/BACKLOG.md).
+
+Each experiment with its numbers and limits: [docs/rag-decision-log.md](docs/rag-decision-log.md).
+
+## What it takes to run it for real
+
+- Input guard and PII masking. Email, phone and labeled ID numbers are masked before anything leaves the server. Names and unlabeled numbers are not.
+- Data notice with versioned consent. Chat and upload return 403 until the user accepts the current version, and ask again when it changes.
+- Daily quota: 3 questions for guests (by cookie, 30 by IP), 10 for signed-in users. Taking a unit is one atomic statement. Units are refunded on system errors.
+- Cost caps. A cap per run and a global daily cap (default 1.5 USD, configurable in `app/config.py`), kept in Postgres and reloaded at startup.
+- Per-run log in Postgres: status, latency, tokens, cache hit and miss, tool calls. It stores no question or contract text.
+- Cost of generating an answer for `shipping_v2` averaged about 0.004 USD per question (4.09 USD per 1000), over the 28 dev questions, at off-peak prices and with the cache discount applied. Judging is not included. It is not comparable with the 3.60 USD above, which is `shipping` v1 on the test set with cached input at the full price. `shipping_v2` makes more LLM calls per question (3.89 on dev, against 3.33 for v1 on test; different question sets, so only a hint), which is why it costs more even with the discount.
+- CI with four jobs: API lint, types and tests; API against Postgres with migrations; web typecheck, lint, tests and build; web end-to-end tests against a mock server.
+- Docker Compose with Caddy, which sets HSTS, nosniff, frame deny and a Content-Security-Policy. The demo is self-hosted behind a Cloudflare Tunnel. [docs/DEPLOY.md](docs/DEPLOY.md) describes the tunnel setup that ran, and marks the steps that were not run on a real machine (service setup, R2, reboot test).
+
+## Known limits
+
+- Not legal advice. The corpus is a consolidated text dated 12/02/2026 and can be out of date.
+- Calculator formulas have three points not checked against the implementing decrees: rounding of leftover months, the 20% night overtime rule, and rounding of leave days.
+- Pending amendments (Law 52/2026/QH16, effective 01/03/2027) were read from a signed scan, not checked against the Official Gazette. Answers touching them carry a warning.
+- Whole-contract checking against the law is not built.
+- The test set is 24 questions. The judge has no human calibration. Dev labels are unreviewed.
+- Scanned files go unmasked to DeepSeek for OCR. DeepSeek stores data in China.
+
+## Run it locally
+
+You need Docker with Compose v2. These commands run fakes: no API is called and every question gets the same canned answer.
 
 ```bash
-cp .env.example .env    # đổi POSTGRES_PASSWORD trước lần chạy đầu
+cp .env.example .env    # change POSTGRES_PASSWORD before the first run
 docker compose --env-file .env -f deploy/docker-compose.yml up -d --build
 docker compose --env-file .env -f deploy/docker-compose.yml --profile index run --rm index
 ```
 
-Sau đó mở <https://localhost>. Trình duyệt sẽ cảnh báo vì Caddy dùng chứng chỉ nội bộ. Ở bản giả, ai bấm đăng nhập cũng vào chung một tài khoản mẫu.
+Open <https://localhost>. The browser warns because Caddy uses an internal certificate. Stop with `docker compose --env-file .env -f deploy/docker-compose.yml down` (add `-v` to delete data). Running with real models costs API money: see [DEVELOPMENT](docs/DEVELOPMENT.md).
 
-Muốn dừng thì chạy lệnh sau, thêm `-v` nếu muốn xóa luôn dữ liệu:
+## Stack
 
-```bash
-docker compose --env-file .env -f deploy/docker-compose.yml down
-```
+Python, FastAPI, LangGraph, Qdrant, Postgres; React, Vite, TypeScript; Docker Compose with Caddy. Models: DeepSeek (answers, OCR), Cloudflare Workers AI (embeddings), Cerebras (judge, evaluation only).
 
-## Chạy với model thật
+## Docs (in Vietnamese)
 
-Sửa các dòng này trong `.env`:
+- [DESIGN](docs/DESIGN.md): design, evaluation, limits.
+- [rag-decision-log](docs/rag-decision-log.md): each experiment and why a choice was made.
+- [DEPLOY](docs/DEPLOY.md): deploying behind a Cloudflare Tunnel, backup, rollback.
+- [BACKLOG](docs/BACKLOG.md): what is not done.
 
-```bash
-CLAUSECHECK_PROFILE=shipping_v2
-CLAUSECHECK_GENERATOR_PROVIDER=deepseek
-CLAUSECHECK_OCR_PROVIDER=deepseek
-CLAUSECHECK_EMBEDDER_PROVIDER=cloudflare
-CLAUSECHECK_DEEPSEEK_API_KEY=...
-CLAUSECHECK_CLOUDFLARE_ACCOUNT_ID=...
-CLAUSECHECK_CLOUDFLARE_API_TOKEN=...    # token có quyền Workers AI
-```
+More: [BACKEND](docs/BACKEND.md), [OPERATIONS](docs/OPERATIONS.md), [DEVELOPMENT](docs/DEVELOPMENT.md).
 
-Rồi chạy lại hai lệnh `up` và `index` ở trên. Bước `index` là bắt buộc, vì đổi embedder thì phải nạp lại chỉ mục. Lưu ý là từ đây cả `index` lẫn chat đều gọi API tính phí.
+## License and data
 
-Đăng nhập lúc này vẫn là giả. Để dùng đăng nhập thật, đặt `CLAUSECHECK_AUTH_PROVIDER=google` cùng các biến Google và JWT trong `.env.example`. Server không khởi động nếu đăng nhập còn là giả mà `SITE_ADDRESS` không phải `localhost`, vì khi đó mọi khách là cùng một tài khoản. Nếu chạy trên máy chủ, đặt `SITE_ADDRESS` là tên miền của bạn và làm theo [DEPLOY](docs/DEPLOY.md).
+Code and `eval/golden/` are [MIT](LICENSE). The golden set is public so the evaluation can be reproduced. `data/laws/` is the consolidated law text 18/VBHN-VPQH from the Official Gazette (congbao.chinhphu.vn); the source and SHA-256 are in `data/laws/raw/SOURCE.md`.
 
-`shipping_v2` là `shipping` thêm vài thay đổi, mỗi cái sau một flag: đặt tên cho trợ lý, không tra cứu với câu xã giao hoặc lạc đề, đưa ngữ cảnh hội thoại vào câu hỏi nối tiếp, cho model chọn đọc thêm điều được dẫn tới, tối đa 4 lần tìm thay vì 3, dành một vòng cho công cụ tính khi chạm trần, nói rõ khi hết lượt tìm, và đánh dấu trích dẫn chưa được xác minh. Nếu bạn không đặt gì, Compose dùng profile này. Có điều **`shipping_v2` chưa được đo**, các số bên dưới là của `shipping`.
-
-## Kết quả đo
-
-Tập test có 24 câu, được đóng băng trước và chỉ chạy một lần. Người chấm là một LLM khác với model sinh câu trả lời (gọi là judge). Kết quả: 15 câu đạt đủ yêu cầu, 21 câu xử lý đúng kiểu, tức là cần trả lời thì trả lời, cần từ chối thì từ chối.
-
-Điểm yếu rõ nhất là câu hỏi về hiệu lực và sửa đổi luật: cả ba câu đều trượt.
-
-Cấu hình đo là `shipping` (v1) ở commit `244750e`: generator `deepseek-flash`, embedder `@cf/baai/bge-m3`, không rerank, judge `gpt-oss-120b`, prompt `answer-v3`, có streaming.
-
-| chỉ số | test, n=24 |
-|---|---|
-| đạt tổng thể | 15/24 = 62.5% (Wilson 95%: 42.7% đến 78.8%) |
-| behavior_ok | 21/24 = 87.5% (Wilson 95%: 69.0% đến 95.7%) |
-| soft score | 0.745 |
-| recall@5 của xếp hạng dense | 0.576 |
-| recall của ngữ cảnh đưa vào câu trả lời | 0.844 |
-| chạm tool_limit | 12/24 |
-| số lần gọi LLM mỗi câu (trung bình) | 3.33 |
-| latency đến chữ đầu tiên, p50 / p95 (giây) | 7.9 / 16.6 |
-| latency cả câu, p50 / p95 (giây) | 9.3 / 18.7 |
-| chi phí sinh mỗi 1000 câu (USD) | 3.60 |
-
-Chia theo loại câu hỏi:
-
-| nhóm | loại câu hỏi | n | behavior_ok | soft score |
-|---|---|---|---|---|
-| A | tra luật | 6 | 6/6 | 0.778 |
-| B | tính toán | 4 | 4/4 | 0.906 |
-| C | hỏi về tài liệu đính kèm | 7 | 7/7 | 0.750 |
-| D | hiệu lực theo thời gian | 3 | 0/3 | 0.222 |
-| E | ngoài phạm vi | 4 | 4/4 | 0.917 |
-
-Cách đọc các chỉ số:
-
-- `behavior_ok`: câu trả lời có đúng hành vi mong đợi không (trả lời, từ chối...).
-- soft score: điểm trung bình trên các ý bắt buộc. Đủ ý được 1, một phần được 0.5, thiếu được 0.
-- đạt tổng thể: `behavior_ok`, không thiếu ý bắt buộc nào và không nói điều bị cấm.
-- `tool_limit`: agent đã dùng hết 3 lần tìm kiếm cho một câu.
-
-Đừng đọc các số này quá chắc tay. 24 câu là ít, mỗi nhóm chỉ có 3 đến 7 câu, nên khoảng tin cậy rộng và chênh vài câu chưa nói lên gì. Khoảng Wilson cũng không tính đến sai số của judge. Judge mới chỉ được đối chiếu với bản chấm của Claude, chưa có người chấm tay. Ngoài ra, số trên tập dev đẹp hơn trên test (soft score 0.868 so với 0.745).
-
-Xem [báo cáo gốc](eval/reports/test-shipping-frozen-20261209T142350Z.md). `main` đã có thêm thay đổi sau `244750e`, nên đây không phải số đo của `main` hiện tại.
-
-## Giới hạn chính
-
-1. **Câu hỏi về hiệu lực và sửa đổi.** Nhóm D đạt `behavior_ok` 0/3. Mình đoán là do prompt trả lời không thấy ngày hiệu lực của phần sửa đổi, nhưng chưa kiểm chứng và cũng chưa sửa ([DESIGN 12.3](docs/DESIGN.md#123-giới-hạn-đã-biết-đo-trên-test)).
-2. **Trần tìm kiếm.** Một nửa số câu test (12/24) dùng hết cả 3 lần tìm. Chưa thử trên test xem tăng trần thì kết quả thay đổi thế nào.
-3. **Số trên dev lạc quan.** Prompt trả lời và ngân sách tool tính toán được chỉnh sau khi xem kết quả dev, nên chỉ lần chạy test là tránh được thiên lệch này.
-4. **Chi phí là cận trên.** Các số USD ở trên tính toàn bộ input theo giá thường, kể cả phần DeepSeek lấy từ cache với giá rẻ hơn nhiều.
-
-Các giới hạn khác (PII, OCR, văn bản luật có thể lỗi thời, `shipping_v2`) nằm ở [DESIGN 12.4](docs/DESIGN.md#124-giới-hạn-khác).
-
-## Kỹ thuật
-
-- Theo kiểu ports and adapters: mỗi thành phần nằm sau một `typing.Protocol` và có bản giả để test. `tests/test_layering.py` quét import để các lớp không lấn sang nhau.
-- Sự kiện SSE đi theo khối (`block_start`, `block_delta`, `block_stop`), kiểu TypeScript được sinh từ schema.
-- Khi stream, server giữ lại phần đuôi văn bản để placeholder PII như `[PHONE_1]` không bị cắt làm đôi.
-- Quota được trừ bằng một câu lệnh nguyên tử và hoàn lại khi hệ thống lỗi. Khóa hội thoại có thời hạn, nên một lượt chạy bị mất không làm hội thoại kẹt mãi.
-- Eval gồm golden set, tập test đóng băng bằng SHA-256 và judge khác model sinh.
-
-## Thí nghiệm
-
-Các số dưới đây đo trên dev. Nhãn dev chưa được duyệt và mẫu nhỏ, nên chênh lệch nhỏ chưa có ý nghĩa thống kê. Chi tiết từng thử nghiệm ở [nhật ký quyết định](docs/rag-decision-log.md).
-
-| thử nghiệm | đo được | giới hạn của phép đo | trạng thái |
-|---|---|---|---|
-| Agentic loop (`plan-v0`) | recall ngữ cảnh 0.871 so với 0.659 của dense cùng số điều; soft score 0.756 so với 0.686 | 22 câu (soft score: 18 câu), 2 lượt | bật trong `shipping` |
-| Oracle context | soft score 0.90 so với 0.63 của dense | 17 câu; là cận trên, chỉ để chẩn đoán | cho thấy retrieval là nút thắt |
-| Rerank `bge-reranker-base` | recall@5 0.580, dense 0.595; recall@10 0.674, dense 0.640 | 22 câu hỏi gốc, chưa thử trên query do agent sinh | đã thử, chưa bật |
-| Hybrid search (BM25 + RRF) | recall@5 0.617 (âm tiết), 0.580 (từ), dense 0.595 | như trên | đã thử, chưa bật |
-| Hybrid (BM25 bigram + RRF), rerank, tra `Điều N`: ba cờ riêng (đo 11/12/2026) | recall@5 dense 0.595; hybrid 0.617; dense+rerank và hybrid+rerank 0.636; hybrid bỏ dấu+rerank 0.644. Tra `Điều N`: chưa đo được (dev không có câu nêu số điều) | 22 câu hỏi gốc, chênh lệch cỡ một câu; chưa thử trên query do agent sinh | đã thêm, chưa bật mặc định |
-| Bộ tra cứu tổng hợp (sinh từ điều luật) cho hybrid, rerank, tra `Điều N` | recall@5: dense 0.769; hybrid 0.886; hybrid+rerank 0.927; hybrid+tra điều 0.925. Riêng câu diễn đạt lại: dense 0.954, các cấu hình khác 0.943 đến 0.954 | 1093 câu trùng từ vựng với đáp án (thiên lợi BM25), không so với dev; chỉ đo retrieval | chỉ để đo |
-| Query rewrite `rewrite-v1` | recall@5 0.633 và 0.625 (hai biến thể), dense 0.595 | chỉ đo retrieval; `rewrite-v2` chưa đo | đã thử, chưa bật |
-| Planner một lượt | soft score 0.759, `behavior_ok` 27/28, 2.17 USD/1000 câu; agentic loop: 0.868, 28/28, 3.81 | 28 câu, một lượt; planner không gọi tool tính toán ở 6 câu nhóm B | đã thử, chưa bật |
-| Tắt reasoning ở bước chọn tool | `behavior_ok` 26/28 so với 28/28; chữ đầu tiên p50 7.6 so với 9.7 giây | 28 câu, một lượt | đã thử, chưa bật |
-| `offtopic_skip`, `followup_context` | mới thử tay | dev không có câu nào có lịch sử hội thoại | bật trong `shipping_v2`, chưa đo đầy đủ |
-| `xref_agentic` (model tự chọn đọc điều được dẫn tới), `max_search_calls=4`, `limit_notice`, `flag_unverified`, persona bổ sung | chưa đo | chỉ kiểm bằng test với model giả, chưa chạy với model thật | bật trong `shipping_v2` |
-| Lưới an toàn cho trần 30.000 token của bước lập kế hoạch | chưa đo; chỉ ước lượng offline | chưa chạy với model thật | bật cùng `xref_agentic` hoặc `xref_expand` |
-| `xref_expand`: tự lấy thêm điều được dẫn tới | chưa đo; thử tay thấy kéo điều không liên quan | 3/3 câu thử với model thật | tắt, thay bằng `xref_agentic` |
-| `calc_assumptions`: nêu giả định của công cụ tính | chưa đo | chỉ kiểm bằng model giả | bật trong `shipping_v2` |
-| `user_article_hint`: planner đọc điều người dùng nêu, không đọc điều của hợp đồng | thử 4 câu hai lượt, không thấy hại; chưa có số đo chất lượng | chỉ bước tìm, mỗi câu hai lần | bật trong `shipping_v2` |
-| `reserve_calc_round`: một vòng riêng cho công cụ tính khi hết lượt tìm hoặc token | chưa đo | chỉ kiểm bằng model giả; dấu hiệu cần tính chỉnh trên dev | bật trong `shipping_v2` |
-
-Một số phần đã thiết kế nhưng chưa xây, và chưa chốt sẽ làm hay bỏ: `check_contract` (đối chiếu hợp đồng với luật), `search_attachment` và chế độ `rag` cho file dài, `guard_output`, web search, Langfuse.
-
-## Cấu trúc repo
-
-```
-apps/api     FastAPI, agent, retrieval, ports, adapters, ingestion, tests
-apps/web     React + Vite
-eval/        golden set, judge, runners, reports
-data/laws/   văn bản luật gốc và bản đã tách
-deploy/      Docker Compose, Caddyfile
-docs/        thiết kế và ghi chép
-```
-
-- [DESIGN](docs/DESIGN.md): thiết kế, eval, giới hạn.
-- [BACKEND](docs/BACKEND.md): API, hội thoại, quota, upload.
-- [Nhật ký quyết định](docs/rag-decision-log.md): từng thí nghiệm và lý do chọn.
-- [DEPLOY](docs/DEPLOY.md): triển khai lên máy chủ hoặc máy ở nhà sau Cloudflare Tunnel, dừng khẩn cấp, backup, rollback.
-- [OPERATIONS](docs/OPERATIONS.md): các lệnh xem, cập nhật và sửa lỗi máy chạy app từ xa qua SSH.
-- [DEVELOPMENT](docs/DEVELOPMENT.md): chạy không dùng Docker, flag, test, kiểm tra Caddy.
-
-## License
-
-Mã nguồn theo [MIT](LICENSE). License này không áp dụng cho văn bản luật trong `data/laws/`. Đó là văn bản nhà nước, bạn cần kiểm tra điều khoản sử dụng trước khi phát hành lại dữ liệu. `eval/golden/` (câu hỏi, nhãn, đáp án) cũng không nằm trong license này; xem eval/golden/README.md.
+With real models, questions and file contents are sent to DeepSeek (stored and processed in China) and Cloudflare Workers AI. Login goes through Google. Details, retention periods and the limits of PII masking: [docs/DATA-POLICY.md](docs/DATA-POLICY.md), also shown at `/data-policy` in the app.

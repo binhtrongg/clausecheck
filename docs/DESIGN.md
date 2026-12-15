@@ -109,6 +109,48 @@ Quy tắc thực thi, kiểm bằng code chứ không tin vào planner:
 - Planner một lượt (`submit_plan`: `intent`, `risk_flags`, `queries`, `calc`, `needs_attachment`) đã xây, tắt. Code ép công cụ theo `intent`, `law_id` trong cấu hình và trần số query. `intent` ghi vào `RunLog`.
 - **Đã thiết kế, chưa xây:** router theo `intent` (mới chặn công cụ theo `intent`), `guard_output`, `check_contract`, `search_attachment` và chế độ `rag`, sub-agent, `web_search`, Langfuse.
 
+### 3.3a Sơ đồ vòng lặp agent và thứ tự xử lý một câu hỏi
+
+Vòng lặp agent (`agent/graph.py`, `agent/agentic.py`). Giới hạn lấy từ `app/config.py` ở profile `shipping_v2`; `shipping` (v1) cho 3 lần tìm. Nhánh xã giao (`no_search_needed`) và lượt tính thêm (`reserve_calc_round`) chỉ có ở v2. Dense fallback chạy khi quá 60 giây tìm kiếm hoặc bước lập kế hoạch lỗi và chưa tìm được điều nào.
+
+```mermaid
+flowchart TD
+    Q["Question after guard"] --> P["Plan: model picks tools"]
+    P -->|"small talk, v2 only"| NS["Reply without search"]
+    P -->|"no tools asked"| EN["stop: enough"]
+    P -->|"tools asked"| T
+    P -.->|"60 s or planner error"| FB["Dense search if nothing found"]
+    subgraph T["Run tools"]
+        S["search_law, get_article: max 4"]
+        R["read_articles: max 3 calls"]
+        K["calc_*: max 2 calls"]
+    end
+    T --> L{"Limit reached?"}
+    L -->|"no, evaluate"| P
+    L -->|"4 searches used"| TL["tool_limit"]
+    L -->|"30,000 planner tokens"| TB["token_budget"]
+    TL --> CR{"No calc ran yet?"}
+    TB --> CR
+    CR -->|"yes (v2)"| XC["One extra calc call"]
+    CR -->|no| A
+    XC --> A
+    EN --> A["Answer with found articles"]
+    FB --> A
+```
+
+Điều kiện dừng: `stop: enough` là model không gọi thêm công cụ (hoặc không còn gì để thử); `tool_limit` là đã dùng hết lượt `search_law` và `get_article`; `token_budget` là bước lập kế hoạch đã dùng 30.000 token (không tính chữ của các điều đã lấy), kiểm trước. `time_budget` (60 giây, chỉ cho bước tìm) và `planner_error` đi qua dense fallback.
+
+Thứ tự xử lý một câu hỏi ở `POST /api/chat`:
+
+1. Middleware (`app/main.py`, `create_app`; cái thêm sau cùng ở ngoài cùng): `ClientAddressMiddleware` (IP thật qua proxy tin cậy), `RequestContextMiddleware` (request id, log), `OriginMiddleware` (403 nếu origin lạ), `RateLimitMiddleware` (429).
+2. Route (`app/chat/router.py`): `current_subject` (khách theo cookie hoặc người đăng nhập), rồi `with_consent` (`app/consent/router.py`; 403 `consent_required`).
+3. `ChatService.open` (`app/chat/service.py`): nạp tệp đính kèm, mở hội thoại (404 không có, 409 đang chạy). Lỗi ở đây là lỗi HTTP, trước khi stream mở.
+4. `ChatService._admit_and_answer`: `quota.consume` (sự kiện lỗi `quota_exceeded`), rồi `screener.screen` (guard; sự kiện lỗi `input_blocked`, không hoàn lượt), mở hội thoại và đặt tên ở nền, `run_start`, `quota_update`.
+5. `ChatService._answer`: `AnswerPipeline.run` (`agent/answer.py`) trong giới hạn `run_max_seconds` (240 giây): `agent.search` (vòng lặp ở trên), `_generate` (câu trả lời, stream), `_publish` (kiểm trích dẫn, khôi phục PII). Mỗi lần gọi tốn tiền qua `UsageMeter.check` (`adapters/providers/usage.py`) so với trần mỗi lượt và trần mỗi ngày; vượt thì `budget_exceeded` và hoàn lượt (như `upstream_error`, `internal_error`).
+6. `ChatService._settle`, chạy dù lượt kết thúc thế nào: `_store_reply` (tin nhắn vào Postgres), `_free_conversation`, `_record` (dòng `runs` và cộng `daily_cost`).
+
+Thành phần ngoài trong luồng này: Cloudflare Workers AI nhúng câu truy vấn của `search_law`; Qdrant giữ chỉ mục luật; DeepSeek chạy bước chọn công cụ, viết câu trả lời và đặt tên hội thoại (OCR của DeepSeek chỉ chạy lúc tải file lên). Postgres giữ đồng ý, hạn mức, hội thoại, tin nhắn, `runs`, `daily_cost`, người dùng, phản hồi và metadata tài liệu.
+
 ### 3.4 Ingestion
 - Luật: script chạy một lần (offline), không phải tác vụ nền. Lấy chữ, parse Chương/Mục/Điều/Khoản/Điểm, kiểm tra đủ 220 điều, chunk, nhúng, ghi Qdrant.
 - Đính kèm: tác vụ nền trong API (BackgroundTasks hoặc hàng đợi nhẹ như arq). PDF lấy chữ trực tiếp; ảnh và PDF scan đi qua cổng `VisionOCR`: adapter chính gọi DeepSeek `deepseek-flash` (đã gọi thử, nhận ảnh), adapter dự phòng là Tesseract tiếng Việt. Đo trên 5 ảnh render từ tài liệu giả lập: CER 0,0013 so với 0,0204 của Tesseract; chưa đo trên ảnh chụp thật. **Hiện chỉ có chế độ `direct`.** Thiết kế đích, chưa xây, là chọn chế độ theo **ngưỡng token** (cờ `attachment_mode`: `auto`, `rag`, `direct`):
@@ -416,6 +458,14 @@ Nguyên tắc:
 | D | 3 | 0/3 | 0.222 |
 | E | 4 | 4/4 | 0.917 |
 
+Cách đọc các chỉ số:
+
+- `behavior_ok`: câu trả lời có đúng hành vi mong đợi không (cần trả lời thì trả lời, cần từ chối thì từ chối).
+- Điểm mềm: trung bình trên các ý bắt buộc; đủ ý được 1, một phần 0,5, thiếu 0.
+- Đạt tổng thể: `behavior_ok`, không thiếu ý bắt buộc nào và không nói điều bị cấm.
+- `tool_limit`: agent đã dùng hết số lần tìm kiếm cho một câu (3 ở `shipping`).
+- Chi phí sinh là cận trên: tính toàn bộ input theo giá thường, kể cả phần DeepSeek lấy từ cache với giá rẻ hơn nhiều.
+
 **n=24 là nhỏ:** khoảng tin cậy rất rộng, chênh lệch vài câu chưa nói lên điều gì, và mỗi nhóm chỉ có 3 đến 7 câu. Khoảng Wilson coi các câu là độc lập và không tính sai số của judge.
 
 Sinh: `deepseek-flash`; embedder `@cf/baai/bge-m3`; không rerank; judge `gpt-oss-120b`; prompt `answer-v3`; streaming. Chạy bằng `pipeline.run`, không qua lớp guard của chat. Báo cáo gốc: `../eval/reports/test-shipping-frozen-20261209T142350Z.md`.
@@ -699,7 +749,7 @@ clausecheck/
     web/            React (src/: chat, components, sse, api, ...)
   eval/             golden/, judge/, metrics/, runners/, reports/
   data/laws/        raw, parsed, notes
-  docs/             DESIGN.md, BACKEND.md, DESIGN-UI.md, BACKLOG.md, DEVELOPMENT.md, rag-decision-log.md
+  docs/             DESIGN.md, BACKEND.md, DESIGN-UI.md, BACKLOG.md, DEVELOPMENT.md, DATA-POLICY.md, rag-decision-log.md
   scripts/          nạp luật, kiểm và đóng băng golden set, check_edge.sh
   deploy/           docker-compose, Caddyfile
   README.md

@@ -2,6 +2,31 @@
 
 Theo `DESIGN.md` mục 6.4: ghi ngày, ứng viên, số liệu, lựa chọn, lý do, giới hạn.
 
+## Bảng tóm tắt các thử nghiệm
+
+Chuyển từ README. Các số đo trên dev (28 câu, hoặc 22 câu có nhãn truy hồi). Nhãn dev chưa được duyệt và mẫu nhỏ, nên chênh lệch nhỏ chưa có ý nghĩa thống kê. Số liệu chi tiết nằm ở các mục bên dưới.
+
+| thử nghiệm | đo được | giới hạn của phép đo | trạng thái |
+|---|---|---|---|
+| Agentic loop (`plan-v0`) | recall ngữ cảnh 0.871 so với 0.659 của dense cùng số điều; soft score 0.756 so với 0.686 | 22 câu (soft score: 18 câu), 2 lượt | bật trong `shipping` |
+| Oracle context | soft score 0.90 so với 0.63 của dense | 17 câu; là cận trên, chỉ để chẩn đoán | cho thấy retrieval là nút thắt |
+| Rerank `bge-reranker-base` | recall@5 0.580, dense 0.595; recall@10 0.674, dense 0.640 | 22 câu hỏi gốc, chưa thử trên query do agent sinh | đã thử, chưa bật |
+| Hybrid search (BM25 + RRF) | recall@5 0.617 (âm tiết), 0.580 (từ), dense 0.595 | như trên | đã thử, chưa bật |
+| Hybrid (BM25 bigram + RRF), rerank, tra `Điều N`: ba cờ riêng (đo 11/12/2026) | recall@5 dense 0.595; hybrid 0.617; dense+rerank và hybrid+rerank 0.636; hybrid bỏ dấu+rerank 0.644. Tra `Điều N`: chưa đo được (dev không có câu nêu số điều) | 22 câu hỏi gốc, chênh lệch cỡ một câu; chưa thử trên query do agent sinh | đã thêm, chưa bật mặc định |
+| Bộ tra cứu tổng hợp (sinh từ điều luật) cho hybrid, rerank, tra `Điều N` | recall@5: dense 0.769; hybrid 0.886; hybrid+rerank 0.927; hybrid+tra điều 0.925. Riêng câu diễn đạt lại: dense 0.954, các cấu hình khác 0.943 đến 0.954 | 1093 câu trùng từ vựng với đáp án (thiên lợi BM25), không so với dev; chỉ đo retrieval | chỉ để đo |
+| Query rewrite `rewrite-v1` | recall@5 0.633 và 0.625 (hai biến thể), dense 0.595 | chỉ đo retrieval; `rewrite-v2` chưa đo | đã thử, chưa bật |
+| Planner một lượt | soft score 0.759, `behavior_ok` 27/28, 2.17 USD/1000 câu; agentic loop: 0.868, 28/28, 3.81 | 28 câu, một lượt; planner không gọi tool tính toán ở 6 câu nhóm B | đã thử, chưa bật |
+| Tắt reasoning ở bước chọn tool | `behavior_ok` 26/28 so với 28/28; chữ đầu tiên p50 7.6 so với 9.7 giây | 28 câu, một lượt | đã thử, chưa bật |
+| `offtopic_skip`, `followup_context` | mới thử tay | dev không có câu nào có lịch sử hội thoại | bật trong `shipping_v2`, chưa đo đầy đủ |
+| `xref_agentic` (model tự chọn đọc điều được dẫn tới), `max_search_calls=4`, `limit_notice`, `flag_unverified`, persona bổ sung | chưa đo | chỉ kiểm bằng test với model giả, chưa chạy với model thật | bật trong `shipping_v2` |
+| Lưới an toàn cho trần 30.000 token của bước lập kế hoạch | chưa đo; chỉ ước lượng offline | chưa chạy với model thật | bật cùng `xref_agentic` hoặc `xref_expand` |
+| `xref_expand`: tự lấy thêm điều được dẫn tới | chưa đo; thử tay thấy kéo điều không liên quan | 3/3 câu thử với model thật | tắt, thay bằng `xref_agentic` |
+| `calc_assumptions`: nêu giả định của công cụ tính | chưa đo | chỉ kiểm bằng model giả | bật trong `shipping_v2` |
+| `user_article_hint`: planner đọc điều người dùng nêu, không đọc điều của hợp đồng | thử 4 câu hai lượt, không thấy hại; chưa có số đo chất lượng | chỉ bước tìm, mỗi câu hai lần | bật trong `shipping_v2` |
+| `reserve_calc_round`: một vòng riêng cho công cụ tính khi hết lượt tìm hoặc token | chưa đo | chỉ kiểm bằng model giả; dấu hiệu cần tính chỉnh trên dev | bật trong `shipping_v2` |
+
+Một số phần đã thiết kế nhưng chưa xây, và chưa chốt sẽ làm hay bỏ: `check_contract` (đối chiếu hợp đồng với luật), `search_attachment` và chế độ `rag` cho file dài, `guard_output`, web search, Langfuse.
+
 ## 2026-12-09: cấu hình gốc (baseline) và số đo đầu tiên
 
 Đây là điểm xuất phát để so sánh, **chưa phải lựa chọn đã đo so với ứng viên khác**.
@@ -920,7 +945,7 @@ Run 1 theo nhóm (điểm mềm, behavior_ok): A 0,819, 8/9; B 0,944, 6/6; C 0,5
 
 ### Judge phụ `gpt-6-luna` (chấm ngày 14/12/2026, cùng answers đã lưu)
 
-Chấm lại từ hai file answers, không sinh lại. Judge phụ chạy qua proxy cục bộ (`openai_compatible`, model `gpt-6-luna`), chỉ đọc `behavior_ok` và `key_points`; `citations_ok` bỏ. Ghi vào thư mục verdict riêng, không lẫn với Cerebras. Cả 28 câu của mỗi run đều được chấm. Điểm mềm tính lại từ verdict (partial = 0,5) cho cả hai judge để so cùng một công thức, nên có thể lệch nhẹ so với số runner ở bảng trên (Cerebras: 0,866 và 0,851 theo công thức này).
+Chấm lại từ hai file answers, không sinh lại. Judge phụ là một model khác (`gpt-6-luna`), chạy qua một endpoint tương thích OpenAI (`openai_compatible`), chỉ đọc `behavior_ok` và `key_points`; `citations_ok` bỏ. Ghi vào thư mục verdict riêng, không lẫn với Cerebras. Cả 28 câu của mỗi run đều được chấm. Điểm mềm tính lại từ verdict (partial = 0,5) cho cả hai judge để so cùng một công thức, nên có thể lệch nhẹ so với số runner ở bảng trên (Cerebras: 0,866 và 0,851 theo công thức này).
 
 | | Run 1: `shipping_v2` | Run 2: + hybrid_folded + rerank |
 |---|---|---|
