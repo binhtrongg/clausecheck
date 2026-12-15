@@ -6,6 +6,14 @@ from pathlib import Path
 from pydantic import BaseModel
 
 
+class ChunkAmendment(BaseModel):
+    """Merged amendment footnote metadata carried by a parsed law chunk."""
+
+    amending_law: str
+    effective_dates: tuple[str, ...] = ()
+    scope: str = ""
+
+
 class LawChunk(BaseModel):
     chunk_id: str
     law_id: str
@@ -13,6 +21,7 @@ class LawChunk(BaseModel):
     clause_no: str | None
     article_title: str
     text: str
+    amended_by: tuple[ChunkAmendment, ...] = ()
 
 
 class _ArticleRefs(BaseModel):

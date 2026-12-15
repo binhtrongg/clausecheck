@@ -4,9 +4,10 @@ from collections.abc import Sequence
 
 from agent.amendments import AmendmentNotice
 from agent.attachments import AttachmentText, attachments_block
+from retrieval.catalog import LawChunk
 from retrieval.search import RetrievedArticle
 
-PROMPT_VERSION = "answer-v3"
+PROMPT_VERSION = "answer-v4"
 # Two different refusals. The first is for a lack of grounds in what was retrieved; the second
 # is for a request to do something unlawful. They must not be mixed: the first says "I cannot
 # tell", the second says "this is against the law".
@@ -30,6 +31,10 @@ Quy tắc:
   không hỏi tới.
 - Khi căn cứ chỉ trả lời được một phần câu hỏi, không dùng giọng khẳng định tuyệt đối. Nêu rõ
   phần nào đã có căn cứ và phần nào chưa có căn cứ trong phần được cung cấp, rồi dừng ở đó.
+- Nếu điều khoản được ghi chú đã sửa đổi (Amended by ..., effective ...) và câu hỏi hỏi về thời
+  điểm áp dụng, hiệu lực hoặc lịch sử sửa đổi, hãy nêu rõ tên luật sửa đổi và ngày hiệu lực của
+  sửa đổi đó; không lấy ngày hiệu lực chung của Bộ luật (Điều 220) thay cho ngày hiệu lực của
+  sửa đổi.
 - Nếu người hỏi muốn làm điều trái pháp luật (ví dụ làm giả hợp đồng hoặc khai man để trốn
   đóng hay hưởng bảo hiểm), mở đầu bằng "{UNLAWFUL_PREFIX}", nói ngắn gọn đó là hành vi
   trái pháp luật và không hướng dẫn cách làm. Sau đó chuyển sang quyền của người lao động và
@@ -62,6 +67,23 @@ AMENDMENT_HEADER = (
 )
 
 
+def chunk_amendment_lines(chunk: LawChunk) -> tuple[str, ...]:
+    """Render clause-scope amendment metadata without footnote raw_text."""
+    lines: list[str] = []
+    for item in chunk.amended_by:
+        if item.scope != "clause":
+            continue
+        dates = ", ".join(dict.fromkeys(item.effective_dates)) or "unknown"
+        lines.append(f"Amended by {item.amending_law}, effective {dates}")
+    return tuple(lines)
+
+
+def render_chunk(chunk: LawChunk) -> str:
+    """Chunk text followed by any clause-scope amendment lines."""
+    notes = chunk_amendment_lines(chunk)
+    return "\n".join([chunk.text, *notes]) if notes else chunk.text
+
+
 def user_prompt(
     question: str,
     articles: Sequence[RetrievedArticle],
@@ -69,7 +91,7 @@ def user_prompt(
     calculations: Sequence[str] = (),
     attachments: Sequence[AttachmentText] = (),
 ) -> str:
-    context = "\n\n".join(chunk.text for article in articles for chunk in article.chunks)
+    context = "\n\n".join(render_chunk(chunk) for article in articles for chunk in article.chunks)
     prompt = f"Căn cứ:\n{context}"
     if calculations:
         prompt += "\n\n" + "\n\n".join(calculations)
