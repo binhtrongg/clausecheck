@@ -4,6 +4,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 WEEKDAY_RATE = Decimal("1.5")  # Article 98(1)(a)
 WEEKLY_REST_DAY_RATE = Decimal("2")  # Article 98(1)(b)
+HOLIDAY_RATE = Decimal("3")  # Article 98(1)(c), before the holiday pay itself
 MONTHLY_CAP_HOURS = 40  # Article 107(2)(b)
 
 
@@ -34,3 +35,8 @@ def q204() -> int:
 
 def q210() -> int:
     return MONTHLY_CAP_HOURS
+
+
+def hb03() -> int:
+    # A daily wage of 400,000 over 8 hours: one "month" of one day.
+    return daytime_overtime_pay(400_000, 1, 8, 6, HOLIDAY_RATE)

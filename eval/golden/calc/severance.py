@@ -49,3 +49,11 @@ def q202() -> int:
 
 def q208() -> int:
     return severance_pay(worked=6, insured=6, average_salary=20_000_000)
+
+
+def hb01() -> int:
+    return severance_pay(worked=6, insured=0, average_salary=11_000_000)
+
+
+def hb02() -> int:
+    return job_loss_allowance(worked=6, insured=1, average_salary=16_000_000)

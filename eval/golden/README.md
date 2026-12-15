@@ -125,3 +125,23 @@ Tập test mới, tách khỏi `dev` và khỏi tập test đã đóng băng ng�
 7. **Loại trùng:** so với mọi câu trong `questions.jsonl` (kể cả `dropped`, `dev`, test đóng băng) và với danh sách URL đã dùng trong `private/`. Câu gần trùng bị loại và ghi vào `heldout_v2/DEDUPE.md`.
 8. **Nhãn:** viết từ văn bản luật trong `data/laws/parsed`, không từ câu trả lời của hệ thống. `evidence` do script lấy nguyên văn từ dữ liệu đã tách. Điều gì phụ thuộc nghị định hoặc văn bản ngoài kho thì gắn `out_of_corpus`. Nhãn do người soạn không chắc đặt `confidence: low` và nằm trong `heldout_v2/REVIEW.md` cho người duyệt.
 9. **Không chỉnh theo hệ thống:** không chạy, không xem đầu ra hệ thống, không sửa nhãn theo kết quả.
+
+### Nội dung `heldout_v2/` và giới hạn khi thu thập
+
+| Tệp | Nội dung |
+|---|---|
+| `questions.jsonl`, `labels.jsonl` | 52 câu và nhãn, cùng định dạng với tập chính. Kiểm bằng `scripts/check_golden.py --dir eval/golden/heldout_v2`. |
+| `attachments/` | 5 tài liệu tự soạn, hư cấu, cho 7 câu nhóm C. |
+| `DEDUPE.md` | Kết quả loại trùng với `dev` và test cũ. |
+| `REVIEW.md` | 10 nhãn tôi ít chắc nhất và mọi nhãn chưa `high`. |
+
+Thành phần: A 18, B 8, C 7, D 7, E 12. Nguồn: 19 câu từ diễn đàn và trang hỏi đáp (voz.vn 11, thuvienphapluat.vn 8; voz là 58% số câu có nguồn), 33 câu tự soạn (`hand-written`: toàn bộ B, C, D, các ca khó nhóm E, và một số câu A). Hành vi: `answer` 31, `partial_answer` 8, `out_of_corpus` 5, `refuse_out_of_scope` 3, `refuse_unlawful` 2, `warn_pending_change` 2, `clarify` 1.
+
+Giới hạn khi thu thập, ghi thẳng để người duyệt biết:
+
+- **Không có câu từ reddit.** Công cụ tìm kiếm chặn reddit.com, nên không có nguồn này (tập chính có 22 câu reddit). Hai trang được lấy là voz.vn và thuvienphapluat.vn.
+- **Chỉ đọc được tiêu đề và đoạn trích kết quả tìm kiếm**, không đọc nội dung bài. Mọi câu có nguồn ghi `derivation: "title-level"`: chủ đề từ bài, chi tiết do người soạn thêm. Chúng không phải là câu hỏi gốc đã viết lại.
+- **Ngày đăng không hiển thị**; mã bài voz trải từ khoảng 737 nghìn đến 1,3 triệu (mã tăng dần theo thời gian) được dùng làm thước thô cho việc trải đều theo thời gian.
+- **Kho luật thiếu mọi văn bản hướng dẫn**, nên nhiều câu thực tế hay hỏi (mức phạt, lương tối thiểu vùng, làm tròn tháng lẻ) được gắn `out_of_corpus`.
+- Hai mục `pending_amendments` dùng cho `hD07`, `hD08` còn `verified: false`.
+- Calc cho 7 câu nhóm B nằm trong `eval/golden/calc/` (hàm `hb01` đến `hb07`, có test).

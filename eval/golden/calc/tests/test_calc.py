@@ -1,6 +1,16 @@
 import pytest
-from eval.golden.calc.leave import full_year_leave_days, prorated_leave_days
-from eval.golden.calc.overtime import WEEKDAY_RATE, daytime_overtime_pay, remaining_monthly_hours
+from eval.golden.calc.dismissal import minimum_payment_with_reinstatement
+from eval.golden.calc.leave import (
+    HEAVY_WORK_BASE_DAYS,
+    full_year_leave_days,
+    prorated_leave_days,
+)
+from eval.golden.calc.overtime import (
+    HOLIDAY_RATE,
+    WEEKDAY_RATE,
+    daytime_overtime_pay,
+    remaining_monthly_hours,
+)
 from eval.golden.calc.probation import minimum_probation_salary
 from eval.golden.calc.severance import countable_years, job_loss_allowance, severance_pay
 
@@ -44,3 +54,17 @@ def test_prorated_leave_refuses_to_invent_a_rounding_rule() -> None:
 def test_probation_floor_rounds_up() -> None:
     assert minimum_probation_salary(18_000_000) == 15_300_000
     assert minimum_probation_salary(101) == 86
+
+
+def test_heavy_work_leave_uses_fourteen_base_days() -> None:
+    assert full_year_leave_days(12, HEAVY_WORK_BASE_DAYS) == 16
+    assert prorated_leave_days(6, HEAVY_WORK_BASE_DAYS) == 7
+
+
+def test_reinstatement_payment_is_back_pay_plus_two_months() -> None:
+    assert minimum_payment_with_reinstatement(12_000_000, 3) == 60_000_000
+    assert minimum_payment_with_reinstatement(12_000_000, 0) == 24_000_000
+
+
+def test_holiday_overtime_for_a_daily_wage_is_three_times_the_hourly_rate() -> None:
+    assert daytime_overtime_pay(400_000, 1, 8, 6, HOLIDAY_RATE) == 900_000
