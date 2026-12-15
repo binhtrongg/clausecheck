@@ -110,3 +110,18 @@ uv run --project apps/api python scripts/check_golden.py
 ```
 
 Script kiểm tra: id không trùng, nhóm hợp lệ, số câu theo nhóm, mỗi `expected_articles` tồn tại, mỗi `evidence` khớp nguyên văn, không có `source_url` trong tệp công khai.
+## Tập held-out v2 (bản nháp, chưa đóng băng)
+
+Tập test mới, tách khỏi `dev` và khỏi tập test đã đóng băng ngày 09/12/2026 (đã chạy một lần nên không đo sạch được cấu hình mới). Nằm trong `heldout_v2/`, **không** nằm trong `questions.jsonl` và `labels.jsonl`, nên không làm đổi mã băm của tập đóng băng. Trạng thái: bản nháp để chủ dự án duyệt; chưa có nhãn nào `verified`, chưa tính mã băm. Chưa chạy hệ thống trên bất kỳ câu nào.
+
+### Quy tắc chọn câu (viết trước khi thu thập)
+
+1. **Nguồn:** câu hỏi lao động trên diễn đàn và trang hỏi đáp công khai bằng tiếng Việt. Mỗi bài gốc cho tối đa một câu. Trong repo chỉ ghi **tên trang** (`source_type`); URL chỉ nằm trong `private/` (đã gitignore). Không bao giờ commit URL.
+2. **Viết lại:** viết lại bằng lời của mình, không chép nguyên văn, bỏ dữ liệu cá nhân (tên, công ty, địa chỉ, số tiền nhận dạng được). Nếu chỉ đọc được tiêu đề và đoạn trích của bài thì ghi `derivation: "title-level"`: chủ đề lấy từ bài, chi tiết còn lại do người soạn thêm.
+3. **Trải đều:** lấy từ nhiều trang và nhiều thời điểm (dùng mã bài tăng dần theo thời gian làm thước đo thô khi không thấy ngày đăng). Không lấy quá 60% câu diễn đàn từ một trang.
+4. **Ưu tiên chủ đề hay được hỏi** (thử việc, chấm dứt hợp đồng, trợ cấp, làm thêm giờ và nghỉ lễ, nghỉ phép, kỷ luật và khấu trừ lương, thai sản), nhưng không lấy chủ đề mà `dev` hoặc test cũ đã hỏi gần như nguyên xi.
+5. **Ca khó có chủ ý:** từ chối (`refuse_out_of_scope`, `refuse_unlawful`), trả lời một phần (`partial_answer`), ngoài kho (`out_of_corpus`), cần hỏi lại (`clarify`), và điều luật đã được sửa (Điều 139 theo Luật Dân số, Điều 154 khoản 8a, Điều 218 đến 220, điều trong `pending_amendments`). Câu về điều đã sửa ít gặp trên diễn đàn nên được **tự soạn** (`source_type: "hand-written"`).
+6. **Quy mô:** khoảng 50 câu, nhóm A đến E, mỗi nhóm ít nhất 5.
+7. **Loại trùng:** so với mọi câu trong `questions.jsonl` (kể cả `dropped`, `dev`, test đóng băng) và với danh sách URL đã dùng trong `private/`. Câu gần trùng bị loại và ghi vào `heldout_v2/DEDUPE.md`.
+8. **Nhãn:** viết từ văn bản luật trong `data/laws/parsed`, không từ câu trả lời của hệ thống. `evidence` do script lấy nguyên văn từ dữ liệu đã tách. Điều gì phụ thuộc nghị định hoặc văn bản ngoài kho thì gắn `out_of_corpus`. Nhãn do người soạn không chắc đặt `confidence: low` và nằm trong `heldout_v2/REVIEW.md` cho người duyệt.
+9. **Không chỉnh theo hệ thống:** không chạy, không xem đầu ra hệ thống, không sửa nhãn theo kết quả.
