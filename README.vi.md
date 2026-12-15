@@ -43,7 +43,7 @@ Trợ cấp này chỉ áp dụng khi lý do thôi việc đúng là thay đổi
 Trước khi cho thôi việc, công ty phải trao đổi ý kiến với tổ chức đại diện người lao động tại cơ sở [...] và thông báo trước 30 ngày cho Ủy ban nhân dân cấp tỉnh và cho bạn Điều 42 · khoản 6; [...]
 ```
 
-Con số là 5,5 tháng lương, tức 55.000.000 đồng. Câu trả lời nêu căn cứ (Điều 42 cho lý do, Điều 47 cho mức, tiền lương tính trợ cấp và thời gian tính), rồi liệt kê các giả định (chưa đóng bảo hiểm thất nghiệp, chưa nhận trợ cấp trước đó, cách làm tròn tháng lẻ). Nó nói rõ quy tắc làm tròn nằm trong một nghị định ngoài kho luật, và kết bằng hai điểm nên kiểm tra, đều lấy từ Điều 42.
+Con số là 5,5 tháng lương, tức 55.000.000 đồng. Câu trả lời nêu căn cứ (Điều 42 cho lý do, Điều 47 cho mức, tiền lương tính trợ cấp và thời gian tính), rồi liệt kê các giả định (chưa đóng bảo hiểm thất nghiệp, chưa nhận trợ cấp trước đó, cách làm tròn 3 tháng lẻ). Nó nói rõ quy tắc làm tròn nằm trong một nghị định ngoài kho luật, và kết bằng hai điểm nên kiểm tra, đều lấy từ Điều 42.
 
 </details>
 
@@ -61,7 +61,7 @@ flowchart LR
     B --- G[("Postgres")]
 ```
 
-- Model chọn công cụ (`search_law`, `get_article`, `read_articles`, `calc_*`) và được tìm tối đa 4 lần mỗi câu (3 lần ở `shipping` v1).
+- Model chọn công cụ (`search_law`, `get_article`, `read_articles`, `calc_*`) và được tìm tối đa 4 lần mỗi câu ở `shipping_v2` (bản demo) và 3 lần ở `shipping` v1 (bản đã đo trong bảng đánh giá).
 - Vòng lặp dừng bằng `enough` (không gọi thêm công cụ), `tool_limit` (hết lượt tìm) hoặc `token_budget` (30.000 token của bước lập kế hoạch). Sau 60 giây tìm kiếm, hoặc khi bước lập kế hoạch lỗi, nó chuyển sang tìm dense thuần nếu chưa tìm được gì.
 - Công cụ tính làm phần số học của trợ cấp thôi việc, làm thêm giờ và ngày phép. Model không tự tính tiền.
 

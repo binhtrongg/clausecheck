@@ -61,7 +61,7 @@ flowchart LR
     B --- G[("Postgres")]
 ```
 
-- The model picks tools (`search_law`, `get_article`, `read_articles`, `calc_*`) and may search at most 4 times per question (3 in `shipping` v1).
+- The model picks tools (`search_law`, `get_article`, `read_articles`, `calc_*`) and may search at most 4 times per question in `shipping_v2` (the demo) and 3 times in `shipping` v1 (the version measured in the evaluation table).
 - The loop stops with `enough` (no more tools asked), `tool_limit` (searches used up) or `token_budget` (30,000 planner tokens). After 60 seconds of searching, or a planner error, it falls back to a plain dense search if nothing was found.
 - The calculators do the arithmetic for severance, overtime and leave. The model does not compute money itself.
 
