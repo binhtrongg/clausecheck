@@ -190,7 +190,24 @@ def test_a_violation_neither_baseline_had_fails_the_criterion() -> None:
     assert "Không câu nào có vi phạm mới | KHÔNG đạt: q900" in rows
 
 
+def test_quality_is_held_to_the_judged_baseline_alone() -> None:
+    unjudged = Arm("A2", _report([_record(10, 100, 1e-4)]), {}, {})
+    arms = [_arm("A1", 10, 100), unjudged, _arm("B", 5, 50)]
+    rows = "\n".join(criteria(*arms))
+    assert "behavior_ok không giảm | đạt" in rows
+    assert "Điểm mềm >= A1 - 0.03 | đạt" in rows
+    assert "| behavior_ok | 1/1 | - | 1/1 |" in render(arms)
+
+
 def test_the_page_has_every_section() -> None:
     page = render([_arm("A1", 10, 100), _arm("A2", 11, 100), _arm("B", 5, 50)])
-    for title in ("Tiêu chí", "Tổng", "Từng câu", "Thời gian", "Bài gửi trùng", "Cache"):
+    for title in (
+        "Tiêu chí",
+        "Tổng",
+        "Từng câu",
+        "Nhóm nhiều vấn đề",
+        "Thời gian",
+        "Bài gửi trùng",
+        "Cache",
+    ):
         assert f"## {title}" in page

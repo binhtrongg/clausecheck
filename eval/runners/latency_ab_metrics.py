@@ -2,7 +2,7 @@
 
 from collections import Counter
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from agent.calc_signal import needs_calculation
 from eval.judge.runs import JudgeRecord
@@ -53,6 +53,13 @@ class Arm:
 
     def answer(self, question_id: str) -> AnswerRecord | None:
         return next((a for r, a in self.answers if r.id == question_id), None)
+
+    def only(self, question_ids: Sequence[str]) -> "Arm":
+        """The same arm over some of its questions."""
+        results = [r for r in self.report.results if r.id in question_ids]
+        report = self.report.model_copy(update={"results": results})
+        scores = {k: v for k, v in self.scores.items() if k in question_ids}
+        return replace(self, report=report, scores=scores)
 
     def values(self, pick: Callable[[AnswerRecord], float | None]) -> list[float]:
         return [value for _, a in self.answers if (value := pick(a)) is not None]

@@ -1,6 +1,7 @@
 """Put the three graded runs of `latency_ab` side by side, against the criteria set before.
 
-From apps/api (PYTHONPATH=.:../..), after `shipping_score` has judged each report:
+Only A1 and B are judged: A2 is there to show the run-to-run noise of time and tokens.
+From apps/api (PYTHONPATH=.:../..), after `shipping_score` has judged A1 and B:
     uv run python -m eval.runners.latency_ab_report A1.json A2.json B.json
 Writes dev-latency-ab-STAMP.md next to them. Calls nothing.
 """
@@ -24,6 +25,8 @@ logger = logging.getLogger("eval.latency_ab_report")
 SOFT_MARGIN = 0.03
 # Asked for by name: the two that lost a cited article under a cap of two rounds.
 WATCHED = ("q056", "q060")
+# The dev set has no group for questions with several issues; this many expected articles.
+MANY_ISSUES = 3
 
 
 def _num(value: float | None, digits: int = 1) -> str:
@@ -41,12 +44,11 @@ def _lower(a1: float | None, a2: float | None, b: float | None) -> str:
 
 
 def criteria(a1: Arm, a2: Arm, b: Arm) -> list[str]:
-    """The criteria as written in the PR before the runs."""
-    base_soft = mean([v for v in (a1.soft(), a2.soft()) if v is not None])
-    soft = b.soft()
-    new = sorted(b.violating() - a1.violating() - a2.violating())
+    """The criteria as written in the PR before the runs. Quality is held to A1 alone."""
+    base_soft, soft = a1.soft(), b.soft()
+    new = sorted(b.violating() - a1.violating())
     enough_soft = base_soft is not None and soft is not None and soft >= base_soft - SOFT_MARGIN
-    ok = b.behavior_ok() >= (a1.behavior_ok() + a2.behavior_ok()) / 2
+    ok = b.behavior_ok() >= a1.behavior_ok()
     rows = [
         ("TTFT p50 giảm", _lower(a1.first_text(0.5), a2.first_text(0.5), b.first_text(0.5))),
         ("TTFT p95 giảm", _lower(a1.first_text(0.95), a2.first_text(0.95), b.first_text(0.95))),
@@ -56,7 +58,7 @@ def criteria(a1: Arm, a2: Arm, b: Arm) -> list[str]:
             _lower(a1.usd_per_thousand(), a2.usd_per_thousand(), b.usd_per_thousand()),
         ),
         ("behavior_ok không giảm", "đạt" if ok else "KHÔNG đạt"),
-        ("Điểm mềm >= baseline - 0.03", "đạt" if enough_soft else "KHÔNG đạt"),
+        ("Điểm mềm >= A1 - 0.03", "đạt" if enough_soft else "KHÔNG đạt"),
         ("Không câu nào có vi phạm mới", "đạt" if not new else f"KHÔNG đạt: {', '.join(new)}"),
     ]
     return ["| Tiêu chí | Kết quả |", "|---|---|", *(f"| {k} | {v} |" for k, v in rows)]
@@ -86,9 +88,12 @@ def _summary(arms: Sequence[Arm]) -> list[str]:
         row("Output token/câu", [per_question(a, 2) for a in arms]),
         row("Reasoning/câu (trong output)", [per_question(a, 3) for a in arms]),
         row("USD/1000 câu", [_num(a.usd_per_thousand(), 2) for a in arms]),
-        row("behavior_ok", [f"{a.behavior_ok()}/{len(a.scores)}" for a in arms]),
+        row(
+            "behavior_ok",
+            [f"{a.behavior_ok()}/{len(a.scores)}" if a.scores else "-" for a in arms],
+        ),
         row("Điểm mềm", [_num(a.soft(), 3) for a in arms]),
-        row("Câu có vi phạm", [str(len(a.violating())) for a in arms]),
+        row("Câu có vi phạm", [str(len(a.violating())) if a.scores else "-" for a in arms]),
         row("Điều kỳ vọng trong ngữ cảnh", [_num(a.coverage(cited=False), 3) for a in arms]),
         row("Điều kỳ vọng được trích", [_num(a.coverage(cited=True), 3) for a in arms]),
         row("Lý do dừng", [str(dict(a.stop_reasons())) for a in arms]),
@@ -123,6 +128,24 @@ def _paired(arms: Sequence[Arm]) -> list[str]:
         mark = " (theo dõi)" if question in WATCHED else ""
         cells = [_cell(a.answer(question), a, question) for a in arms]
         lines.append(f"| {question}{mark} | {' | '.join(cells)} |")
+    return lines
+
+
+def _many_issues(arms: Sequence[Arm]) -> list[str]:
+    ids = [r.id for r, _ in arms[0].answers if len(set(r.expected)) >= MANY_ISSUES]
+    lines = [
+        f"Câu có từ {MANY_ISSUES} điều kỳ vọng: {', '.join(ids) or '-'}.",
+        "",
+        "| nhánh | behavior_ok | điểm mềm | điều kỳ vọng được trích | TTFT p50 (s) |",
+        "|---|---|---|---|---|",
+    ]
+    for arm in arms:
+        part = arm.only(ids)
+        ok = f"{part.behavior_ok()}/{len(part.scores)}" if part.scores else "-"
+        lines.append(
+            f"| {arm.name} | {ok} | {_num(part.soft(), 3)} | "
+            f"{_num(part.coverage(cited=True), 3)} | {_num(part.first_text(0.5))} |"
+        )
     return lines
 
 
@@ -214,6 +237,10 @@ def render(arms: Sequence[Arm]) -> str:
         "",
         *_paired(arms),
         "",
+        "## Nhóm nhiều vấn đề",
+        "",
+        *_many_issues(arms),
+        "",
         "## Thời gian theo đoạn",
         "",
         *_timing(arms),
@@ -230,8 +257,10 @@ def render(arms: Sequence[Arm]) -> str:
     return "\n".join(parts)
 
 
-def load(name: str, arm: str) -> Arm:
+def load(name: str, arm: str, *, judged: bool) -> Arm:
     report = Report.model_validate_json((REPORTS / name).read_text(encoding="utf-8"))
+    if not judged:
+        return Arm(arm, report, {}, {})
     judge = judge_identity(Settings())
     directory, _ = checked_dir(JUDGE_DIR, judge, [report], allow=False)
     records = read_records(directory / name.replace(".json", ".jsonl"))
@@ -248,7 +277,10 @@ def main() -> None:
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     names = [Path(name).name for name in args.reports]
-    arms = [load(name, arm) for name, arm in zip(names, ("A1", "A2", "B"), strict=True)]
+    arms = [
+        load(name, arm, judged=arm != "A2")
+        for name, arm in zip(names, ("A1", "A2", "B"), strict=True)
+    ]
     target = REPORTS / f"dev-latency-ab-{arms[-1].report.started_at:%Y%m%dT%H%M%SZ}.md"
     target.write_text(render(arms), encoding="utf-8")
     logger.info("wrote %s", target.name)

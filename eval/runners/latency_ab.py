@@ -6,7 +6,7 @@ By default this only PRINTS what the runs would cost and stops. From apps/api
     uv run python -m eval.runners.latency_ab --reference DEV_REPORT.json         # estimate only
     uv run python -m eval.runners.latency_ab --reference DEV_REPORT.json \\
         --run --max-usd 0.45 --session-cap-usd CAP                              # after go-ahead
-Then grade each saved report with `eval.runners.shipping_score`, and compare them with
+Then grade the A1 and B reports with `eval.runners.shipping_score`, and compare them with
 `eval.runners.latency_ab_report`.
 """
 
@@ -43,6 +43,8 @@ from ports.errors import BudgetExceededError
 logger = logging.getLogger("eval.latency_ab")
 
 ARMS = ("A1", "A2", "B")
+# A2 only measures the noise of time and tokens, so it is not graded.
+JUDGED = ("A1", "B")
 # The arms take turns at going first: the one that does pays for filling the prompt cache.
 ORDERS = (("A1", "A2", "B"), ("A2", "B", "A1"), ("B", "A1", "A2"))
 # Every flag of the change is given in both, so that a .env cannot blur the arms.
@@ -89,7 +91,7 @@ class Estimate:
 
     @property
     def judge_usd(self) -> float:
-        return len(ARMS) * self.questions * JUDGE_USD_PER_CASE
+        return len(JUDGED) * self.questions * JUDGE_USD_PER_CASE
 
     def describe(self) -> str:
         return "\n".join(
