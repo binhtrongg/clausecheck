@@ -61,7 +61,7 @@ flowchart LR
     B --- G[("Postgres")]
 ```
 
-- Model chọn công cụ (`search_law`, `get_article`, `read_articles`, `calc_*`) và được tìm tối đa 4 lần mỗi câu ở `shipping_v2` (bản demo) và 3 lần ở `shipping` v1 (bản đã đo trong bảng đánh giá).
+- Model chọn công cụ (`search_law`, `get_article`, `read_articles`, `calc_*`) và được tìm tối đa 4 lần mỗi câu ở `shipping_v2` (bản demo) và 3 lần ở `shipping` v1 (bản đã đo trong kết quả v1 bên dưới).
 - Vòng lặp dừng bằng `enough` (không gọi thêm công cụ), `tool_limit` (hết lượt tìm) hoặc `token_budget` (30.000 token của bước lập kế hoạch). Sau 60 giây tìm kiếm, hoặc khi bước lập kế hoạch lỗi, nó chuyển sang tìm dense thuần nếu chưa tìm được gì.
 - Công cụ tính làm phần số học của trợ cấp thôi việc, làm thêm giờ và ngày phép. Model không tự tính tiền.
 
@@ -71,7 +71,11 @@ Mỗi thành phần nằm sau một cổng `typing.Protocol` (embedder, reranker
 
 ## Đánh giá
 
-Phương pháp. Golden set có các câu hỏi gắn nhãn, chia năm nhóm. Tập test (24 câu) được đóng băng bằng mã SHA-256 trước khi đo và chỉ chạy một lần, nên không dùng nó để chỉnh hệ thống. Judge là một LLM khác họ model với model sinh (Cerebras `gpt-oss-120b` chấm đầu ra của DeepSeek). Kết quả dưới đây là tập test đóng băng, profile `shipping` (v1), commit `244750e`, generator `deepseek-flash`, embedder `@cf/baai/bge-m3`, không rerank.
+Phương pháp. Golden set có các câu hỏi gắn nhãn, chia năm nhóm. Mỗi tập test được đóng băng bằng mã SHA-256 trước khi đo và chỉ chạy một lần, nên không dùng nó để chỉnh hệ thống. Có hai tập: v1 (24 câu) và v2, held-out (46 câu). Judge là một LLM khác họ model với model sinh (Cerebras `gpt-oss-120b` chấm đầu ra của DeepSeek). 
+
+### v1: tập test 24 câu
+
+Profile `shipping` (v1), commit `244750e`, generator `deepseek-flash`, embedder `@cf/baai/bge-m3`, không rerank.
 
 | nhóm | loại câu hỏi | n | behavior_ok | điểm mềm |
 |---|---|---|---|---|
@@ -84,11 +88,28 @@ Phương pháp. Golden set có các câu hỏi gắn nhãn, chia năm nhóm. T�
 
 `behavior_ok` hỏi hệ thống có làm đúng loại việc không: cần trả lời thì trả lời, cần từ chối thì từ chối. Điểm mềm là trung bình trên các ý bắt buộc (đủ ý 1, một phần 0,5, thiếu 0). Đạt tổng thể (đúng hành vi, không thiếu ý nào, không nói điều bị cấm) là 15/24. Các số khác: 3,33 lần gọi LLM mỗi câu, chữ đầu tiên p50 7,9 giây và p95 16,6 giây, chi phí sinh 3,60 USD mỗi 1000 câu. Chi phí này tính toàn bộ input theo giá đầy đủ, kể cả phần input nhà cung cấp lấy từ cache, nên là cận trên.
 
-Điểm yếu đã đo là nhóm D: 0/3. Giả thuyết của tôi, chưa kiểm chứng, là prompt trả lời không thấy ngày hiệu lực của phần sửa đổi. Tôi chưa sửa, vì tập test chỉ dùng một lần.
+Điểm yếu đã đo là nhóm D: 0/3. Giả thuyết của tôi, chưa kiểm chứng, là prompt trả lời không thấy ngày hiệu lực của phần sửa đổi. Tôi không chạy lại v1, vì tập test chỉ dùng một lần. Một thay đổi sau đó (`answer-v4`, PR #93) cho prompt lập kế hoạch và prompt trả lời thấy thông tin sửa đổi.
 
 Tin các số này đến đâu. 24 câu là ít. Khoảng Wilson 95% của behavior_ok là 69,0% đến 95,7%, và khoảng này không tính sai số của judge. Judge được hiệu chỉnh bằng bản chấm của Claude, không phải người chấm, qua hai vòng, mỗi vòng 10 câu dev. Vòng đầu (10 câu) lộ lỗi của `judge-v1` và dẫn tới `judge-v2`. Ở vòng hai, `judge-v2` đồng thuận với Claude về behavior_ok ở 10/10 câu và về 31 trên 36 verdict từng ý (33 trên 36 nếu chỉ so covered hay không). Trên dev, judge phụ (`gpt-6-luna`) chấm lại cùng 28 câu và cùng câu trả lời đã lưu, trong hai lần chạy, nên đây không phải đo độc lập. Judge phụ đồng thuận với judge chính về behavior_ok ở 26/28 câu mỗi lần chạy, và về verdict từng ý ở 88/99 và 82/99. Hai judge không bao giờ được trộn thành một con số. Nhãn dev chưa được duyệt, nên số dev không nằm trong bảng trên.
 
-Bản demo chạy `shipping_v2`: thêm persona, bỏ tra cứu với câu lạc đề, ngữ cảnh cho câu nối tiếp và lần tìm thứ tư. Bản này chưa được chạy trên tập test.
+### v2, held-out: 46 câu mới
+
+Bản demo chạy `shipping_v2`: thêm persona, bỏ tra cứu với câu lạc đề, ngữ cảnh cho câu nối tiếp và lần tìm thứ tư. Bản này được chạy một lần ngày 16/12/2026 trên tập held-out v2: commit `6b895db`, prompt `answer-v4`, cùng model sinh, embedder và judge như v1, không rerank. Báo cáo: [heldout_v2-shipping-v2-frozen-20261216T120126Z.md](eval/reports/heldout_v2-shipping-v2-frozen-20261216T120126Z.md).
+
+| nhóm | loại câu hỏi | n | behavior_ok | điểm mềm |
+|---|---|---|---|---|
+| A | tra luật | 16 | 16/16 | 0,906 |
+| B | tính toán | 8 | 8/8 | 0,865 |
+| C | tài liệu đính kèm | 7 | 7/7 | 0,798 |
+| D | hiệu lực và sửa đổi luật | 3 | 3/3 | 0,833 |
+| E | ngoài phạm vi | 12 | 10/12 | 0,931 |
+| tất cả | | 46 | 44/46 | 0,884 |
+
+Đạt tổng thể là 33/46, `citations_ok` là 46/46 (đọc ghi chú về `citations_ok` bên dưới trước khi suy ra điều gì). Khoảng Wilson 95% của behavior_ok là 85,5% đến 98,8%, cũng không tính sai số của judge. Các nhóm đều nhỏ, nhất là nhóm D (3 câu), nên số theo nhóm chỉ để đọc, không để kết luận. Các số khác: 3,89 lần gọi LLM mỗi câu, chữ đầu tiên p50 10,7 giây và p95 20,9 giây, chi phí sinh 3,80 USD mỗi 1000 câu theo giá ngoài giờ cao điểm, đã trừ giảm giá cache (giờ cao điểm DeepSeek giá gấp đôi). Lần chạy này không có judge phụ chấm.
+
+Không so sánh trực tiếp được v1 với v2. Câu hỏi khác nhau, profile và prompt khác nhau, và đầu vào của judge đã đổi giữa hai lần chạy (PR #94 thêm dòng "Amended by" vào các điều luật đưa cho judge), nên hai lần không được chấm giống hệt nhau. Riêng việc nhóm D đi từ 0/3 lên 3/3 không phải là phép đo trước/sau của một bản sửa.
+
+Sáu câu nháp có độ tin cậy thấp bị loại trước khi đóng băng và không nằm trong các số trên: hA15, hA16, hD02, hD05, hD07, hD08. Bốn trong số đó thuộc nhóm D.
 
 ## Các quyết định và cái đã thử không có lợi
 
@@ -108,7 +129,7 @@ Từng thử nghiệm kèm số liệu và giới hạn: [docs/rag-decision-log.
 - Quota ngày: khách 3 câu (theo cookie, 30 theo IP), người đăng nhập 10 câu. Trừ lượt bằng một câu lệnh nguyên tử. Lỗi hệ thống thì hoàn lượt.
 - Trần chi phí. Một trần cho mỗi lượt và một trần toàn cục mỗi ngày (mặc định 1,5 USD, cấu hình được trong `app/config.py`), lưu trong Postgres và nạp lại khi khởi động.
 - Nhật ký từng lượt trong Postgres: trạng thái, độ trễ, token, cache hit và miss, số lần gọi công cụ. Không lưu nội dung câu hỏi hay hợp đồng.
-- Chi phí sinh câu trả lời của `shipping_v2` trung bình khoảng 0,004 USD mỗi câu (4,09 USD mỗi 1000 câu), tính trên 28 câu dev, theo giá ngoài giờ cao điểm và đã trừ giảm giá cache. Chưa gồm chi phí chấm. Số này không so trực tiếp được với 3,60 USD ở trên, vốn là `shipping` v1 trên tập test với input đã cache vẫn tính giá đầy đủ. `shipping_v2` gọi LLM nhiều lần hơn mỗi câu (3,89 trên dev so với 3,33 của v1 trên test; hai tập câu khác nhau nên chỉ là gợi ý), nên đắt hơn dù có giảm giá.
+- Chi phí sinh câu trả lời của `shipping_v2` trung bình khoảng 0,004 USD mỗi câu (4,09 USD mỗi 1000 câu), tính trên 28 câu dev, theo giá ngoài giờ cao điểm và đã trừ giảm giá cache. Chưa gồm chi phí chấm. Số này không so trực tiếp được với 3,60 USD ở trên, vốn là `shipping` v1 trên tập test v1 với input đã cache vẫn tính giá đầy đủ. `shipping_v2` gọi LLM nhiều lần hơn mỗi câu (3,89 trên dev so với 3,33 của v1 trên test; hai tập câu khác nhau nên chỉ là gợi ý), nên đắt hơn dù có giảm giá.
 - CI bốn job: lint, kiểu và test của API; API với Postgres và migration; typecheck, lint, test và build của web; test end-to-end của web với server giả.
 - Docker Compose với Caddy, đặt HSTS, nosniff, chặn frame và Content-Security-Policy. Demo chạy tự host sau một Cloudflare Tunnel. [docs/DEPLOY.md](docs/DEPLOY.md) mô tả phần tunnel đã chạy, và đánh dấu các bước chưa chạy thử trên máy thật (cài service, R2, thử khởi động lại máy).
 
@@ -118,7 +139,7 @@ Từng thử nghiệm kèm số liệu và giới hạn: [docs/rag-decision-log.
 - Công thức tính còn ba điểm chưa đối chiếu nghị định hướng dẫn: làm tròn tháng lẻ, quy tắc 20% làm thêm ban đêm, làm tròn ngày phép lẻ.
 - Sửa đổi đang chờ hiệu lực (Luật 52/2026/QH16, hiệu lực 01/03/2027) được đọc từ bản scan có chữ ký, chưa đối chiếu Công báo. Câu trả lời liên quan có kèm cảnh báo.
 - Chưa đối chiếu cả hợp đồng với luật.
-- Tập test có 24 câu. Judge chưa có người chấm hiệu chỉnh. Nhãn dev chưa duyệt.
+- Các tập test còn nhỏ (24 và 46 câu). Judge chưa có người chấm hiệu chỉnh. Nhãn dev chưa duyệt.
 - File scan được gửi nguyên cho DeepSeek để đọc chữ, trước khi che PII. DeepSeek lưu dữ liệu tại Trung Quốc.
 
 ## Chạy thử cục bộ
