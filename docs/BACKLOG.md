@@ -193,3 +193,10 @@ Chưa chốt làm hay bỏ. Nền là `S3FileStore` sau cờ `CLAUSECHECK_FILE_S
 - Lỗi của kho file lúc đọc file đính kèm (chat) hiện thành 500 `internal_error`; đổi sang 503. Job dọn xóa bản ghi DB trước rồi mới xóa file, nên lỗi kho để sót file; lifecycle rule 2 ngày là lưới an toàn.
 - Presigned download, khi giao diện cần mở file gốc.
 - Presigned upload. Cần kiểm trước R2 có giới hạn được kích thước object trong URL ký hay không, vì giới hạn 10 MB hiện kiểm ở server.
+
+## L. Vận hành máy demo (chưa làm)
+
+Ghi lại sau lần deploy `079583d` ngày 17/12/2026. Lệnh vận hành ở [OPERATIONS](OPERATIONS.md).
+
+- **Sao lưu Postgres hằng ngày, giữ 7 bản, trên máy demo.** Lúc deploy không tìm thấy bản sao lưu hay tác vụ sao lưu nào. Cần một tác vụ Task Scheduler chạy `pg_dump -Fc` trong container rồi `docker cp` ra ngoài (không chuyển hướng nhị phân qua PowerShell), kiểm bằng `pg_restore -l`, xóa bản cũ hơn 7 bản. Bản dump chứa hội thoại người dùng: để ở máy demo, không chép sang máy khác khi chưa mã hóa.
+- **Docker Desktop tự chạy sau khi máy khởi động lại.** Hiện `AutoStart=False` và chưa bật tự đăng nhập, nên sau khi khởi động lại demo nhiều khả năng không tự lên; watchdog chỉ chạy trong phiên đã đăng nhập. Windows Update được phép khởi động lại ngoài giờ hoạt động (8 đến 17 giờ Pacific, tức khoảng 08:00 đến 23:00 giờ Việt Nam là ngoài giờ đó). Chọn một cách: bật AutoStart kèm tự đăng nhập, hoặc tác vụ chạy lúc khởi động; rồi thử khởi động lại máy để xác nhận.
