@@ -61,7 +61,7 @@ flowchart LR
     B --- G[("Postgres")]
 ```
 
-- The model picks tools (`search_law`, `get_article`, `read_articles`, `calc_*`) and may search at most 4 times per question in `shipping_v2` (the demo) and 3 times in `shipping` v1 (the version measured in the evaluation table).
+- The model picks tools (`search_law`, `get_article`, `read_articles`, `calc_*`) and may search at most 4 times per question in `shipping_v2` (the demo) and 3 times in `shipping` v1 (the version measured in the v1 results below).
 - The loop stops with `enough` (no more tools asked), `tool_limit` (searches used up) or `token_budget` (30,000 planner tokens). After 60 seconds of searching, or a planner error, it falls back to a plain dense search if nothing was found.
 - The calculators do the arithmetic for severance, overtime and leave. The model does not compute money itself.
 
@@ -71,7 +71,11 @@ Every component sits behind a `typing.Protocol` port (embedder, reranker, vector
 
 ## Evaluation
 
-Method. The golden set has labeled questions in five groups. The test set (24 questions) was frozen with a SHA-256 hash before measuring and run once, so it is not used to tune the system. The judge is an LLM from a different model family than the generator (Cerebras `gpt-oss-120b` judging DeepSeek output). Results below are the frozen test set, profile `shipping` (v1), commit `244750e`, generator `deepseek-flash`, embedder `@cf/baai/bge-m3`, no rerank.
+Method. The golden set has labeled questions in five groups. Each test set is frozen with a SHA-256 hash before measuring and run once, so it is not used to tune the system. There are two: v1 (24 questions) and v2, held-out (46 questions). The judge is an LLM from a different model family than the generator (Cerebras `gpt-oss-120b` judging DeepSeek output). 
+
+### v1: test set of 24 questions
+
+Profile `shipping` (v1), commit `244750e`, generator `deepseek-flash`, embedder `@cf/baai/bge-m3`, no rerank.
 
 | group | questions | n | behavior_ok | soft score |
 |---|---|---|---|---|
@@ -82,13 +86,80 @@ Method. The golden set has labeled questions in five groups. The test set (24 qu
 | E | out of scope | 4 | 4/4 | 0.917 |
 | all | | 24 | 21/24 | 0.745 |
 
-`behavior_ok` asks whether the system did the right kind of thing: answer when it should answer, refuse when it should refuse. The soft score averages over required key points (covered 1, partial 0.5, missing 0). Fully passing (right behavior, no missing point, nothing forbidden said) was 15/24. Other numbers: 3.33 LLM calls per question, time to first text p50 7.9 s and p95 16.6 s, generation cost 3.60 USD per 1000 questions. That cost counts all input at the full price, including input the provider served from its cache, so it is an upper bound.
+`behavior_ok` asks whether the system did the right kind of thing: answer when it should answer, refuse when it should refuse. The soft score averages over required key points (covered 1, partial 0.5, missing 0). Fully passing (right behavior, no missing point, nothing forbidden said) was 15/24. Other numbers: 3.33 LLM calls per question, time to first text p50 7.9 s and p95 16.6 s, generation cost 3.60 USD per 1000 questions (judge not included, off-peak prices). That cost counts all input at the full price, including input the provider served from its cache, so it is an upper bound.
 
-The measured weak spot is group D: 0/3. My unverified guess is that the answer prompt does not see the effective date of an amendment. I have not fixed it, because the test set was used once.
+The measured weak spot is group D: 0/3. My unverified guess is that the answer prompt does not see the effective date of an amendment. I did not rerun v1, because a test set is used once. A later change (`answer-v4`, PR #93) shows amendment metadata to the planner and answer prompts.
 
 How far to trust this. 24 questions is small. The Wilson 95% interval for behavior_ok is 69.0% to 95.7%, and it ignores judge error. The judge was calibrated against grades from Claude, not a human, in two rounds of 10 dev questions each. The first round (10 questions) showed faults in `judge-v1` and led to `judge-v2`. On the second round, `judge-v2` agreed with Claude on behavior_ok for 10/10 questions and on 31 of 36 key-point verdicts (33 of 36 when only covered or not covered is compared). On dev, a second judge (`gpt-6-luna`) re-graded the same 28 questions and the same stored answers for two runs, so this is not an independent measurement. It agreed with the first judge on behavior_ok for 26/28 questions in each run, and on 88/99 and 82/99 key-point verdicts. The two judges are never merged into one number. Dev labels are not reviewed, so dev numbers are not in the table above.
 
-The deployed demo runs `shipping_v2`, which adds a persona, off-topic skipping, follow-up context and a fourth search. It has not been run on the test set.
+### v2, held-out: 46 new questions
+
+The deployed demo runs `shipping_v2`, which adds a persona, off-topic skipping, follow-up context and a fourth search. It was run once on 16/12/2026 on the held-out v2 set: commit `6b895db`, prompt `answer-v4`, same generator, embedder and judge models as v1, no rerank. Report: [heldout_v2-shipping-v2-frozen-20261216T120126Z.md](eval/reports/heldout_v2-shipping-v2-frozen-20261216T120126Z.md) (in Vietnamese).
+
+| group | questions | n | behavior_ok | soft score |
+|---|---|---|---|---|
+| A | law lookup | 16 | 16/16 | 0.906 |
+| B | calculation | 8 | 8/8 | 0.865 |
+| C | attached documents | 7 | 7/7 | 0.798 |
+| D | effective dates and amendments | 3 | 3/3 | 0.833 |
+| E | out of scope | 12 | 10/12 | 0.931 |
+| all | | 46 | 44/46 | 0.884 |
+
+Fully passing was 33/46, and `citations_ok` was 46/46 (see the note on `citations_ok` below before reading anything into it). The Wilson 95% interval for behavior_ok is 85.5% to 98.8%, again ignoring judge error. Groups are small, group D most of all (3 questions), so the per-group numbers are for reading, not for conclusions. Other numbers: 3.89 LLM calls per question, time to first text p50 10.7 s and p95 20.9 s. No second judge graded this run.
+
+Retries. The set was run once, but inside that run the runner regenerated two answers after a provider error: hE06 (`ReadTimeout`) and hE10 (cut at the 4000-token output cap). This is the automatic retry on provider errors (`ATTEMPTS = 3`); the attempt is not chosen by its result, and the scores are for the second attempt. The v1 run used the same mechanism, and all 24 of its answers succeeded on the first attempt.
+
+Cost of generation, judge not included:
+
+| USD per 1000 questions | off-peak | DeepSeek peak |
+|---|---|---|
+| v2, with the cache discount, dropped attempts excluded | 3.80 | about 7.6 |
+| v2, with the cache discount, dropped attempts included | 4.03 | about 8.1 |
+| v2, no cache discount, dropped attempts excluded | 5.91 | not computed |
+| v1, no cache discount (an upper bound) | 3.60 | not computed |
+
+3.60 and 3.80 are not a like-for-like comparison. On the same no-discount basis it is 3.60 for v1 against 5.91 for v2, on different question sets.
+
+Judge. It must quote the answer word for word as evidence for a point. When a quote was not found in the answer it re-graded the question: 18 re-grades in v2, against 2 over the 24 questions of v1. A point still without a verbatim quote after two re-grades counts as missing. Some verdicts look wrong (read by the author's Claude Code agent, not human-verified): hA18, hB02, hE02, hC01, hC03 and hC04 mark as missing something the answer does say, and hE03 and hE04 are debatable. The scores are not changed. Details are in [TEST_FROZEN](eval/golden/heldout_v2/TEST_FROZEN.md) (in Vietnamese).
+
+v1 and v2 are not directly comparable. The questions differ, the profile and prompt differ, and the judge input changed between the two runs (PR #94 adds the "Amended by" line to the articles the judge is shown), so they are not judged identically. In particular, do not read group D going from 0/3 to 3/3 as `answer-v4` having fixed it. The 0/3 was not reproduced by the 3 new group D questions, and this set does not test the fix. The only evidence for the fix is on dev: behavior_ok 7/7 on group D (n=7, tuned after seeing dev, [report](eval/reports/dev-shipping-v2-amended-by-20261215T171930Z.md)).
+
+Six drafted questions with low confidence were left out before the freeze and are not in the numbers: hA15, hA16, hD02, hD05, hD07, hD08. Four of them are group D.
+
+### Post-hoc: v1 and v2 on the same 46 questions
+
+The v1 run was made after v2, on the same held-out questions; v1 was not tuned on them. It ran from the tag `eval-frozen-244750e` (prompt `answer-v3`), and both runs were graded by the same judge code and model. Report: [heldout_v2-shipping-v1-posthoc-20261216T130340Z.md](eval/reports/heldout_v2-shipping-v1-posthoc-20261216T130340Z.md); per question: [heldout_v2_v1_vs_v2.md](eval/posthoc/heldout_v2_v1_vs_v2.md).
+
+| on the 46 held-out questions | v1 (post-hoc) | v2 |
+|---|---|---|
+| soft score | 0.864 | 0.884 |
+| behavior_ok (Wilson 95%) | 45/46 (88.7 to 99.6%) | 44/46 (85.5 to 98.8%) |
+| fully passing | 34/46 | 33/46 |
+| citations_ok | 46/46 | 46/46 |
+| LLM calls per question, dropped attempts excluded / included | 3.33 / 3.43 | 3.89 / 4.09 |
+| time to first text p50 / p95 | 7.9 / 13.9 s | 10.7 / 20.9 s |
+| generation USD per 1000, no cache discount, dropped excluded / included | 3.69 / 3.83 | 5.91 / 6.23 |
+| generation USD per 1000, with cache discount, dropped excluded / included | not recorded | 3.80 / 4.03 |
+
+Costs are off-peak and do not include the judge. The v1 code does not record cache hits, so there is no discounted figure for v1.
+
+**v1 vs v2 on the same 46 held-out questions shows no measurable quality difference**: behavior_ok 45/46 vs 44/46, soft score 0.864 vs 0.884, paired exact McNemar p = 1.0. v2 costs about 60% more per question on the same basis (no cache discount: 3.69 vs 5.91 USD per 1000, or 3.83 vs 6.23 with dropped attempts) and is slower.
+
+In detail: on behavior_ok one question differs (only v1 right: hE03). On full pass 6 questions pass only in v2 and 7 only in v1 (p = 1.0). The soft score is higher in v2 on 12 questions, lower on 10 and equal on 24 (sign test p = 0.83). The counts are small, so a small real difference would not be seen.
+
+The lower score on the 24-question split (0.745) mostly reflects a harder question set: the unchanged v1 scores 0.864 on these 46. On group D, v1 also scores 3/3 here against 0/3 there, so this set does not test whether `answer-v4` fixed group D. So most of the gap between the v1 and v2 headline numbers above is not from the system changes.
+
+| group | n | behavior_ok v1 / v2 | soft v1 / v2 |
+|---|---|---|---|
+| A | 16 | 16 / 16 | 0.901 / 0.906 |
+| B | 8 | 8 / 8 | 0.958 / 0.865 |
+| C | 7 | 7 / 7 | 0.857 / 0.798 |
+| D | 3 | 3 / 3 | 0.694 / 0.833 |
+| E | 12 | 11 / 10 | 0.799 / 0.931 |
+
+Judge noise is large next to the difference. It re-graded 12 times for v1 (7 questions) and 18 times for v2 (14 questions). Of the 13 questions where full pass differs, 7 rest on a verdict that looks wrong (hA04, hA09, hE11 against v1; hA18, hB02, hC01, hC03 against v2; read by the author's Claude Code agent, not human-verified). Scores are unchanged.
+
+Limits: the model behind `deepseek-flash` may have changed since 2026-12-09, which cannot be checked; v1 was run after v2, post-hoc; `shipping` on main is no longer v1 because the prompt version and the planner prompt are shared by all profiles, so v1 had to run from the tag ([how](eval/posthoc/README.md)).
 
 ## Decisions and things that did not help
 
@@ -108,7 +179,7 @@ Each experiment with its numbers and limits: [docs/rag-decision-log.md](docs/rag
 - Daily quota: 3 questions for guests (by cookie, 30 by IP), 10 for signed-in users. Taking a unit is one atomic statement. Units are refunded on system errors.
 - Cost caps. A cap per run and a global daily cap (default 1.5 USD, configurable in `app/config.py`), kept in Postgres and reloaded at startup.
 - Per-run log in Postgres: status, latency, tokens, cache hit and miss, tool calls. It stores no question or contract text.
-- Cost of generating an answer for `shipping_v2` averaged about 0.004 USD per question (4.09 USD per 1000), over the 28 dev questions, at off-peak prices and with the cache discount applied. Judging is not included. It is not comparable with the 3.60 USD above, which is `shipping` v1 on the test set with cached input at the full price. `shipping_v2` makes more LLM calls per question (3.89 on dev, against 3.33 for v1 on test; different question sets, so only a hint), which is why it costs more even with the discount.
+- Cost of generating an answer for `shipping_v2` averaged about 0.004 USD per question (4.09 USD per 1000), over the 28 dev questions, at off-peak prices and with the cache discount applied. Judging is not included. It is not comparable with the 3.60 USD above, which is `shipping` v1 on the v1 test set with cached input at the full price. `shipping_v2` makes more LLM calls per question (3.89 on dev, against 3.33 for v1 on test; different question sets, so only a hint), which is why it costs more even with the discount.
 - CI with four jobs: API lint, types and tests; API against Postgres with migrations; web typecheck, lint, tests and build; web end-to-end tests against a mock server.
 - Docker Compose with Caddy, which sets HSTS, nosniff, frame deny and a Content-Security-Policy. The demo is self-hosted behind a Cloudflare Tunnel. [docs/DEPLOY.md](docs/DEPLOY.md) describes the tunnel setup that ran, and marks the steps that were not run on a real machine (service setup, R2, reboot test).
 
@@ -118,7 +189,7 @@ Each experiment with its numbers and limits: [docs/rag-decision-log.md](docs/rag
 - Calculator formulas have three points not checked against the implementing decrees: rounding of leftover months, the 20% night overtime rule, and rounding of leave days.
 - Pending amendments (Law 52/2026/QH16, effective 01/03/2027) were read from a signed scan, not checked against the Official Gazette. Answers touching them carry a warning.
 - Whole-contract checking against the law is not built.
-- The test set is 24 questions. The judge has no human calibration. Dev labels are unreviewed.
+- The test sets are small (24 and 46 questions). The judge has no human calibration. Dev labels are unreviewed.
 - Scanned files go unmasked to DeepSeek for OCR. DeepSeek stores data in China.
 
 ## Run it locally
