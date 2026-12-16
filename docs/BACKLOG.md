@@ -193,3 +193,10 @@ Chưa chốt làm hay bỏ. Nền là `S3FileStore` sau cờ `CLAUSECHECK_FILE_S
 - Lỗi của kho file lúc đọc file đính kèm (chat) hiện thành 500 `internal_error`; đổi sang 503. Job dọn xóa bản ghi DB trước rồi mới xóa file, nên lỗi kho để sót file; lifecycle rule 2 ngày là lưới an toàn.
 - Presigned download, khi giao diện cần mở file gốc.
 - Presigned upload. Cần kiểm trước R2 có giới hạn được kích thước object trong URL ký hay không, vì giới hạn 10 MB hiện kiểm ở server.
+
+## L. Điều 122 bị cắt trong kho Qdrant (phát hiện 17/12/2026)
+
+- Văn bản đã phân tích (`data/laws/parsed/articles.jsonl`) có Điều 122 khoản 1 chỉ là câu dẫn "Việc xử lý kỷ luật lao động được quy định như sau:", các điểm không đi kèm. Khoản 4 và khoản 5 còn đủ chữ.
+- Kho Qdrant (`apps/api` nạp từ cùng file) cần kiểm: xem Điều 122 có đủ mọi khoản và điểm khi nạp không. Nếu thiếu, các câu hỏi về kỷ luật (ví dụ thời hạn xử lý, trình tự) sẽ mất căn cứ.
+- Việc cần làm: so `chunks.jsonl` và điểm truy hồi với văn bản gốc; sửa nguyên nhân nạp dữ liệu, rồi thêm test chống mất nội dung cho bước chia đoạn.
+- **Không sửa trong nhánh `feat/planner-plan-once`.** Nhãn q402 và q410 không dựa vào Điều 122 nên không ảnh hưởng tập dev đóng băng.
