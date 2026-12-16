@@ -40,7 +40,7 @@ def _container(app: FastAPI) -> Container:
 def test_a_changed_notice_must_come_with_a_new_version() -> None:
     # Update both together: callers are only asked again when the version changes.
     assert (NOTICE_VERSION, NOTICE_TEXT) == (
-        "2026-12-11",
+        "2026-12-16",
         "Câu hỏi và file bạn gửi được xử lý bởi DeepSeek (Trung Quốc) và Cloudflare Workers AI "
         "để tạo câu trả lời. Thông tin cá nhân được che trước khi gửi nhưng bạn không nên tải "
         "hợp đồng hoặc giấy tờ thật. Đây là bản demo kỹ thuật, không phải tư vấn pháp lý.",
