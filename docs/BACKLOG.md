@@ -200,3 +200,17 @@ Chưa chốt làm hay bỏ. Nền là `S3FileStore` sau cờ `CLAUSECHECK_FILE_S
 - Kho Qdrant (`apps/api` nạp từ cùng file) cần kiểm: xem Điều 122 có đủ mọi khoản và điểm khi nạp không. Nếu thiếu, các câu hỏi về kỷ luật (ví dụ thời hạn xử lý, trình tự) sẽ mất căn cứ.
 - Việc cần làm: so `chunks.jsonl` và điểm truy hồi với văn bản gốc; sửa nguyên nhân nạp dữ liệu, rồi thêm test chống mất nội dung cho bước chia đoạn.
 - **Không sửa trong nhánh `feat/planner-plan-once`.** Nhãn q402 và q410 không dựa vào Điều 122 nên không ảnh hưởng tập dev đóng băng.
+
+## M. Giảm TTFT của planner: các hướng còn lại (sau đo plan_once, 17/12/2026)
+
+Kết quả và lý do giữ tắt nằm ở `docs/rag-decision-log.md`, mục `plan_once`. Mã đã đo chỉ có trên tag `plan-once-measured-20261217`, không merge.
+
+- **Fast path có tín hiệu tốt hơn.** `plan_once` dùng quy tắc đếm (số lượt tìm, số điều tìm được, có đính kèm) để quyết định có cần lượt 2 không. Quy tắc này bỏ sót nhiều câu cần lượt 2 và làm mất độ phủ ở một số câu. Hướng: dùng tín hiệu từ chính kết quả lượt 1 (ví dụ điều được trích có đủ căn cứ không) thay vì đếm; đo bằng cổng độ phủ trước khi chạy đủ tập.
+- **Planner nhanh hơn, cân nhắc chính sách dữ liệu.** Đổi sang model planner nhanh hơn hoặc nhà cung cấp khác là quyết định về chính sách dữ liệu (câu hỏi của người dùng sẽ đi tới bên nào), không chỉ là quyết định kỹ thuật. Không thêm nhà cung cấp khi chưa có quyết định của chủ dự án.
+- **Đo lại R với judge.** R (đối chứng `planner_round_cap_2`) cho p50 nhanh hơn A 1,19 s, p95 nhanh hơn 6,6 s, và rẻ hơn, nhưng mới đo một lượt, chưa chấm judge, và trung vị hiệu theo cặp 1,08 s (trượt tiêu chí 1b). Chỉ đáng làm nếu có lý do mới.
+
+**Chưa chốt:**
+- Có chạy lại A cùng đêm để kiểm sai lệch giờ đo hay không (ước tính 0,16 USD).
+- Có chấm judge lần hai để kiểm q402 có phải nhiễu judge không.
+- Có đóng PR #101 hay giữ làm tham chiếu (hiện giữ làm tham chiếu, không merge).
+- Có xóa worktree `planner-plan-once` hay không. Chủ dự án nói: không xóa cho đến khi được cho phép.
