@@ -34,6 +34,11 @@ class CachedEmbedder:
         entries = [_Entry.model_validate_json(line) for line in lines if line]
         return {entry.key: entry.vector for entry in entries}
 
+    @property
+    def uncached(self) -> Embedder:
+        """The provider behind the cache, for timing what a new query costs."""
+        return self._inner
+
     @staticmethod
     def _key(text: str) -> str:
         return hashlib.sha256(text.encode("utf-8")).hexdigest()

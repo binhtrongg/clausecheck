@@ -34,6 +34,18 @@ class ChatMessage:
 
 
 @dataclass(frozen=True)
+class CallStats:
+    """What a provider reports about one call beyond its token totals; used for measurements."""
+
+    cache_hit_tokens: int = 0
+    # None when the provider did not say.
+    reasoning_tokens: int | None = None
+    # From sending the request to the first piece of the reply, reasoning included. Only a
+    # streamed call has it.
+    first_token_ms: int | None = None
+
+
+@dataclass(frozen=True)
 class LLMResponse:
     text: str
     input_tokens: int
@@ -42,6 +54,7 @@ class LLMResponse:
     cost_usd: float | None = None
     # `text` may be empty when this is not.
     tool_calls: tuple[ToolCall, ...] = ()
+    stats: CallStats | None = None
 
 
 class LLMClient(Protocol):
@@ -90,6 +103,7 @@ class StreamEnd:
     input_tokens: int
     output_tokens: int
     cost_usd: float | None = None
+    stats: CallStats | None = None
 
 
 StreamPiece = TextChunk | StreamEnd
