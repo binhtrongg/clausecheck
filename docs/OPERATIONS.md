@@ -62,6 +62,21 @@ curl.exe -s http://localhost/health/ready
 - Đổi embedder hoặc luật thì nạp lại Qdrant: `dc --profile index run --rm index`.
 - Sau khi deploy giao diện mới, trình duyệt có thể còn giữ bản cũ: tải lại bằng Ctrl+Shift+R. Cloudflare cũng giữ bản của các file tĩnh như `favicon.ico`; xóa ở Caching, Purge Cache nếu cần.
 
+**Build qua SSH.** Docker trên máy demo lưu đăng nhập trong Windows Credential Manager (`credsStore: desktop`), mà phiên SSH không mở được, nên `dc build` và `dc up -d --build` lỗi `A specified logon session does not exist`. Build ở màn hình máy hoặc Remote Desktop, hoặc trỏ phiên SSH tới một cấu hình Docker riêng (đã tạo ở `C:\Users\bro\ops\docker-config`, cách này chưa được xác nhận bằng một lần build qua SSH):
+
+```powershell
+$env:DOCKER_CONFIG = 'C:\Users\bro\ops\docker-config'   # config.json: {"auths":{"none.invalid":{}}}
+```
+
+**Watchdog.** Tác vụ `ClauseCheck Watchdog` chạy mỗi 5 phút và chạy `up -d` khi health lỗi. Tắt trước khi deploy, và bật lại dù thành công hay không:
+
+```powershell
+Disable-ScheduledTask -TaskName 'ClauseCheck Watchdog'
+Enable-ScheduledTask -TaskName 'ClauseCheck Watchdog'
+```
+
+**Giữ đường lùi.** Trước khi build: `docker tag clausecheck-api:latest clausecheck-api:pre-<commit>` (làm tương tự với `web`), dump Postgres (mục 8). Sau đó `dc build api web`, rồi `dc up -d --no-build`.
+
 ## 5. Xem mã
 
 ```powershell
