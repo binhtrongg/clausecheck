@@ -1,7 +1,7 @@
 # Tập dev đóng băng (44 câu)
 
 - Ngày đóng băng: 2026-12-17.
-- Số câu: 44 (`split: "dev"`): q018–q221 cũ (33) và q401–q411 mới (11).
+- Số câu: 44 (`split: "dev"`): 33 câu cũ (q018–q312) và q401–q411 mới (11).
 - Đã duyệt (`verified: true`): 11 câu, toàn bộ là q401–q411. 33 câu cũ vẫn `verified: false`, như trước; không đổi.
 - Quy tắc: không sửa `questions.jsonl`, `labels.jsonl` hay `article_roles_dev.jsonl` cho 44 câu này nữa. Muốn sửa thì ghi vào nhật ký dưới đây và tính lại băm.
 
