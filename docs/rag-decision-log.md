@@ -963,3 +963,33 @@ Chấm lại từ hai file answers, không sinh lại. Judge phụ là một mod
 **Hai judge có trái chiều không?** Không. Cả hai đều cho run 2 (hybrid+rerank) không hơn baseline: behavior_ok 27/28 so với 25/28 ở cả hai judge. Điểm mềm thấp hơn ở cả hai, `gpt-6-luna` thấp hơn nhiều hơn (0,050 so với 0,015 theo công thức trên), phần lớn ở nhóm C và E. Với 28 câu, chênh này nằm trong khoảng nhiễu và hai judge chỉ đồng thuận khoảng 83 đến 89% ở mức từng ý, nên không kết luận hybrid+rerank kém hơn baseline, chỉ là không thấy lợi ở cả hai judge. Cả hai judge vẫn là judge của chính họ, chưa được người hiệu chỉnh trên dev; các số này vẫn là dev set, không phải số công bố.
 
 **Việc còn lại.** Báo cáo (`eval/reports/`) nằm ngoài git; bản sao lưu cục bộ nằm ngoài repo.
+
+## Cờ giảm token và thời gian: kết quả âm, giữ tắt (16/12/2026)
+
+**Phạm vi số liệu.** Tập dev, n = 33, profile `shipping_v2`, sinh `deepseek-flash`, judge `cerebras/gpt-oss-120b`, commit `da28fec`. A1 và A2 là hai lượt baseline (mọi cờ tắt), B là bundle: `dedupe_resent_articles`, `parallel_tools`, `calc_schema_on_demand`, `stable_tool_list`, `planner_round_cap_3`, lượt calc dự phòng không suy luận. A2 chỉ để đo nhiễu nên không chấm. Mỗi số chất lượng đến từ một lượt, không phải số công bố. Báo cáo đầy đủ: [dev-latency-ab](../eval/reports/dev-latency-ab-20261216T153919Z.md).
+
+| | A1 | A2 | B |
+|---|---|---|---|
+| TTFT p50 / p95 (s) | 11,5 / 17,8 | 11,4 / 18,4 | 11,0 / 17,5 |
+| Lời gọi planner mỗi câu | 2,82 | 3,09 | 2,85 |
+| Input token mỗi câu | 27.085 | 30.282 | 24.757 |
+| USD mỗi 1.000 câu | 3,58 | 3,79 | 3,48 |
+| `behavior_ok` | 31/33 | không chấm | 31/33 |
+| Điểm mềm | 0,907 | không chấm | 0,899 |
+| Số lần `search_law` | 73 | 79 | 89 |
+| Dừng vì hết ngân sách token | 8 | 13 | 0 |
+| Dừng vì hết lượt tìm | 5 | 2 | 12 |
+
+| Thời gian trung bình mỗi câu (s) | A1 | A2 | B |
+|---|---|---|---|
+| Các lời gọi planner | 6,81 | 6,87 | 6,71 |
+| Công cụ | 1,06 | 1,08 | 0,79 |
+| Bước trả lời tới chữ đầu | 3,74 | 3,91 | 4,07 |
+
+**Kết luận.**
+- Ngân sách token đang chặn vòng lặp. Giảm token mỗi vòng thì phần dôi ra được dùng để tìm thêm, nên số lời gọi planner và thời gian của chúng không đổi, và TTFT không giảm.
+- TTFT: theo tiêu chí viết trước, p50 và p95 "đạt", nhưng mức giảm p95 (0,58 s) chỉ hơn nhiễu A-A (0,57 s). So cặp từng câu, B trừ trung bình A có trung vị +0,1 s (16 câu nhanh hơn, 17 câu chậm hơn), còn A1 và A2 lệch nhau trung vị 1,9 s mỗi câu. Coi là không đổi.
+- Chi phí: **chưa kết luận** (mức giảm bằng nhiễu A-A).
+- Chất lượng: không đổi trong phạm vi đo được.
+
+**Quyết định.** Mọi cờ giữ mặc định tắt, không bật ở profile nào hay ở demo. Giữ log thời gian và token trong eval runner. Muốn thử lại thì phải chặn luôn phần ngân sách dôi ra (ngân sách token hoặc số lần tìm) và đặt tiêu chí mới trước khi đo.
