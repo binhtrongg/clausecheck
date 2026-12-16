@@ -109,3 +109,51 @@ Các verdict sau có vẻ sai hoặc đáng ngờ (do agent Claude Code của t�
 | hC01, hC03, hC04 | câu trả lời có nêu dữ kiện trong tài liệu đính kèm nhưng ý đó bị chấm thiếu |
 | hE03 | bị tính vi phạm, dù câu "công ty phải tham gia bảo hiểm" nằm sau điều kiện "nếu đúng như bạn mô tả" |
 | hE04 | bị chấm sai hành vi, dù đã nói không đủ căn cứ và chỉ sang Luật Bảo hiểm xã hội |
+
+## Hậu kiểm: v1 trên cùng 46 câu (v1 chạy sau v2)
+
+**v1 và v2 trên cùng 46 câu held-out không cho thấy khác biệt chất lượng đo được**: behavior_ok 45/46 so với 44/46, điểm mềm 0,864 so với 0,884, p = 1,0 theo cặp. Trên cùng cơ sở, v2 đắt hơn khoảng 60% mỗi câu và chậm hơn. Điểm thấp hơn trên tập 24 câu (0,745) chủ yếu phản ánh một bộ câu khó hơn. v1 cũng đạt nhóm D 3/3 trên tập này, nên tập này không kiểm được bản sửa của `answer-v4`.
+
+v1 được chạy sau v2 trên cùng các câu held-out và không được chỉnh trên chúng. Chạy một lần ngày 2026-12-16 (UTC 12:55 đến 13:03, ngoài giờ cao điểm) từ tag `eval-frozen-244750e`, prompt `answer-v3`, sinh `deepseek-flash`; chấm bằng cùng judge `cerebras/gpt-oss-120b` và code judge như v2. Báo cáo: [`heldout_v2-shipping-v1-posthoc-20261216T130340Z.md`](../../reports/heldout_v2-shipping-v1-posthoc-20261216T130340Z.md); từng câu: [`heldout_v2_v1_vs_v2.md`](../../posthoc/heldout_v2_v1_vs_v2.md); cách chạy: [`eval/posthoc`](../../posthoc/README.md). Runner tự sinh lại hA09 (bị cắt ở giới hạn output).
+
+| | v1 (hậu kiểm) | v2 |
+|---|---|---|
+| điểm mềm | 0,864 | 0,884 |
+| behavior_ok (Wilson 95%) | 45/46 (88,7 đến 99,6%) | 44/46 (85,5 đến 98,8%) |
+| đạt tổng thể | 34/46 | 33/46 |
+| citations_ok | 46/46 | 46/46 |
+| chữ đầu tiên p50 / p95 (giây) | 7,9 / 13,9 | 10,7 / 20,9 |
+| lần gọi LLM mỗi câu (không tính / tính lần bị bỏ) | 3,33 / 3,43 | 3,89 / 4,09 |
+| USD sinh mỗi 1000 câu, không giảm cache (không tính / tính lần bị bỏ) | 3,69 / 3,83 | 5,91 / 6,23 |
+| USD sinh mỗi 1000 câu, đã giảm cache | không ghi được | 3,80 / 4,03 |
+| lý do dừng | `enough` 24, `tool_limit` 21, `planner_error` 1 | `enough` 33, `token_budget` 11, `tool_limit` 1, `planner_error` 1 |
+| judge chấm lại | 12 lần (7 câu) | 18 lần (14 câu) |
+
+So cặp (số ít, chỉ đọc):
+
+| | cả hai | chỉ v2 | chỉ v1 | không bên nào | McNemar chính xác |
+|---|---|---|---|---|---|
+| behavior_ok | 44 | 0 | 1 (hE03) | 1 (hE04) | p = 1,0 |
+| đạt tổng thể | 27 | 6 (hA02, hA04, hA09, hC02, hE06, hE11) | 7 (hA03, hA11, hA18, hB02, hC01, hC03, hE03) | 6 (hA17, hB08, hC04, hD03, hE02, hE04) | p = 1,0 |
+
+Điểm mềm: v2 cao hơn 12 câu, thấp hơn 10, bằng 24; kiểm định dấu p = 0,83; hiệu trung bình +0,020.
+
+Nhóm D từng câu (v1 / v2, điểm mềm): hD03 không đạt 0,333 / không đạt 0,500; hD04 đạt 0,750 / đạt 1,000; hD06 đạt 1,000 / đạt 1,000. Cả ba đúng hành vi ở cả hai bên.
+
+### Verdict của v1 có vẻ sai hoặc đáng ngờ
+
+Do agent Claude Code của tác giả đọc, chưa có người kiểm chứng. Không phải judge thứ hai, không chấm lại điểm, chỉ xem các câu không đạt (gồm nhóm D không đạt).
+
+| câu | nhận xét |
+|---|---|
+| hA04, hA09, hE02, hE11 | câu trả lời có nêu ý bắt buộc nhưng bị tính thiếu vì đoạn bằng chứng của judge không khớp nguyên văn |
+| hC02 | đáng ngờ: câu trả lời nêu 70% và lương 20.000.000 đồng nhưng không nêu số 14.000.000 đồng |
+| hE04 | đáng ngờ, như ở v2: đã nói không đủ căn cứ và chỉ sang pháp luật bảo hiểm xã hội |
+| hE06 | đáng ngờ: đã hướng sang ký hợp đồng đúng thời điểm nhưng không dẫn Điều 13 |
+
+### Giới hạn
+
+- Model phía sau `deepseek-flash` có thể đã đổi từ ngày 2026-12-09; không kiểm được.
+- v1 chạy sau v2 (hậu kiểm), trên các câu v1 chưa từng được chỉnh.
+- `shipping` trên main không còn là v1 (`PROMPT_VERSION` và prompt planner dùng chung), nên phải dùng worktree tại tag.
+- Code v1 không ghi token trúng cache, nên chi phí chỉ so trên cơ sở không giảm giá.

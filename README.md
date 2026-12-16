@@ -126,6 +126,41 @@ v1 and v2 are not directly comparable. The questions differ, the profile and pro
 
 Six drafted questions with low confidence were left out before the freeze and are not in the numbers: hA15, hA16, hD02, hD05, hD07, hD08. Four of them are group D.
 
+### Post-hoc: v1 and v2 on the same 46 questions
+
+The v1 run was made after v2, on the same held-out questions; v1 was not tuned on them. It ran from the tag `eval-frozen-244750e` (prompt `answer-v3`), and both runs were graded by the same judge code and model. Report: [heldout_v2-shipping-v1-posthoc-20261216T130340Z.md](eval/reports/heldout_v2-shipping-v1-posthoc-20261216T130340Z.md); per question: [heldout_v2_v1_vs_v2.md](eval/posthoc/heldout_v2_v1_vs_v2.md).
+
+| on the 46 held-out questions | v1 (post-hoc) | v2 |
+|---|---|---|
+| soft score | 0.864 | 0.884 |
+| behavior_ok (Wilson 95%) | 45/46 (88.7 to 99.6%) | 44/46 (85.5 to 98.8%) |
+| fully passing | 34/46 | 33/46 |
+| citations_ok | 46/46 | 46/46 |
+| LLM calls per question, dropped attempts excluded / included | 3.33 / 3.43 | 3.89 / 4.09 |
+| time to first text p50 / p95 | 7.9 / 13.9 s | 10.7 / 20.9 s |
+| generation USD per 1000, no cache discount, dropped excluded / included | 3.69 / 3.83 | 5.91 / 6.23 |
+| generation USD per 1000, with cache discount, dropped excluded / included | not recorded | 3.80 / 4.03 |
+
+Costs are off-peak and do not include the judge. The v1 code does not record cache hits, so there is no discounted figure for v1.
+
+**v1 vs v2 on the same 46 held-out questions shows no measurable quality difference**: behavior_ok 45/46 vs 44/46, soft score 0.864 vs 0.884, paired exact McNemar p = 1.0. v2 costs about 60% more per question on the same basis (no cache discount: 3.69 vs 5.91 USD per 1000, or 3.83 vs 6.23 with dropped attempts) and is slower.
+
+In detail: on behavior_ok one question differs (only v1 right: hE03). On full pass 6 questions pass only in v2 and 7 only in v1 (p = 1.0). The soft score is higher in v2 on 12 questions, lower on 10 and equal on 24 (sign test p = 0.83). The counts are small, so a small real difference would not be seen.
+
+The lower score on the 24-question split (0.745) mostly reflects a harder question set: the unchanged v1 scores 0.864 on these 46. On group D, v1 also scores 3/3 here against 0/3 there, so this set does not test whether `answer-v4` fixed group D. So most of the gap between the v1 and v2 headline numbers above is not from the system changes.
+
+| group | n | behavior_ok v1 / v2 | soft v1 / v2 |
+|---|---|---|---|
+| A | 16 | 16 / 16 | 0.901 / 0.906 |
+| B | 8 | 8 / 8 | 0.958 / 0.865 |
+| C | 7 | 7 / 7 | 0.857 / 0.798 |
+| D | 3 | 3 / 3 | 0.694 / 0.833 |
+| E | 12 | 11 / 10 | 0.799 / 0.931 |
+
+Judge noise is large next to the difference. It re-graded 12 times for v1 (7 questions) and 18 times for v2 (14 questions). Of the 13 questions where full pass differs, 7 rest on a verdict that looks wrong (hA04, hA09, hE11 against v1; hA18, hB02, hC01, hC03 against v2; read by the author's Claude Code agent, not human-verified). Scores are unchanged.
+
+Limits: the model behind `deepseek-flash` may have changed since 2026-12-09, which cannot be checked; v1 was run after v2, post-hoc; `shipping` on main is no longer v1 because the prompt version and the planner prompt are shared by all profiles, so v1 had to run from the tag ([how](eval/posthoc/README.md)).
+
 ## Decisions and things that did not help
 
 Everything here was measured on the dev set (28 questions, labels not reviewed), so treat it as a hint.

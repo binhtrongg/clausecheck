@@ -126,6 +126,41 @@ Không so sánh trực tiếp được v1 với v2. Câu hỏi khác nhau, profi
 
 Sáu câu nháp có độ tin cậy thấp bị loại trước khi đóng băng và không nằm trong các số trên: hA15, hA16, hD02, hD05, hD07, hD08. Bốn trong số đó thuộc nhóm D.
 
+### Hậu kiểm: v1 và v2 trên cùng 46 câu
+
+v1 được chạy sau v2, trên cùng các câu held-out; v1 không được chỉnh trên các câu này. Nó chạy từ tag `eval-frozen-244750e` (prompt `answer-v3`), và cả hai lần được chấm bằng cùng code và model judge. Báo cáo: [heldout_v2-shipping-v1-posthoc-20261216T130340Z.md](eval/reports/heldout_v2-shipping-v1-posthoc-20261216T130340Z.md); từng câu: [heldout_v2_v1_vs_v2.md](eval/posthoc/heldout_v2_v1_vs_v2.md).
+
+| trên 46 câu held-out | v1 (hậu kiểm) | v2 |
+|---|---|---|
+| điểm mềm | 0,864 | 0,884 |
+| behavior_ok (Wilson 95%) | 45/46 (88,7 đến 99,6%) | 44/46 (85,5 đến 98,8%) |
+| đạt tổng thể | 34/46 | 33/46 |
+| citations_ok | 46/46 | 46/46 |
+| lần gọi LLM mỗi câu, không tính / tính lần bị bỏ | 3,33 / 3,43 | 3,89 / 4,09 |
+| chữ đầu tiên p50 / p95 | 7,9 / 13,9 giây | 10,7 / 20,9 giây |
+| USD sinh mỗi 1000 câu, không giảm giá cache, không tính / tính lần bị bỏ | 3,69 / 3,83 | 5,91 / 6,23 |
+| USD sinh mỗi 1000 câu, đã giảm giá cache, không tính / tính lần bị bỏ | không ghi được | 3,80 / 4,03 |
+
+Chi phí theo giá ngoài giờ cao điểm, không gồm judge. Code v1 không ghi số token trúng cache, nên không có số đã giảm giá cho v1.
+
+**v1 và v2 trên cùng 46 câu held-out không cho thấy khác biệt chất lượng đo được**: behavior_ok 45/46 so với 44/46, điểm mềm 0,864 so với 0,884, McNemar chính xác theo cặp p = 1,0. Trên cùng cơ sở, v2 đắt hơn khoảng 60% mỗi câu (không giảm giá cache: 3,69 so với 5,91 USD mỗi 1000 câu, hoặc 3,83 so với 6,23 nếu tính cả lần bị bỏ) và chậm hơn.
+
+Chi tiết: về behavior_ok chỉ một câu khác nhau (chỉ v1 đúng: hE03). Về đạt tổng thể, 6 câu chỉ v2 đạt và 7 câu chỉ v1 đạt (p = 1,0). Điểm mềm của v2 cao hơn ở 12 câu, thấp hơn ở 10, bằng ở 24 (kiểm định dấu p = 0,83). Số lượng ít, nên một chênh lệch thật nhưng nhỏ sẽ không thấy được.
+
+Điểm thấp hơn trên tập 24 câu (0,745) chủ yếu phản ánh một bộ câu khó hơn: v1 không đổi được 0,864 trên 46 câu này. Ở nhóm D, v1 cũng đạt 3/3 ở đây so với 0/3 ở đó, nên tập này không kiểm được việc `answer-v4` có sửa được nhóm D hay không. Vậy phần lớn khoảng cách giữa số tổng của v1 và v2 ở trên không đến từ thay đổi hệ thống.
+
+| nhóm | n | behavior_ok v1 / v2 | điểm mềm v1 / v2 |
+|---|---|---|---|
+| A | 16 | 16 / 16 | 0,901 / 0,906 |
+| B | 8 | 8 / 8 | 0,958 / 0,865 |
+| C | 7 | 7 / 7 | 0,857 / 0,798 |
+| D | 3 | 3 / 3 | 0,694 / 0,833 |
+| E | 12 | 11 / 10 | 0,799 / 0,931 |
+
+Nhiễu của judge lớn so với chênh lệch. Judge chấm lại 12 lần cho v1 (7 câu) và 18 lần cho v2 (14 câu). Trong 13 câu khác nhau về đạt tổng thể, 7 câu dựa trên verdict có vẻ sai (hA04, hA09, hE11 bất lợi cho v1; hA18, hB02, hC01, hC03 bất lợi cho v2; do agent Claude Code của tác giả đọc, chưa có người kiểm chứng). Điểm giữ nguyên.
+
+Giới hạn: model phía sau `deepseek-flash` có thể đã đổi từ ngày 09/12/2026, không kiểm được; v1 chạy sau v2, là hậu kiểm; `shipping` trên main không còn là v1 vì phiên bản prompt và prompt planner dùng chung cho mọi profile, nên v1 phải chạy từ tag ([cách chạy](eval/posthoc/README.md)).
+
 ## Các quyết định và cái đã thử không có lợi
 
 Mọi thứ ở đây đo trên tập dev (28 câu, nhãn chưa duyệt), nên chỉ là gợi ý.
