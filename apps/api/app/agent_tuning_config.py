@@ -11,6 +11,8 @@ from pydantic_settings import BaseSettings
 # "default" leaves the step as it is: `tool_step_reasoning` for the steps that choose tools,
 # the provider's own default (on) for the answer.
 StepReasoning = Literal["default", "none", "low"]
+# "plan_once": one planning round, a second only by the rules in agent/plan_once.py.
+PlannerArchitecture = Literal["default", "plan_once"]
 
 
 class AgentTuningSettings(BaseSettings):
@@ -25,6 +27,7 @@ class AgentTuningSettings(BaseSettings):
     # At most 3, or 2, planning rounds that run tools; 2 wins when both are on.
     planner_round_cap_3: bool = False
     planner_round_cap_2: bool = False
+    planner_architecture: PlannerArchitecture = "default"
     reasoning_planner_round1: StepReasoning = "default"
     reasoning_planner_later_rounds: StepReasoning = "default"
     reasoning_answer: StepReasoning = "default"
@@ -35,6 +38,7 @@ class AgentTuningSettings(BaseSettings):
 
     @property
     def max_planner_rounds(self) -> int | None:
-        if self.planner_round_cap_2:
+        # plan_once has its own rule for a second round, and never goes past two.
+        if self.planner_round_cap_2 or self.planner_architecture == "plan_once":
             return 2
         return 3 if self.planner_round_cap_3 else None

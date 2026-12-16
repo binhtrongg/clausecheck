@@ -18,6 +18,7 @@ from agent.article_links import ArticleLinks
 from agent.calc.tools import CalcTool
 from agent.calc_step import CalcStep
 from agent.no_search import NO_SEARCH_NAME, NO_SEARCH_SPEC, split_no_search
+from agent.plan_once import PLAN_ONCE_ROUNDS, FirstRound, needs_second_round
 from agent.planner_budget import PlannerBudget
 from agent.progress import PlanFinished, PlanStarted
 from agent.resent import REPEATS_MESSAGE
@@ -63,6 +64,7 @@ class _Nodes:
         self._tools = tools
         self._limits = limits
         self._has_calc = any(isinstance(tool, CalcTool) for tool in tools.values())
+        self._plan_once = tuning.plan_once
         self._budget = None
         if references != NO_REFERENCES:
             self._budget = PlannerBudget(
@@ -203,6 +205,10 @@ class _Nodes:
         acted["linked"] = done.linked
         acted["reads"] = done.reads
         acted["found"] = done.found
+        if state["tool_rounds"] == 0:
+            # Found only grows, so what this round added is the rest of the tuple.
+            acted["first_round_searches"] = done.searches - state["calls_used"]
+            acted["first_round_articles"] = len(done.found) - len(state["found"])
         return acted
 
     async def calc_round(self, state: SearchState) -> SearchState:
@@ -223,8 +229,18 @@ class _Nodes:
             or not state["progressed"]
             or self._out_of_tokens(state)
             or self._out_of_rounds(state)
+            or self._plan_once_done(state)
         )
         return self._end(state) if finished else "plan"
+
+    def _plan_once_done(self, state: SearchState) -> bool:
+        """With plan_once the loop stops after round one, unless the rule asks for round two."""
+        if not self._plan_once:
+            return False
+        first = FirstRound(
+            state["first_round_searches"], state["first_round_articles"], state["has_attachment"]
+        )
+        return state["tool_rounds"] >= PLAN_ONCE_ROUNDS or not needs_second_round(first)
 
     def _can_still_read(self, state: SearchState) -> bool:
         """A read is left and a named article has not been read: the last search may need it."""
@@ -247,6 +263,8 @@ class _Nodes:
             state["calls_used"] >= self._limits.max_tool_calls
             or self._out_of_tokens(state)
             or self._out_of_rounds(state)
+            # With plan_once a calculation the planner did not ask for gets its own round here.
+            or self._plan_once
         )
         owed = state["reserve_calc"] and self._has_calc and state["calc_used"] == 0
         return "calc_round" if owed and capped else "__end__"

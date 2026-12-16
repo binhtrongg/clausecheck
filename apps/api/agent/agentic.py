@@ -14,6 +14,7 @@ from agent.graph import NO_REFERENCES, References, SearchLimits, SearchState, bu
 from agent.no_search import NO_SEARCH_INTENT, OFFTOPIC_ADDENDUM, is_pure_courtesy
 from agent.outcome import SearchOutcome, StopReason, ToolRecord, merge_articles
 from agent.persona import ARTICLE_HINT_ADDENDUM, with_addenda
+from agent.plan_once import PLAN_ONCE_ADDENDUM
 from agent.planner_prompt import PlanPromptVersion, plan_prompt
 from agent.progress import Expanded, Progress
 from agent.search_run import SearchRun
@@ -105,6 +106,7 @@ class AgenticSearch:
             run,
             self._calc_signal(question, context),
             _user_texts(question, context),
+            context is not None and bool(context.attachments),
         )
         articles = merge_articles([result.articles for result in run.found])
         # References come after what was searched for, and only if no search returned them.
@@ -190,10 +192,17 @@ class AgenticSearch:
             addenda.append(READ_ADDENDUM.format(max_calls=self.limits.max_read_calls))
         if self.extras.article_hint:
             addenda.append(ARTICLE_HINT_ADDENDUM)
+        if self.tuning.plan_once:
+            addenda.append(PLAN_ONCE_ADDENDUM)
         return with_addenda(prompt, *addenda)
 
     async def _drive(
-        self, question: str, run: SearchRun, calc_signal: bool, user_texts: tuple[str, ...]
+        self,
+        question: str,
+        run: SearchRun,
+        calc_signal: bool,
+        user_texts: tuple[str, ...],
+        attachment: bool,
     ) -> StopReason | None:
         """Consume the graph's stream; return why it was cut short, if it was."""
         prompt = self._system_prompt(run.defer_plan)
@@ -220,6 +229,9 @@ class AgenticSearch:
             found=(),
             user_texts=user_texts,
             timings=run.timings,
+            first_round_searches=0,
+            first_round_articles=0,
+            has_attachment=attachment,
         )
         try:
             async with asyncio.timeout(self.limits.max_seconds):

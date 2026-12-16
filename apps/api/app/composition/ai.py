@@ -54,6 +54,8 @@ def _check_agent_flags(settings: Settings) -> None:
     for flag in loop_only:
         if getattr(settings, flag) and (settings.planner or not settings.agentic):
             raise ValueError(f"{flag} needs agentic search without the planner")
+    if settings.planner_architecture != "default" and (settings.planner or not settings.agentic):
+        raise ValueError("planner_architecture needs agentic search without the planner")
     if not (settings.agentic or settings.planner):
         return
     if settings.retrieval_mode != "dense" or settings.rewrite_mode != "off":
@@ -66,6 +68,7 @@ def _tuning(settings: Settings, models: StepModels) -> AgentTuning:
         parallel_tools=settings.parallel_tools,
         calc_schema_on_demand=settings.calc_schema_on_demand,
         stable_tool_list=settings.stable_tool_list,
+        plan_once=settings.planner_architecture == "plan_once",
         max_tool_rounds=settings.max_planner_rounds,
         later_rounds_llm=models.planner_later,
         calc_llm=models.calc_fallback,

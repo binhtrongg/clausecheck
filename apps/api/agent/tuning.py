@@ -16,6 +16,8 @@ class AgentTuning:
     # Keep offering `no_search_needed` after the first round, so that the tool list does not
     # change and the provider's prompt cache holds.
     stable_tool_list: bool = False
+    # One planning round, a second only when agent/plan_once.py asks for it.
+    plan_once: bool = False
     # Planning rounds that may run tools; None for no limit of its own.
     max_tool_rounds: int | None = None
     # Models for the steps that need other settings than the first planning round.

@@ -51,6 +51,10 @@ class SearchState(TypedDict):
     # Whether a round is kept for the calculators should the searches or the tokens run out,
     # and what has been found, which that round is told about.
     reserve_calc: bool
+    # plan_once: what the first round did, and whether the question came with a file.
+    first_round_searches: int
+    first_round_articles: int
+    has_attachment: bool
     found: tuple[RetrievedArticle, ...]
     # What the user wrote, which a calculator checks its values against.
     user_texts: tuple[str, ...]
