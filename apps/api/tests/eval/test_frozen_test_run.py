@@ -113,3 +113,45 @@ def test_the_two_splits_never_mix(tmp_path: Path) -> None:
     test = load_frozen_test(tmp_path)
     assert [q.id for q in test] == ["t1", "t2"]
     assert test[0].expected == [2] and test[0].core == []
+
+
+def test_heldout_v2_target_matches_shipping_v2_and_answer_v4(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    target = frozen.HELDOUT_V2_TARGET
+    settings = Settings(profile="shipping_v2", auto_title=False)
+    assert frozen.deviations(settings, target) == []
+    assert any(
+        "user_article_hint" in r
+        for r in frozen.deviations(
+            Settings(profile="shipping_v2", auto_title=False, user_article_hint=False), target
+        )
+    )
+    assert any(
+        "max_search_calls" in r
+        for r in frozen.deviations(
+            Settings(profile="shipping_v2", auto_title=False, max_search_calls=3), target
+        )
+    )
+    monkeypatch.setattr(frozen, "PROMPT_VERSION", "answer-v3")
+    assert any("prompt_version" in r for r in frozen.deviations(settings, target))
+    monkeypatch.setattr(frozen, "PROMPT_VERSION", target.prompt_version)
+    monkeypatch.setattr(frozen, "REPORTS_DIR", tmp_path)
+    monkeypatch.setattr(frozen, "tree_is_clean", lambda: True)
+    (tmp_path / "test-shipping-frozen-20261209T000000Z.jsonl").write_text("{}", encoding="utf-8")
+    # The earlier v1 run must not block the first heldout_v2 run, while a second v2 run is refused.
+    assert frozen.refusals(settings, target) == []
+    (tmp_path / "heldout_v2-shipping-v2-frozen-20261216T000000Z.jsonl").write_text(
+        "{}", encoding="utf-8"
+    )
+    assert "a test run exists already" in frozen.refusals(settings, target)[0]
+
+
+def test_heldout_v2_dataset_loads_all_verified_questions_with_attachments() -> None:
+    target = frozen.HELDOUT_V2_TARGET
+    questions = load_frozen_test(target.golden_dir, split=target.split)
+    assert len(questions) == 46
+    assert all(q.label_verified for q in questions)
+    for question in questions:
+        for name in question.attachments:
+            assert (target.golden_dir / name).is_file()

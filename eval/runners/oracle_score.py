@@ -89,8 +89,13 @@ async def judge_report(grader: Grader, name: str, ids: Sequence[str]) -> list[Ju
     return read_records(out)
 
 
-def score(name: str, records: Sequence[JudgeRecord], split: str = "dev") -> dict[str, Scored]:
-    source = CaseSource(REPORTS / name, split=split)
+def score(
+    name: str,
+    records: Sequence[JudgeRecord],
+    split: str = "dev",
+    golden_dir: Path | None = None,
+) -> dict[str, Scored]:
+    source = CaseSource(REPORTS / name, golden_dir=golden_dir, split=split)
     scores: dict[str, Scored] = {}
     for record in records:
         case = source.case(record.question_id)

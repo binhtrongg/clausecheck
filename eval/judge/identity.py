@@ -85,10 +85,14 @@ def ensure_single_judge(directory: Path, judge: JudgeIdentity) -> None:
 
 def check_frozen(judge: JudgeIdentity, split: str, agent: str | None, *, allow: bool) -> str | None:
     """Refuse to regrade a frozen set with another judge; return the warning when allowed."""
-    frozen = split == "test" or (agent or "").startswith(FROZEN_AGENT_PREFIX)
+    frozen = split in {"test", "heldout_v2"} or (agent or "").startswith(FROZEN_AGENT_PREFIX)
     if not frozen or judge == BASELINE:
         return None
-    what = "tập test" if split == "test" else "bản đo shipping v1"
+    what = (
+        "tập test"
+        if split == "test"
+        else ("tập held-out v2" if split == "heldout_v2" else "bản đo shipping v1")
+    )
     if not allow:
         raise JudgeRefused(
             f"{what} đã đóng băng và được chấm bằng {BASELINE.id}; muốn chấm bằng {judge.id} "

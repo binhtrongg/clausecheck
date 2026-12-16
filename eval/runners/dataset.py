@@ -89,9 +89,9 @@ def load_dev(golden_dir: Path) -> list[DevQuestion]:
     return _load(golden_dir, "dev")
 
 
-def load_frozen_test(golden_dir: Path) -> list[DevQuestion]:
+def load_frozen_test(golden_dir: Path, split: str = "test") -> list[DevQuestion]:
     """The frozen test questions. Roles exist for dev only, so `core` is empty here."""
-    return _load(golden_dir, "test")
+    return _load(golden_dir, split)
 
 
 def _load(golden_dir: Path, split: str) -> list[DevQuestion]:
