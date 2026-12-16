@@ -10,8 +10,9 @@ import logging
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
-from agent.agentic import AgenticSearch, SearchOutcome, ToolRecord, merge_articles
+from agent.agentic import AgenticSearch
 from agent.context import SearchContext
+from agent.outcome import SearchOutcome, ToolRecord, merge_articles
 from agent.plan import Intent, PlannedCalc, PlannedQuery, SearchPlan
 from agent.planner import Planner
 from agent.tools import Tool, ToolContext, ToolName, ToolRequest, ToolResult, step_name

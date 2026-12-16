@@ -10,11 +10,12 @@ import argparse
 import asyncio
 import logging
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from agent.agentic import AgenticSearch, SearchOutcome
 from agent.answer import Answer, AnswerPipeline
 from agent.context import RunContext
+from agent.timings import StageTimings
 from app.composition import Container, build_agent, build_container
 from app.config import Settings
 from eval.runners.dataset import DevQuestion, load_dev
@@ -31,6 +32,7 @@ from eval.runners.report import (
     Report,
     SearchRecord,
     ToolCallRecord,
+    ToolTrace,
     Usage,
 )
 from events.emitter import RunEmitter
@@ -107,8 +109,10 @@ async def answer_question(
         emitter = RunEmitter(sink, container.clock, run_id=question.id)
         cost_before = container.meter.run.cost_usd
         started = time.monotonic()
+        # Fresh for each attempt, and counted from here like `seconds`.
+        timed = replace(context or RunContext(), timings=StageTimings())
         try:
-            answer = await pipeline.run(question.question, emitter, context=context)
+            answer = await pipeline.run(question.question, emitter, context=timed)
             break
         except BudgetExceededError:
             raise
@@ -126,7 +130,16 @@ async def answer_question(
     record.context_chars = sum(len(c.text) for a in answer.retrieved for c in a.chunks)
     record.search = _search_record(answer.search) if answer.search else None
     record.steps = step_kinds(sink)
+    record.tool_traces = [
+        ToolTrace(
+            kind=f"step:{kind}",
+            start_ms=int((began - started) * 1000),
+            duration_ms=int((ended - began) * 1000),
+        )
+        for kind, began, ended in sink.steps
+    ]
     record.amendment_ids = list(answer.amendment_ids)
+    record.timings = timed.timings.report()
     if sink.first_text_at is not None:
         record.first_text_seconds = round(sink.first_text_at - started, 2)
     record.attachment_ignored = question.has_attachment and not (context and context.attachments)

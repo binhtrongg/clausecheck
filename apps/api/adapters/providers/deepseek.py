@@ -3,12 +3,23 @@
 import base64
 import logging
 import math
+import time
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from pydantic import BaseModel
-
+from adapters.providers.deepseek_schema import (
+    WireFunction,
+    WireImagePart,
+    WireImageUrl,
+    WireMessage,
+    WireRequest,
+    WireResponse,
+    WireTextPart,
+    WireTool,
+    tool_calls_of,
+    wire_message,
+)
 from adapters.providers.deepseek_stream import (
     FINISH_LENGTH,
     FINISH_STOP,
@@ -23,21 +34,19 @@ from adapters.providers.usage import UsageMeter
 from ports.clock import Clock
 from ports.errors import OutputTruncatedError, PortError
 from ports.llm_client import (
+    CallStats,
     ChatMessage,
     CompletionLimits,
     LLMResponse,
     StreamEnd,
     StreamPiece,
     TextChunk,
-    ToolCall,
     ToolSpec,
 )
 from ports.usage_meter import LlmCall
 from ports.vision_ocr import PageText
 
 logger = logging.getLogger(__name__)
-
-# Only to estimate the cost of a stream that ended before the provider counted its tokens.
 
 
 @dataclass(frozen=True)
@@ -57,77 +66,6 @@ OCR_PROMPT = "Chép lại nguyên văn toàn bộ chữ trong ảnh, không thê
 IMAGE_TYPES = frozenset({"image/png", "image/jpeg", "image/webp", "image/gif"})
 
 
-class _ImageUrl(BaseModel):
-    url: str
-
-
-class _TextPart(BaseModel):
-    type: Literal["text"] = "text"
-    text: str
-
-
-class _ImagePart(BaseModel):
-    type: Literal["image_url"] = "image_url"
-    image_url: _ImageUrl
-
-
-class _CalledFunction(BaseModel):
-    name: str
-    arguments: str
-
-
-class _ToolCall(BaseModel):
-    id: str
-    type: Literal["function"] = "function"
-    function: _CalledFunction
-
-
-class _Message(BaseModel):
-    role: str
-    content: str | list[_TextPart | _ImagePart]
-    tool_calls: list[_ToolCall] | None = None
-    tool_call_id: str | None = None
-
-
-class _Function(BaseModel):
-    name: str
-    description: str
-    parameters: dict[str, object]
-
-
-class _Tool(BaseModel):
-    type: Literal["function"] = "function"
-    function: _Function
-
-
-class _Request(BaseModel):
-    model: str
-    messages: list[_Message]
-    max_tokens: int
-    temperature: float = 0.0
-    # tool_choice is never sent: with "none" the model writes its call markup into the text.
-    tools: list[_Tool] | None = None
-    # How much the model reasons before it answers; absent means the provider's default (on).
-    reasoning_effort: Literal["none", "low"] | None = None
-    stream: bool | None = None
-    stream_options: StreamOptions | None = None
-
-
-class _ReplyMessage(BaseModel):
-    content: str | None = None
-    tool_calls: list[_ToolCall] | None = None
-
-
-class _Choice(BaseModel):
-    message: _ReplyMessage
-    finish_reason: str | None = None
-
-
-class _Response(BaseModel):
-    choices: list[_Choice]
-    usage: StreamUsage
-
-
 class DeepSeekChat:
     """One chat call, metered. Shared by the two adapters below."""
 
@@ -143,9 +81,11 @@ class DeepSeekChat:
         max_output_tokens: int,
         estimate: TokenEstimate = TokenEstimate(),
         tool_step_reasoning: Literal["none", "low"] | None = None,
+        answer_reasoning: Literal["none", "low"] | None = None,
     ) -> None:
         self._estimate = estimate
         self._tool_step_reasoning = tool_step_reasoning
+        self._answer_reasoning = answer_reasoning
         self._http = http
         self._meter = meter
         self._clock = clock
@@ -156,29 +96,29 @@ class DeepSeekChat:
 
     async def send(
         self,
-        messages: list[_Message],
-        tools: list[_Tool] | None = None,
+        messages: list[WireMessage],
+        tools: list[WireTool] | None = None,
         limits: CompletionLimits | None = None,
     ) -> LLMResponse:
         self._meter.check()
-        # Only the steps that choose tools get the lower effort; the answer is written as before.
-        effort = self._tool_step_reasoning if tools else None
+        # The steps that choose tools and the answer each have an effort of their own.
+        effort = self._tool_step_reasoning if tools else self._answer_reasoning
         max_tokens = self._max_tokens
         if limits is not None:
             effort = limits.reasoning_effort
             max_tokens = limits.max_output_tokens
-        request = _Request(
+        request = WireRequest(
             model=self.model_id,
             messages=messages,
             max_tokens=max_tokens,
             tools=tools,
             reasoning_effort=effort,
         )
-        response = await self._http.post(self._url, request, _Response)
+        response = await self._http.post(self._url, request, WireResponse)
         usage = response.usage
         cost = self._book(usage)
         choice = response.choices[0] if response.choices else None
-        calls = _tool_calls(choice.message) if choice else ()
+        calls = tool_calls_of(choice.message) if choice else ()
         empty = choice is None or not (choice.message.content or calls)
         if choice is not None and choice.finish_reason == FINISH_LENGTH:
             raise OutputTruncatedError(
@@ -193,20 +133,23 @@ class DeepSeekChat:
             input_tokens=usage.prompt_tokens,
             output_tokens=usage.completion_tokens,
             cost_usd=cost,
+            stats=CallStats(usage.cache_hits(), usage.reasoning_tokens()),
         )
 
-    async def stream(self, messages: list[_Message]) -> AsyncIterator[StreamPiece]:
+    async def stream(self, messages: list[WireMessage]) -> AsyncIterator[StreamPiece]:
         """The answer in pieces, metered. A stream that ends early is charged an estimate."""
         self._meter.check()
-        request = _Request(
+        request = WireRequest(
             model=self.model_id,
             messages=messages,
             max_tokens=self._max_tokens,
+            reasoning_effort=self._answer_reasoning,
             stream=True,
             stream_options=StreamOptions(),
         )
         state = StreamState()
         sent_chars = 0
+        started = time.monotonic()
         try:
             lines = self._http.stream_lines(self._url, request)
             async for piece in read_stream(lines, state):
@@ -215,7 +158,7 @@ class DeepSeekChat:
         finally:
             # Also on a cancel or an error: the provider charges for what it generated.
             prompt_chars = sum(_chars(message) for message in messages)
-            end = self._book_stream(state, prompt_chars, sent_chars)
+            end = self._book_stream(state, prompt_chars, sent_chars, _first_ms(state, started))
         if state.finish_reason == FINISH_LENGTH:
             raise OutputTruncatedError(
                 f"{self.model_id} stream was cut at the output limit (finish_reason=length)"
@@ -225,7 +168,9 @@ class DeepSeekChat:
             raise PortError(f"{self.model_id} stream did not finish cleanly ({reason})")
         yield end
 
-    def _book_stream(self, state: StreamState, prompt_chars: int, sent_chars: int) -> StreamEnd:
+    def _book_stream(
+        self, state: StreamState, prompt_chars: int, sent_chars: int, first_ms: int | None
+    ) -> StreamEnd:
         # Rounded up, so the estimate errs on the side of the cap.
         figures = self._estimate
         guess = StreamUsage(
@@ -254,7 +199,8 @@ class DeepSeekChat:
                 figures.reasoning_factor,
             )
         cost = self._book(usage, estimated=estimated)
-        return StreamEnd(usage.prompt_tokens, usage.completion_tokens, cost)
+        stats = CallStats(usage.cache_hits(), usage.reasoning_tokens(), first_ms)
+        return StreamEnd(usage.prompt_tokens, usage.completion_tokens, cost, stats)
 
     def _book(self, usage: StreamUsage, *, estimated: bool = False) -> float:
         """Price one call, meter it and log its token counts; the cost is returned."""
@@ -275,30 +221,16 @@ class DeepSeekChat:
         return cost
 
 
-def _chars(message: _Message) -> int:
+def _first_ms(state: StreamState, started: float) -> int | None:
+    if state.first_token_at is None:
+        return None
+    return int((state.first_token_at - started) * 1000)
+
+
+def _chars(message: WireMessage) -> int:
     if isinstance(message.content, str):
         return len(message.content)
-    return sum(len(part.text) for part in message.content if isinstance(part, _TextPart))
-
-
-def _tool_calls(reply: _ReplyMessage) -> tuple[ToolCall, ...]:
-    return tuple(
-        ToolCall(id=c.id, name=c.function.name, arguments=c.function.arguments)
-        for c in reply.tool_calls or []
-    )
-
-
-def _message(message: ChatMessage) -> _Message:
-    calls = [
-        _ToolCall(id=c.id, function=_CalledFunction(name=c.name, arguments=c.arguments))
-        for c in message.tool_calls
-    ]
-    return _Message(
-        role=message.role,
-        content=message.content,
-        tool_calls=calls or None,
-        tool_call_id=message.tool_call_id,
-    )
+    return sum(len(part.text) for part in message.content if isinstance(part, WireTextPart))
 
 
 class DeepSeekLLM:
@@ -307,26 +239,28 @@ class DeepSeekLLM:
         self.model_id = chat.model_id
 
     async def complete(self, messages: Sequence[ChatMessage]) -> LLMResponse:
-        return await self._chat.send([_message(m) for m in messages])
+        return await self._chat.send([wire_message(m) for m in messages])
 
     async def complete_limited(
         self, messages: Sequence[ChatMessage], limits: CompletionLimits
     ) -> LLMResponse:
-        return await self._chat.send([_message(m) for m in messages], limits=limits)
+        return await self._chat.send([wire_message(m) for m in messages], limits=limits)
 
     def stream(self, messages: Sequence[ChatMessage]) -> AsyncIterator[StreamPiece]:
-        return self._chat.stream([_message(m) for m in messages])
+        return self._chat.stream([wire_message(m) for m in messages])
 
     async def choose_tools(
         self, messages: Sequence[ChatMessage], tools: Sequence[ToolSpec]
     ) -> LLMResponse:
         declared = [
-            _Tool(
-                function=_Function(name=t.name, description=t.description, parameters=t.parameters)
+            WireTool(
+                function=WireFunction(
+                    name=t.name, description=t.description, parameters=t.parameters
+                )
             )
             for t in tools
         ]
-        return await self._chat.send([_message(m) for m in messages], declared)
+        return await self._chat.send([wire_message(m) for m in messages], declared)
 
 
 class DeepSeekOCR:
@@ -340,9 +274,9 @@ class DeepSeekOCR:
         if mime_type not in IMAGE_TYPES:
             raise PortError(f"unsupported image type {mime_type!r}")
         url = f"data:{mime_type};base64,{base64.b64encode(data).decode()}"
-        parts: list[_TextPart | _ImagePart] = [
-            _TextPart(text=OCR_PROMPT),
-            _ImagePart(image_url=_ImageUrl(url=url)),
+        parts: list[WireTextPart | WireImagePart] = [
+            WireTextPart(text=OCR_PROMPT),
+            WireImagePart(image_url=WireImageUrl(url=url)),
         ]
-        response = await self._chat.send([_Message(role="user", content=parts)])
+        response = await self._chat.send([WireMessage(role="user", content=parts)])
         return [PageText(page_no=1, text=response.text)]

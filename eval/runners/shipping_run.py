@@ -27,6 +27,7 @@ from eval.runners.dataset import DevQuestion, load_dev
 from eval.runners.dev_run import EVAL_DIR, _config
 from eval.runners.report import QuestionResult, Report, TokenCheck, Usage
 from eval.runners.shipping_estimate import HARD_CAP_USD, describe, estimate
+from eval.runners.tracing import Traced, traced
 from ingestion.index.law_index import index_law
 from ports.vision_ocr import PageText
 
@@ -122,8 +123,11 @@ def _result(question: DevQuestion, ranked: list[int]) -> QuestionResult:
     )
 
 
-async def _one(
-    container: Container, question: DevQuestion, golden_dir: Path = GOLDEN_DIR
+async def one_question(
+    container: Container,
+    run_with: Traced,
+    question: DevQuestion,
+    golden_dir: Path = GOLDEN_DIR,
 ) -> QuestionResult:
     found = await container.pipeline.retriever.search(question.question, DEPTH)
     result = _result(question, [a.article_no for a in found])
@@ -131,13 +135,15 @@ async def _one(
     watched = logging.getLogger(DEEPSEEK_LOGGER)
     watched.addHandler(tokens)
     try:
-        await answer_question(
-            container, container.pipeline, question, result, _context_of(question, golden_dir)
-        )
+        with run_with.tracer.recording():
+            await answer_question(
+                container, run_with.pipeline, question, result, _context_of(question, golden_dir)
+            )
     finally:
         watched.removeHandler(tokens)
     if result.answer:
         result.answer.token_checks = tokens.checks
+        run_with.tracer.fill(result.answer)
     return result
 
 
@@ -160,17 +166,18 @@ async def run(
     )
     stamp = f"{container.clock.now():%Y%m%dT%H%M%SZ}"
     lines = REPORTS_DIR / f"{split}-shipping-{tag}-{stamp}.jsonl"
+    run_with = traced(container, settings)
     results: list[QuestionResult] = []
     for question in questions:
-        results.append(await _one(container, question, golden_dir))
+        results.append(await one_question(container, run_with, question, golden_dir))
         # One line per question as soon as it is done, so that a stop loses nothing.
         with lines.open("a", encoding="utf-8") as out:
             out.write(results[-1].model_dump_json() + "\n")
         logger.info("%s done, %.4f USD so far", question.id, container.meter.run.cost_usd)
-    return _report(container, settings, results, split)
+    return build_report(container, settings, results, split)
 
 
-def _report(
+def build_report(
     container: Container, settings: Settings, results: list[QuestionResult], split: str
 ) -> Report:
     config = _config(container, settings)

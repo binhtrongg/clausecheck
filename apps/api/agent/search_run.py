@@ -33,6 +33,8 @@ class SearchRun:
     reply: str | None = None
     found: list[ToolFinished] = field(default_factory=list)
     planner_calls: int = 0
+    # Planning rounds that asked for a tool.
+    tool_rounds: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
     discounted_tokens: int = 0
@@ -66,6 +68,7 @@ class SearchRun:
                 if self.defer_plan and not progress.evaluating:
                     await self._open("plan")
                 asked = progress.tool_calls
+                self.tool_rounds += int(asked > 0)
                 await self._close(detail=self._planned_detail(progress, asked))
             case ToolStarted(request=request):
                 await self._open(step_name(request.name), request.subject)

@@ -2,10 +2,9 @@
 
 import asyncio
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from itertools import zip_longest
-from typing import Literal, Protocol
+from typing import Protocol
 
 from agent.article_links import READ_ADDENDUM
 from agent.calc_signal import needs_calculation
@@ -13,48 +12,29 @@ from agent.context import SearchContext
 from agent.followup import planner_input
 from agent.graph import NO_REFERENCES, References, SearchLimits, SearchState, build_search_graph
 from agent.no_search import NO_SEARCH_INTENT, OFFTOPIC_ADDENDUM, is_pure_courtesy
+from agent.outcome import SearchOutcome, StopReason, ToolRecord, merge_articles
 from agent.persona import ARTICLE_HINT_ADDENDUM, with_addenda
 from agent.planner_prompt import PlanPromptVersion, plan_prompt
 from agent.progress import Expanded, Progress
 from agent.search_run import SearchRun
-from agent.tools import Tool, ToolName
+from agent.tools import Tool
+from agent.tuning import NO_TUNING, AgentTuning
 from events.emitter import RunEmitter
 from ports.errors import BudgetExceededError, PortError
 from ports.llm_client import ChatMessage, ToolLLMClient
 from retrieval.search import RetrievedArticle, Retriever, article_numbers
 
+__all__ = [
+    "AgenticSearch",
+    "PromptExtras",
+    "SearchOutcome",
+    "SearchStrategy",
+    "StopReason",
+    "ToolRecord",
+    "merge_articles",
+]
+
 logger = logging.getLogger(__name__)
-
-StopReason = Literal["enough", "tool_limit", "token_budget", "time_budget", "planner_error"]
-
-
-@dataclass(frozen=True)
-class ToolRecord:
-    name: ToolName
-    argument: str
-    articles: tuple[int, ...]
-
-
-@dataclass(frozen=True)
-class SearchOutcome:
-    articles: tuple[RetrievedArticle, ...]
-    tool_calls: tuple[ToolRecord, ...]
-    planner_calls: int
-    input_tokens: int
-    output_tokens: int
-    stop_reason: StopReason
-    # Texts of the calculators' results, which the answer must use as they are.
-    calculations: tuple[str, ...] = ()
-    # What the planner took the question to be; None for the tool-calling loop.
-    intent: str | None = None
-    # Set when nothing was found because the search was cut short: dense search was used.
-    used_fallback: bool = False
-    # Set when no search was needed: this is the whole answer.
-    reply: str | None = None
-    # Numbers of the articles fetched as cross-references; they are in `articles` too.
-    expanded: tuple[int, ...] = ()
-    # Every search call was used, whatever `stop_reason` says ended the loop.
-    search_limit_reached: bool = False
 
 
 @dataclass(frozen=True)
@@ -65,24 +45,6 @@ class PromptExtras:
     offtopic_skip: bool = False
     followup_context: bool = False
     article_hint: bool = False
-
-
-def merge_articles(results: Sequence[Sequence[RetrievedArticle]]) -> list[RetrievedArticle]:
-    """The union of all calls: every call's first article, then every second one, and so on."""
-    merged: dict[int, RetrievedArticle] = {}
-    for rank in zip_longest(*results):
-        for article in rank:
-            if article is None:
-                continue
-            known = merged.get(article.article_no)
-            if known is None:
-                merged[article.article_no] = article
-                continue
-            chunks = {c.chunk_id: c for c in (*known.chunks, *article.chunks)}
-            merged[article.article_no] = RetrievedArticle(
-                article.article_no, max(known.score, article.score), tuple(chunks.values())
-            )
-    return list(merged.values())
 
 
 def _user_texts(question: str, context: SearchContext | None) -> tuple[str, ...]:
@@ -116,7 +78,9 @@ class AgenticSearch:
         references: References = NO_REFERENCES,
         limit_notice: bool = False,
         reserve_calc_round: bool = False,
+        tuning: AgentTuning = NO_TUNING,
     ) -> None:
+        self.tuning = tuning
         self.with_calc = with_calc
         self.extras = extras
         self.limits = limits
@@ -124,7 +88,7 @@ class AgenticSearch:
         self.limit_notice = limit_notice
         self.reserve_calc_round = reserve_calc_round
         self.prompt_version = prompt_version
-        self._graph = build_search_graph(llm, tools, limits, references)
+        self._graph = build_search_graph(llm, tools, limits, references, tuning)
         self._fallback = fallback
         self._fallback_top_k = fallback_top_k
 
@@ -139,7 +103,7 @@ class AgenticSearch:
         failure = await self._drive(
             self._planner_input(question, context),
             run,
-            self._owes_calc_round(question, context),
+            self._calc_signal(question, context),
             _user_texts(question, context),
         )
         articles = merge_articles([result.articles for result in run.found])
@@ -200,9 +164,8 @@ class AgenticSearch:
         # see what came before it: only a bare courtesy may skip the search there.
         return not context.history or is_pure_courtesy(question)
 
-    def _owes_calc_round(self, question: str, context: SearchContext | None) -> bool:
-        if not self.reserve_calc_round:
-            return False
+    def _calc_signal(self, question: str, context: SearchContext | None) -> bool:
+        """Whether the question looks like it asks for a calculation."""
         recalled = self.extras.followup_context and context is not None
         earlier = context.recall.questions if recalled and context else ()
         return needs_calculation(question, earlier)
@@ -230,7 +193,7 @@ class AgenticSearch:
         return with_addenda(prompt, *addenda)
 
     async def _drive(
-        self, question: str, run: SearchRun, reserve_calc: bool, user_texts: tuple[str, ...]
+        self, question: str, run: SearchRun, calc_signal: bool, user_texts: tuple[str, ...]
     ) -> StopReason | None:
         """Consume the graph's stream; return why it was cut short, if it was."""
         prompt = self._system_prompt(run.defer_plan)
@@ -243,15 +206,17 @@ class AgenticSearch:
             calls_used=0,
             calc_used=0,
             article_reads=0,
+            tool_rounds=0,
             progressed=True,
             planner_tokens=0,
             offer_no_search=run.defer_plan,
+            offer_calc=calc_signal or not self.tuning.calc_schema_on_demand,
             searched=(),
             expanded=(),
             linked=(),
             reads=(),
             discounted_tokens=0,
-            reserve_calc=reserve_calc,
+            reserve_calc=self.reserve_calc_round and calc_signal,
             found=(),
             user_texts=user_texts,
             timings=run.timings,
@@ -281,6 +246,9 @@ class AgenticSearch:
             return "token_budget"
         if run.search_count >= self.limits.max_tool_calls:
             return "tool_limit"
+        cap = self.tuning.max_tool_rounds
+        if cap is not None and run.tool_rounds >= cap:
+            return "round_cap"
         return "enough"
 
     async def _search_directly(self, question: str, emitter: RunEmitter) -> list[RetrievedArticle]:

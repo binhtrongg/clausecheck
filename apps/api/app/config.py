@@ -10,6 +10,7 @@ from typing import Literal, Self
 from pydantic import Field, IPvAnyNetwork, SecretStr, model_validator
 from pydantic_settings import SettingsConfigDict
 
+from app.agent_tuning_config import AgentTuningSettings
 from app.file_store_config import FileStoreSettings
 from app.http.client_address import TrustedProxy
 from app.site_address import TRUSTED_NETWORKS_MISSING, public_site_problem
@@ -57,7 +58,7 @@ PROFILES: Mapping[Profile, Mapping[str, bool | str | int]] = {
 }
 
 
-class Settings(FileStoreSettings):
+class Settings(AgentTuningSettings, FileStoreSettings):
     # Relative paths assume the working directory is apps/api; Docker overrides them.
     model_config = SettingsConfigDict(
         env_prefix="CLAUSECHECK_", env_file=("../../.env", ".env"), extra="ignore"

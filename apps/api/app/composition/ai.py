@@ -14,7 +14,9 @@ from agent.planner import Planner, PlannerSettings
 from agent.prompts import SYSTEM_PROMPT
 from agent.rewrite import QueryRewriter
 from agent.tools import GetArticleTool, ReadArticlesTool, SearchLawTool, Tool
+from agent.tuning import AgentTuning
 from agent.xref import CrossReferences
+from app.composition.llm_steps import StepModels
 from app.composition.retrieval import RetrievalParts, build_retriever
 from app.config import Settings
 from ports.clock import Clock
@@ -29,6 +31,9 @@ def _check_agent_flags(settings: Settings) -> None:
         raise ValueError("calc_tools needs agentic search or the planner, which offer the tools")
     if settings.planner_supplement and not (settings.planner and settings.agentic):
         raise ValueError("planner_supplement needs both planner and agentic")
+    if settings.dedupe_resent_articles and settings.xref_expand:
+        # What the planner is charged for fetched articles assumes they are sent in full.
+        raise ValueError("dedupe_resent_articles does not go with xref_expand")
     if settings.xref_expand and settings.xref_agentic:
         raise ValueError("xref_expand and xref_agentic are two ways to do one thing: choose one")
     loop_only = (
@@ -39,6 +44,12 @@ def _check_agent_flags(settings: Settings) -> None:
         "calc_assumptions",
         "reserve_calc_round",
         "user_article_hint",
+        "dedupe_resent_articles",
+        "parallel_tools",
+        "calc_schema_on_demand",
+        "stable_tool_list",
+        "planner_round_cap_3",
+        "planner_round_cap_2",
     )
     for flag in loop_only:
         if getattr(settings, flag) and (settings.planner or not settings.agentic):
@@ -49,9 +60,22 @@ def _check_agent_flags(settings: Settings) -> None:
         raise ValueError("agentic search runs on dense or hybrid retrieval, without rewriting")
 
 
+def _tuning(settings: Settings, models: StepModels) -> AgentTuning:
+    return AgentTuning(
+        dedupe_resent_articles=settings.dedupe_resent_articles,
+        parallel_tools=settings.parallel_tools,
+        calc_schema_on_demand=settings.calc_schema_on_demand,
+        stable_tool_list=settings.stable_tool_list,
+        max_tool_rounds=settings.max_planner_rounds,
+        later_rounds_llm=models.planner_later,
+        calc_llm=models.calc_fallback,
+        tolerate_truncated_calc=settings.calc_fallback_max_output_tokens is not None,
+    )
+
+
 def _tool_loop(
     settings: Settings,
-    llm: ToolLLMClient,
+    models: StepModels,
     dense: Retriever,
     tools: dict[str, Tool],
     references: References,
@@ -66,7 +90,7 @@ def _tool_loop(
         chars_per_token=settings.llm_chars_per_token,
     )
     return AgenticSearch(
-        llm,
+        models.planner_round1,
         tools,
         dense,
         fallback_top_k=settings.top_k,
@@ -82,6 +106,7 @@ def _tool_loop(
         references=references,
         limit_notice=settings.limit_notice,
         reserve_calc_round=settings.reserve_calc_round,
+        tuning=_tuning(settings, models),
     )
 
 
@@ -109,9 +134,14 @@ def _references(
 
 
 def build_agent(
-    settings: Settings, llm: ToolLLMClient, dense: Retriever, catalog: ChunkCatalog
+    settings: Settings,
+    llm: ToolLLMClient,
+    dense: Retriever,
+    catalog: ChunkCatalog,
+    models: StepModels | None = None,
 ) -> SearchStrategy | None:
     """Also used by the eval, to build prompt variants over one container's adapters."""
+    models = models or StepModels.shared(llm)
     _check_agent_flags(settings)
     if not (settings.agentic or settings.planner):
         return None
@@ -127,7 +157,7 @@ def build_agent(
     if references.links is not None:
         read = ReadArticlesTool(article.article)
         tools[read.spec.name] = read
-    loop = _tool_loop(settings, llm, dense, tools, references) if settings.agentic else None
+    loop = _tool_loop(settings, models, dense, tools, references) if settings.agentic else None
     if not settings.planner:
         return loop
     planner = Planner(
@@ -158,8 +188,13 @@ def _answer_prompt(settings: Settings) -> str:
 
 
 def build_pipeline(
-    settings: Settings, llm: ToolLLMClient, parts: RetrievalParts, clock: Clock
+    settings: Settings,
+    llm: ToolLLMClient,
+    parts: RetrievalParts,
+    clock: Clock,
+    models: StepModels | None = None,
 ) -> AnswerPipeline:
+    models = models or StepModels.shared(llm)
     amendments = None
     if settings.pending_amendments:
         amendments = PendingAmendments(load_pending(settings.pending_amendments_file), clock)
@@ -169,10 +204,10 @@ def build_pipeline(
     retriever = build_retriever(settings, parts)
     return AnswerPipeline(
         retriever,
-        llm,
+        models.answer,
         top_k=settings.top_k,
         rewriter=rewriter,
-        agent=build_agent(settings, llm, retriever, parts.catalog),
+        agent=build_agent(settings, llm, retriever, parts.catalog, models),
         amendments=amendments,
         stream=settings.streaming,
         system_prompt=_answer_prompt(settings),

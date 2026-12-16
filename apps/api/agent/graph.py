@@ -7,42 +7,30 @@ LangGraph only orchestrates. Retrieval is done by our tools, and nodes report th
 import logging
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Literal, TypedDict
+from typing import Literal
 
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
-from agent.act_round import ActRound, ActSettings, parse_call, run_tool
+from agent.act_round import ActRound, ActSettings
 from agent.article_links import ArticleLinks
 from agent.calc.tools import CalcTool
-from agent.calc_round import calc_round_messages
-from agent.no_search import NO_SEARCH_SPEC, split_no_search
-from agent.planner_budget import PlannerBudget, ToolRead
-from agent.progress import CalcRoundFinished, PlanFinished, PlanStarted
-from agent.timings import StageTimings
+from agent.calc_step import CalcStep
+from agent.no_search import NO_SEARCH_NAME, NO_SEARCH_SPEC, split_no_search
+from agent.planner_budget import PlannerBudget
+from agent.progress import PlanFinished, PlanStarted
+from agent.resent import REPEATS_MESSAGE
+from agent.search_state import SearchLimits, SearchState
+from agent.tool_read import ToolRead, repeats_in
 from agent.tools import Tool, ToolContext
+from agent.tuning import NO_TUNING, AgentTuning
 from agent.xref import CrossReferences
-from ports.llm_client import ChatMessage, ToolCall, ToolLLMClient, ToolSpec
-from retrieval.search import RetrievedArticle
+from ports.llm_client import ChatMessage, LLMResponse, ToolCall, ToolLLMClient, ToolSpec
+
+__all__ = ["References", "SearchGraph", "SearchLimits", "SearchState", "build_search_graph"]
 
 logger = logging.getLogger(__name__)
-
-
-@dataclass(frozen=True)
-class SearchLimits:
-    max_tool_calls: int = 3
-    # The calculators have a budget of their own, so that a calculation never costs a search.
-    max_calc_calls: int = 2
-    # read_articles calls, apart from both.
-    max_read_calls: int = 3
-    # Planner input and output tokens together; no new planning round once reached.
-    max_planner_tokens: int = 30_000
-    max_seconds: float = 60.0
-    # Characters of each article the planner reads. The answer step gets the full chunks.
-    preview_chars: int = 1500
-    # To estimate what a planning call will send; used only when references are fetched.
-    chars_per_token: float = 2.3
 
 
 @dataclass(frozen=True)
@@ -57,34 +45,6 @@ class References:
 NO_REFERENCES = References()
 
 
-class SearchState(TypedDict):
-    messages: list[ChatMessage]
-    pending: tuple[ToolCall, ...]
-    calls_used: int
-    calc_used: int
-    article_reads: int
-    # False when a round did nothing (every call was refused), so that the loop can end.
-    progressed: bool
-    planner_tokens: int
-    # Whether the first round may end the turn without a search.
-    offer_no_search: bool
-    # Articles that searches and reads returned, and those fetched as their references.
-    searched: tuple[int, ...]
-    expanded: tuple[int, ...]
-    # Articles named to the planner as references of a search result.
-    linked: tuple[int, ...]
-    # The results the planner may be given less of, and what fetched articles have cost it.
-    reads: tuple[ToolRead, ...]
-    discounted_tokens: int
-    # Whether a round is kept for the calculators should the searches or the tokens run out,
-    # and what has been found, which that round is told about.
-    reserve_calc: bool
-    found: tuple[RetrievedArticle, ...]
-    # What the user wrote, which a calculator checks its values against.
-    user_texts: tuple[str, ...]
-    timings: StageTimings
-
-
 SearchGraph = CompiledStateGraph[SearchState, None, SearchState, SearchState]
 
 
@@ -95,8 +55,10 @@ class _Nodes:
         tools: Mapping[str, Tool],
         limits: SearchLimits,
         references: References,
+        tuning: AgentTuning,
     ) -> None:
         self._llm = llm
+        self._tuning = tuning
         self._xref = references.xref
         self._tools = tools
         self._limits = limits
@@ -107,6 +69,7 @@ class _Nodes:
                 limits.max_planner_tokens,
                 limits.chars_per_token,
                 keep_latest=references.links is not None,
+                dedupe=tuning.dedupe_resent_articles,
             )
         self._act_settings = ActSettings(
             tools,
@@ -116,22 +79,55 @@ class _Nodes:
             limits.preview_chars,
             references.xref,
             references.links,
+            dedupe=tuning.dedupe_resent_articles,
+            parallel=tuning.parallel_tools,
         )
+
+    def _offered(self, state: SearchState, evaluating: bool) -> tuple[list[ToolSpec], bool]:
+        """The tools of this round, and whether it may end the turn without a search."""
+        specs = [
+            tool.spec
+            for tool in self._tools.values()
+            if state["offer_calc"] or not isinstance(tool, CalcTool)
+        ]
+        may_skip = state["offer_no_search"] and not evaluating
+        if may_skip or (state["offer_no_search"] and self._tuning.stable_tool_list):
+            specs.append(NO_SEARCH_SPEC)
+        return specs, may_skip
+
+    def _asked(
+        self, response: LLMResponse, may_skip: bool
+    ) -> tuple[tuple[ToolCall, ...], str | None]:
+        """The calls to run, and the reply that ends the turn instead."""
+        if may_skip:
+            calls, reply = split_no_search(response.tool_calls)
+            return (response.tool_calls if calls is None else calls), reply
+        # Offered only to keep the tool list stable: asked for now, it means "nothing more".
+        kept = response.tool_calls
+        if self._tuning.stable_tool_list:
+            kept = tuple(call for call in kept if call.name != NO_SEARCH_NAME)
+        return kept, None
 
     async def plan(self, state: SearchState) -> SearchState:
         write = get_stream_writer()
         evaluating = any(message.role == "tool" for message in state["messages"])
         write(PlanStarted(evaluating))
-        specs = [tool.spec for tool in self._tools.values()]
-        offered = state["offer_no_search"] and not evaluating
-        if offered:
-            specs.append(NO_SEARCH_SPEC)
+        specs, may_skip = self._offered(state, evaluating)
         messages, reads = self._fitted(state, specs)
+        if evaluating:
+            found = repeats_in(messages, reads)
+            logger.info(
+                REPEATS_MESSAGE,
+                found.same_round_articles,
+                found.same_round_chars,
+                found.earlier_rounds_articles,
+                found.earlier_rounds_chars,
+            )
+        llm = (self._tuning.later_rounds_llm if evaluating else None) or self._llm
         with state["timings"].planning():
-            response = await self._llm.choose_tools(messages, specs)
+            response = await llm.choose_tools(messages, specs)
         discount = self._budget.fetched_tokens(reads) if self._budget else 0
-        calls, reply = split_no_search(response.tool_calls) if offered else (None, None)
-        calls = response.tool_calls if calls is None else calls
+        calls, reply = self._asked(response, may_skip)
         write(
             PlanFinished(
                 len(calls),
@@ -193,8 +189,7 @@ class _Nodes:
             context=ToolContext(user_texts=state["user_texts"]),
         )
         with state["timings"].acting():
-            for call in state["pending"]:
-                await done.handle(call)
+            await done.run(state["pending"])
         acted = state.copy()
         acted["messages"] = done.messages
         acted["pending"] = ()
@@ -202,6 +197,7 @@ class _Nodes:
         acted["calc_used"] = done.calcs
         acted["article_reads"] = done.article_reads
         acted["progressed"] = done.progressed
+        acted["tool_rounds"] += int(done.progressed)
         acted["searched"] = done.searched
         acted["expanded"] = done.expanded
         acted["linked"] = done.linked
@@ -210,25 +206,10 @@ class _Nodes:
         return acted
 
     async def calc_round(self, state: SearchState) -> SearchState:
-        """One call that offers only the calculators, outside the search and token budgets.
-
-        Its cost still counts: the client meters every call. It leads nowhere but the end.
-        """
-        specs = [tool.spec for tool in self._tools.values() if isinstance(tool, CalcTool)]
-        question = state["messages"][1].content
-        messages = calc_round_messages(
-            question, state["found"], specs, self._limits.chars_per_token
-        )
-        with state["timings"].planning():
-            response = await self._llm.choose_tools(messages, specs)
-        calls = tuple(c for c in response.tool_calls if self._is_calc(c))
-        calls = calls[: self._limits.max_calc_calls]
-        write = get_stream_writer()
-        write(CalcRoundFinished(len(calls), response.input_tokens, response.output_tokens))
-        with state["timings"].acting():
-            for call in calls:
-                if parsed := parse_call(self._tools, call):
-                    await run_tool(*parsed, ToolContext(user_texts=state["user_texts"]))
+        llm = self._tuning.calc_llm or self._llm
+        tolerate = self._tuning.tolerate_truncated_calc
+        step = CalcStep(llm, self._tools, self._limits, tolerate_truncated=tolerate)
+        await step.run(state)
         return state
 
     def after_plan(self, state: SearchState) -> Literal["act", "calc_round", "__end__"]:
@@ -241,6 +222,7 @@ class _Nodes:
             (searches_spent and calcs_spent and not self._can_still_read(state))
             or not state["progressed"]
             or self._out_of_tokens(state)
+            or self._out_of_rounds(state)
         )
         return self._end(state) if finished else "plan"
 
@@ -255,9 +237,17 @@ class _Nodes:
         charged = state["planner_tokens"] - state["discounted_tokens"]
         return charged >= self._limits.max_planner_tokens
 
+    def _out_of_rounds(self, state: SearchState) -> bool:
+        cap = self._tuning.max_tool_rounds
+        return cap is not None and state["tool_rounds"] >= cap
+
     def _end(self, state: SearchState) -> Literal["calc_round", "__end__"]:
         """The calculators' own round, when a limit ends the loop before any of them ran."""
-        capped = state["calls_used"] >= self._limits.max_tool_calls or self._out_of_tokens(state)
+        capped = (
+            state["calls_used"] >= self._limits.max_tool_calls
+            or self._out_of_tokens(state)
+            or self._out_of_rounds(state)
+        )
         owed = state["reserve_calc"] and self._has_calc and state["calc_used"] == 0
         return "calc_round" if owed and capped else "__end__"
 
@@ -267,8 +257,9 @@ def build_search_graph(
     tools: Mapping[str, Tool],
     limits: SearchLimits,
     references: References = NO_REFERENCES,
+    tuning: AgentTuning = NO_TUNING,
 ) -> SearchGraph:
-    nodes = _Nodes(llm, tools, limits, references)
+    nodes = _Nodes(llm, tools, limits, references, tuning)
     graph: StateGraph[SearchState, None, SearchState, SearchState] = StateGraph(SearchState)
     graph.add_node("plan", nodes.plan)
     graph.add_node("act", nodes.act)

@@ -10,6 +10,7 @@ from agent.answer import AnswerPipeline
 from app.composition.ai import build_pipeline
 from app.composition.auth import build_identity_provider
 from app.composition.guard import build_input_guard
+from app.composition.llm_steps import build_step_models
 from app.composition.retrieval import RetrievalParts, build_sparse_index
 from app.composition.storage import (
     Repositories,
@@ -100,7 +101,9 @@ def build_container(
         file_store=build_file_store(settings),
         catalog=catalog,
         collection=collection,
-        pipeline=build_pipeline(settings, llm, parts, clock),
+        pipeline=build_pipeline(
+            settings, llm, parts, clock, build_step_models(settings, llm, meter, clock)
+        ),
         meter=meter,
         repositories=repositories,
         readiness=(*repositories.probes, *vector_probes),
