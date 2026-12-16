@@ -112,6 +112,8 @@ Các verdict sau có vẻ sai hoặc đáng ngờ (do agent Claude Code của t�
 
 ## Hậu kiểm: v1 trên cùng 46 câu (v1 chạy sau v2)
 
+**v1 và v2 trên cùng 46 câu held-out không cho thấy khác biệt chất lượng đo được**: behavior_ok 45/46 so với 44/46, điểm mềm 0,864 so với 0,884, p = 1,0 theo cặp. Trên cùng cơ sở, v2 đắt hơn khoảng 60% mỗi câu và chậm hơn. Điểm thấp hơn trên tập 24 câu (0,745) chủ yếu phản ánh một bộ câu khó hơn. v1 cũng đạt nhóm D 3/3 trên tập này, nên tập này không kiểm được bản sửa của `answer-v4`.
+
 v1 được chạy sau v2 trên cùng các câu held-out và không được chỉnh trên chúng. Chạy một lần ngày 2026-12-16 (UTC 12:55 đến 13:03, ngoài giờ cao điểm) từ tag `eval-frozen-244750e`, prompt `answer-v3`, sinh `deepseek-flash`; chấm bằng cùng judge `cerebras/gpt-oss-120b` và code judge như v2. Báo cáo: [`heldout_v2-shipping-v1-posthoc-20261216T130340Z.md`](../../reports/heldout_v2-shipping-v1-posthoc-20261216T130340Z.md); từng câu: [`heldout_v2_v1_vs_v2.md`](../../posthoc/heldout_v2_v1_vs_v2.md); cách chạy: [`eval/posthoc`](../../posthoc/README.md). Runner tự sinh lại hA09 (bị cắt ở giới hạn output).
 
 | | v1 (hậu kiểm) | v2 |
@@ -127,8 +129,6 @@ v1 được chạy sau v2 trên cùng các câu held-out và không được ch�
 | lý do dừng | `enough` 24, `tool_limit` 21, `planner_error` 1 | `enough` 33, `token_budget` 11, `tool_limit` 1, `planner_error` 1 |
 | judge chấm lại | 12 lần (7 câu) | 18 lần (14 câu) |
 
-Số 5,84 ở mục v2 phía trên thiếu một lời gọi lập kế hoạch bị lỗi ở hE04; trên cùng cơ sở với v1 là 5,91.
-
 So cặp (số ít, chỉ đọc):
 
 | | cả hai | chỉ v2 | chỉ v1 | không bên nào | McNemar chính xác |
@@ -140,9 +140,9 @@ So cặp (số ít, chỉ đọc):
 
 Nhóm D từng câu (v1 / v2, điểm mềm): hD03 không đạt 0,333 / không đạt 0,500; hD04 đạt 0,750 / đạt 1,000; hD06 đạt 1,000 / đạt 1,000. Cả ba đúng hành vi ở cả hai bên.
 
-### Verdict của v1 theo tôi đọc là sai hoặc đáng ngờ
+### Verdict của v1 có vẻ sai hoặc đáng ngờ
 
-Không phải judge thứ hai, không chấm lại điểm, chỉ xem các câu không đạt (gồm nhóm D không đạt).
+Do agent Claude Code của tác giả đọc, chưa có người kiểm chứng. Không phải judge thứ hai, không chấm lại điểm, chỉ xem các câu không đạt (gồm nhóm D không đạt).
 
 | câu | nhận xét |
 |---|---|

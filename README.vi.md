@@ -141,11 +141,13 @@ v1 được chạy sau v2, trên cùng các câu held-out; v1 không được ch
 | USD sinh mỗi 1000 câu, không giảm giá cache, không tính / tính lần bị bỏ | 3,69 / 3,83 | 5,91 / 6,23 |
 | USD sinh mỗi 1000 câu, đã giảm giá cache, không tính / tính lần bị bỏ | không ghi được | 3,80 / 4,03 |
 
-Chi phí theo giá ngoài giờ cao điểm, không gồm judge. Code v1 không ghi số token trúng cache, nên không có số đã giảm giá cho v1. Số 5,84 trong bảng chi phí v2 ở trên thiếu một lời gọi lập kế hoạch bị lỗi ở hE04; trên cùng cơ sở với v1 thì là 5,91.
+Chi phí theo giá ngoài giờ cao điểm, không gồm judge. Code v1 không ghi số token trúng cache, nên không có số đã giảm giá cho v1.
 
-**Lần đo này không cho thấy khác biệt chất lượng giữa v1 và v2.** Về behavior_ok chỉ một câu khác nhau (chỉ v1 đúng: hE03), McNemar chính xác p = 1,0. Về đạt tổng thể, 6 câu chỉ v2 đạt và 7 câu chỉ v1 đạt, p = 1,0. Điểm mềm của v2 cao hơn ở 12 câu, thấp hơn ở 10, bằng ở 24, kiểm định dấu p = 0,83. Số lượng ít, nên một chênh lệch thật nhưng nhỏ sẽ không thấy được. Ở lần đo này v2 đắt hơn và chậm hơn.
+**v1 và v2 trên cùng 46 câu held-out không cho thấy khác biệt chất lượng đo được**: behavior_ok 45/46 so với 44/46, điểm mềm 0,864 so với 0,884, McNemar chính xác theo cặp p = 1,0. Trên cùng cơ sở, v2 đắt hơn khoảng 60% mỗi câu (không giảm giá cache: 3,69 so với 5,91 USD mỗi 1000 câu, hoặc 3,83 so với 6,23 nếu tính cả lần bị bỏ) và chậm hơn.
 
-Điều này cũng đổi cách đọc hai tập test ở trên. v1 không đổi được 0,864 trên các câu này so với 0,745 trên 24 câu của nó, và nhóm D 3/3 so với 0/3. Vậy phần lớn khoảng cách giữa số tổng của v1 và v2 không đến từ thay đổi hệ thống.
+Chi tiết: về behavior_ok chỉ một câu khác nhau (chỉ v1 đúng: hE03). Về đạt tổng thể, 6 câu chỉ v2 đạt và 7 câu chỉ v1 đạt (p = 1,0). Điểm mềm của v2 cao hơn ở 12 câu, thấp hơn ở 10, bằng ở 24 (kiểm định dấu p = 0,83). Số lượng ít, nên một chênh lệch thật nhưng nhỏ sẽ không thấy được.
+
+Điểm thấp hơn trên tập 24 câu (0,745) chủ yếu phản ánh một bộ câu khó hơn: v1 không đổi được 0,864 trên 46 câu này. Ở nhóm D, v1 cũng đạt 3/3 ở đây so với 0/3 ở đó, nên tập này không kiểm được việc `answer-v4` có sửa được nhóm D hay không. Vậy phần lớn khoảng cách giữa số tổng của v1 và v2 ở trên không đến từ thay đổi hệ thống.
 
 | nhóm | n | behavior_ok v1 / v2 | điểm mềm v1 / v2 |
 |---|---|---|---|
@@ -155,7 +157,7 @@ Chi phí theo giá ngoài giờ cao điểm, không gồm judge. Code v1 không 
 | D | 3 | 3 / 3 | 0,694 / 0,833 |
 | E | 12 | 11 / 10 | 0,799 / 0,931 |
 
-Nhiễu của judge lớn so với chênh lệch. Judge chấm lại 12 lần cho v1 (7 câu) và 18 lần cho v2 (14 câu). Theo tôi đọc, 7 trong 13 câu khác nhau về đạt tổng thể là do verdict sai (hA04, hA09, hE11 bất lợi cho v1; hA18, hB02, hC01, hC03 bất lợi cho v2). Điểm giữ nguyên.
+Nhiễu của judge lớn so với chênh lệch. Judge chấm lại 12 lần cho v1 (7 câu) và 18 lần cho v2 (14 câu). Trong 13 câu khác nhau về đạt tổng thể, 7 câu dựa trên verdict có vẻ sai (hA04, hA09, hE11 bất lợi cho v1; hA18, hB02, hC01, hC03 bất lợi cho v2; do agent Claude Code của tác giả đọc, chưa có người kiểm chứng). Điểm giữ nguyên.
 
 Giới hạn: model phía sau `deepseek-flash` có thể đã đổi từ ngày 09/12/2026, không kiểm được; v1 chạy sau v2, là hậu kiểm; `shipping` trên main không còn là v1 vì phiên bản prompt và prompt planner dùng chung cho mọi profile, nên v1 phải chạy từ tag ([cách chạy](eval/posthoc/README.md)).
 

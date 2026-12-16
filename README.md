@@ -141,11 +141,13 @@ The v1 run was made after v2, on the same held-out questions; v1 was not tuned o
 | generation USD per 1000, no cache discount, dropped excluded / included | 3.69 / 3.83 | 5.91 / 6.23 |
 | generation USD per 1000, with cache discount, dropped excluded / included | not recorded | 3.80 / 4.03 |
 
-Costs are off-peak and do not include the judge. The v1 code does not record cache hits, so there is no discounted figure for v1. The 5.84 in the v2 cost table above leaves out one planner call that failed in hE04; on the same basis as v1 it is 5.91.
+Costs are off-peak and do not include the judge. The v1 code does not record cache hits, so there is no discounted figure for v1.
 
-**This run shows no quality difference between v1 and v2.** On behavior_ok one question differs (only v1 right: hE03), exact McNemar p = 1.0. On full pass 6 questions pass only in v2 and 7 only in v1, p = 1.0. The soft score is higher in v2 on 12 questions, lower on 10 and equal on 24, sign test p = 0.83. The counts are small, so a small real difference would not be seen. v2 cost more and was slower here.
+**v1 vs v2 on the same 46 held-out questions shows no measurable quality difference**: behavior_ok 45/46 vs 44/46, soft score 0.864 vs 0.884, paired exact McNemar p = 1.0. v2 costs about 60% more per question on the same basis (no cache discount: 3.69 vs 5.91 USD per 1000, or 3.83 vs 6.23 with dropped attempts) and is slower.
 
-This also changes how to read the two test sets above. The unchanged v1 scores 0.864 on these questions against 0.745 on its own 24, and 3/3 on group D against 0/3. So most of the gap between the v1 and v2 headline numbers is not from the system changes.
+In detail: on behavior_ok one question differs (only v1 right: hE03). On full pass 6 questions pass only in v2 and 7 only in v1 (p = 1.0). The soft score is higher in v2 on 12 questions, lower on 10 and equal on 24 (sign test p = 0.83). The counts are small, so a small real difference would not be seen.
+
+The lower score on the 24-question split (0.745) mostly reflects a harder question set: the unchanged v1 scores 0.864 on these 46. On group D, v1 also scores 3/3 here against 0/3 there, so this set does not test whether `answer-v4` fixed group D. So most of the gap between the v1 and v2 headline numbers above is not from the system changes.
 
 | group | n | behavior_ok v1 / v2 | soft v1 / v2 |
 |---|---|---|---|
@@ -155,7 +157,7 @@ This also changes how to read the two test sets above. The unchanged v1 scores 0
 | D | 3 | 3 / 3 | 0.694 / 0.833 |
 | E | 12 | 11 / 10 | 0.799 / 0.931 |
 
-Judge noise is large next to the difference. It re-graded 12 times for v1 (7 questions) and 18 times for v2 (14 questions). In my reading, 7 of the 13 questions where full pass differs rest on a wrong verdict (hA04, hA09, hE11 against v1; hA18, hB02, hC01, hC03 against v2). Scores are unchanged.
+Judge noise is large next to the difference. It re-graded 12 times for v1 (7 questions) and 18 times for v2 (14 questions). Of the 13 questions where full pass differs, 7 rest on a verdict that looks wrong (hA04, hA09, hE11 against v1; hA18, hB02, hC01, hC03 against v2; read by the author's Claude Code agent, not human-verified). Scores are unchanged.
 
 Limits: the model behind `deepseek-flash` may have changed since 2026-12-09, which cannot be checked; v1 was run after v2, post-hoc; `shipping` on main is no longer v1 because the prompt version and the planner prompt are shared by all profiles, so v1 had to run from the tag ([how](eval/posthoc/README.md)).
 
