@@ -993,3 +993,13 @@ Chấm lại từ hai file answers, không sinh lại. Judge phụ là một mod
 - Chất lượng: không đổi trong phạm vi đo được.
 
 **Quyết định.** Mọi cờ giữ mặc định tắt, không bật ở profile nào hay ở demo. Giữ log thời gian và token trong eval runner. Muốn thử lại thì phải chặn luôn phần ngân sách dôi ra (ngân sách token hoặc số lần tìm) và đặt tiêu chí mới trước khi đo.
+
+## Cờ `planner_architecture=plan_once`: không đạt, giữ tắt (17/12/2026)
+
+**Phạm vi số liệu.** Tập dev 44 câu đã đóng băng (`eval/golden/DEV_FROZEN.md`; 11 câu mới q401–q411 đã duyệt), profile `shipping_v2`, sinh `deepseek-flash`, judge `cerebras/gpt-oss-120b`. Một lượt mỗi nhánh, judge chỉ A và C1. Báo cáo thô và số liệu đầy đủ: `eval/reports/dev-planner-arch-summary.md`.
+
+**Kết quả.** Cổng tìm kiếm qua (độ phủ 0,961 so với 0,952). Trên 44 câu, C1 giảm TTFT p50 1,92 s và p95 5,3 s so với A; trung vị hiệu theo cặp là 1,03 s. Chi phí/1000 câu bằng 0,81 lần A. Chất lượng không đổi (behavior_ok 42/44 cả hai; điểm mềm 0,904 so với 0,926 là trong ngưỡng 0,03 vì nhiễu một lượt). Tiêu chí mục 6 trượt ở p50 (cần 2,0 s) và ở số lời gọi planner.
+
+**Lỗi tìm thấy sau khi đo.** Vòng calc dự phòng chạy sau lượt planner thứ hai, nên có câu dùng 3 lời gọi planner (trần 2). Đã sửa; nhánh A và R không đổi. C1 và C2 phải đo lại trên bản đã sửa trước khi kết luận lần cuối.
+
+**Quyết định.** Không bật `plan_once` ở profile nào. Cờ giữ mặc định tắt. R (cờ `planner_round_cap_2` có sẵn) nhanh hơn A ở p50 1,2 s và p95 6,6 s, rẻ hơn, và cũng có vòng calc sau trần 2; đây là một ứng viên riêng nếu muốn thử tiếp.
