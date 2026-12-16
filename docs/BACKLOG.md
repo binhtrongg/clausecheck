@@ -196,7 +196,7 @@ Chưa chốt làm hay bỏ. Nền là `S3FileStore` sau cờ `CLAUSECHECK_FILE_S
 
 ## L. Điều 122 bị cắt trong kho Qdrant (phát hiện 17/12/2026)
 
-- Văn bản đã phân tích (`data/laws/parsed/articles.jsonl`) có Điều 122 khoản 1 chỉ là câu dẫn "Việc xử lý kỷ luật lao động được quy định như sau:", các điểm không đi kèm. Khoản 4 và khoản 5 còn đủ chữ.
+- Văn bản đã phân tích (`data/laws/parsed/articles.jsonl`) đủ: khoản 1 có điểm a đến d, khoản 4 có điểm a đến d. Vì vậy lỗi nằm ở bước nạp hoặc chia đoạn vào Qdrant, không nằm ở file nguồn.
 - Kho Qdrant (`apps/api` nạp từ cùng file) cần kiểm: xem Điều 122 có đủ mọi khoản và điểm khi nạp không. Nếu thiếu, các câu hỏi về kỷ luật (ví dụ thời hạn xử lý, trình tự) sẽ mất căn cứ.
 - Việc cần làm: so `chunks.jsonl` và điểm truy hồi với văn bản gốc; sửa nguyên nhân nạp dữ liệu, rồi thêm test chống mất nội dung cho bước chia đoạn.
 - **Không sửa trong nhánh `feat/planner-plan-once`.** Nhãn q402 và q410 không dựa vào Điều 122 nên không ảnh hưởng tập dev đóng băng.
