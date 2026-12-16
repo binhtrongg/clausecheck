@@ -115,14 +115,14 @@ Chi phí sinh, không gồm judge:
 |---|---|---|
 | v2, đã giảm giá cache, không tính lần bị bỏ | 3,80 | khoảng 7,6 |
 | v2, đã giảm giá cache, tính cả lần bị bỏ | 4,03 | khoảng 8,1 |
-| v2, không giảm giá cache, không tính lần bị bỏ | 5,84 | chưa tính |
+| v2, không giảm giá cache, không tính lần bị bỏ | 5,91 | chưa tính |
 | v1, không giảm giá cache (cận trên) | 3,60 | chưa tính |
 
-Không so sánh 3,60 với 3,80 như hai số cùng cơ sở. Trên cùng cơ sở không giảm giá, v1 là 3,60 còn v2 là 5,84, trên hai bộ câu hỏi khác nhau.
+Không so sánh 3,60 với 3,80 như hai số cùng cơ sở. Trên cùng cơ sở không giảm giá, v1 là 3,60 còn v2 là 5,91, trên hai bộ câu hỏi khác nhau.
 
-Judge. Judge phải chép nguyên văn một đoạn trong câu trả lời làm bằng chứng cho mỗi ý. Khi đoạn chép không có trong câu trả lời, câu đó được chấm lại: v2 có 18 lần chấm lại, v1 có 2 lần trên 24 câu. Ý vẫn không có bằng chứng nguyên văn sau hai lần chấm lại bị tính là thiếu. Theo tôi đọc thì một số verdict sai: hA18, hB02, hE02, hC01, hC03 và hC04 chấm thiếu điều mà câu trả lời có nói, còn hE03 và hE04 có thể tranh cãi. Điểm giữ nguyên. Chi tiết ở [TEST_FROZEN](eval/golden/heldout_v2/TEST_FROZEN.md).
+Judge. Judge phải chép nguyên văn một đoạn trong câu trả lời làm bằng chứng cho mỗi ý. Khi đoạn chép không có trong câu trả lời, câu đó được chấm lại: v2 có 18 lần chấm lại, v1 có 2 lần trên 24 câu. Ý vẫn không có bằng chứng nguyên văn sau hai lần chấm lại bị tính là thiếu. Một số verdict có vẻ sai (do agent Claude Code của tác giả đọc, chưa có người kiểm chứng): hA18, hB02, hE02, hC01, hC03 và hC04 chấm thiếu điều mà câu trả lời có nói, còn hE03 và hE04 có thể tranh cãi. Điểm giữ nguyên. Chi tiết ở [TEST_FROZEN](eval/golden/heldout_v2/TEST_FROZEN.md).
 
-Không so sánh trực tiếp được v1 với v2. Câu hỏi khác nhau, profile và prompt khác nhau, và đầu vào của judge đã đổi giữa hai lần chạy (PR #94 thêm dòng "Amended by" vào các điều luật đưa cho judge), nên hai lần không được chấm giống hệt nhau. Riêng việc nhóm D đi từ 0/3 lên 3/3 không phải là phép đo trước/sau của một bản sửa.
+Không so sánh trực tiếp được v1 với v2. Câu hỏi khác nhau, profile và prompt khác nhau, và đầu vào của judge đã đổi giữa hai lần chạy (PR #94 thêm dòng "Amended by" vào các điều luật đưa cho judge), nên hai lần không được chấm giống hệt nhau. Riêng việc nhóm D đi từ 0/3 lên 3/3 không được đọc là `answer-v4` đã sửa được nó. Ba câu nhóm D mới không tái hiện kết quả 0/3, và tập này không kiểm được bản sửa. Bằng chứng duy nhất cho bản sửa nằm trên dev: behavior_ok 7/7 ở nhóm D (n=7, chỉnh sau khi đã xem dev, [báo cáo](eval/reports/dev-shipping-v2-amended-by-20261215T171930Z.md)).
 
 Sáu câu nháp có độ tin cậy thấp bị loại trước khi đóng băng và không nằm trong các số trên: hA15, hA16, hD02, hD05, hD07, hD08. Bốn trong số đó thuộc nhóm D.
 

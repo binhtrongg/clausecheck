@@ -115,14 +115,14 @@ Cost of generation, judge not included:
 |---|---|---|
 | v2, with the cache discount, dropped attempts excluded | 3.80 | about 7.6 |
 | v2, with the cache discount, dropped attempts included | 4.03 | about 8.1 |
-| v2, no cache discount, dropped attempts excluded | 5.84 | not computed |
+| v2, no cache discount, dropped attempts excluded | 5.91 | not computed |
 | v1, no cache discount (an upper bound) | 3.60 | not computed |
 
-3.60 and 3.80 are not a like-for-like comparison. On the same no-discount basis it is 3.60 for v1 against 5.84 for v2, on different question sets.
+3.60 and 3.80 are not a like-for-like comparison. On the same no-discount basis it is 3.60 for v1 against 5.91 for v2, on different question sets.
 
-Judge. It must quote the answer word for word as evidence for a point. When a quote was not found in the answer it re-graded the question: 18 re-grades in v2, against 2 over the 24 questions of v1. A point still without a verbatim quote after two re-grades counts as missing. In my reading some verdicts are wrong: hA18, hB02, hE02, hC01, hC03 and hC04 mark as missing something the answer does say, and hE03 and hE04 are debatable. The scores are not changed. Details are in [TEST_FROZEN](eval/golden/heldout_v2/TEST_FROZEN.md) (in Vietnamese).
+Judge. It must quote the answer word for word as evidence for a point. When a quote was not found in the answer it re-graded the question: 18 re-grades in v2, against 2 over the 24 questions of v1. A point still without a verbatim quote after two re-grades counts as missing. Some verdicts look wrong (read by the author's Claude Code agent, not human-verified): hA18, hB02, hE02, hC01, hC03 and hC04 mark as missing something the answer does say, and hE03 and hE04 are debatable. The scores are not changed. Details are in [TEST_FROZEN](eval/golden/heldout_v2/TEST_FROZEN.md) (in Vietnamese).
 
-v1 and v2 are not directly comparable. The questions differ, the profile and prompt differ, and the judge input changed between the two runs (PR #94 adds the "Amended by" line to the articles the judge is shown), so they are not judged identically. In particular, group D going from 0/3 to 3/3 is not a before/after measurement of a fix.
+v1 and v2 are not directly comparable. The questions differ, the profile and prompt differ, and the judge input changed between the two runs (PR #94 adds the "Amended by" line to the articles the judge is shown), so they are not judged identically. In particular, do not read group D going from 0/3 to 3/3 as `answer-v4` having fixed it. The 0/3 was not reproduced by the 3 new group D questions, and this set does not test the fix. The only evidence for the fix is on dev: behavior_ok 7/7 on group D (n=7, tuned after seeing dev, [report](eval/reports/dev-shipping-v2-amended-by-20261215T171930Z.md)).
 
 Six drafted questions with low confidence were left out before the freeze and are not in the numbers: hA15, hA16, hD02, hD05, hD07, hD08. Four of them are group D.
 

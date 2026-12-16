@@ -85,9 +85,13 @@ Chạy ngày 2026-12-16 (UTC 11:47 đến 12:01, ngoài giờ cao điểm), git 
 - Kiểm tra số liệu nhóm B bằng code: 7/7 khớp; cờ tiền ở câu clarify: 0/3.
 - Chi phí cả lần chạy: sinh 0,1854 USD (theo sổ phiên, gồm cả lần bị bỏ), chấm 0,1535 USD.
 - Chi phí sinh mỗi 1000 câu, không gồm judge: 3,80 USD (ngoài giờ cao điểm, đã giảm giá cache, không tính lần bị bỏ); 4,03 nếu tính cả; giờ cao điểm khoảng 7,6 đến 8,1.
-- 3,60 của v1 là phần sinh, ngoài giờ cao điểm, không giảm giá cache (cận trên). Trên cùng cơ sở không giảm giá, v2 là 5,84. Không so 3,60 với 3,80 như hai số cùng cơ sở.
+- 3,60 của v1 là phần sinh, ngoài giờ cao điểm, không giảm giá cache (cận trên). Trên cùng cơ sở không giảm giá, v2 là 5,91. Không so 3,60 với 3,80 như hai số cùng cơ sở.
 - Đầu vào judge khác lần chạy v1 (PR #94: thêm dòng "Amended by" trong cited_articles), nên v1 và v2 không được chấm giống hệt nhau. Số v1 (điểm mềm 0,745, behavior_ok 21/24, nhóm D 0/3) giữ nguyên.
 - Câu bị loại trước khi đóng băng vì độ tin cậy thấp (6): hA15, hA16, hD02, hD05, hD07, hD08.
+
+### Nhóm D và `answer-v4`
+
+Ba câu nhóm D mới không tái hiện kết quả 0/3 của tập 24 câu, và tập này không kiểm được bản sửa của `answer-v4`. Bằng chứng duy nhất cho bản sửa nằm trên dev: behavior_ok 7/7 ở nhóm D (n=7, chỉnh sau khi đã xem dev, [báo cáo](../../reports/dev-shipping-v2-amended-by-20261215T171930Z.md)).
 
 ### Thử lại
 
@@ -97,7 +101,7 @@ Runner tự sinh lại hE06 (`ReadTimeout`) và hE10 (bị cắt ở trần 4000
 
 Judge chấm lại 18 lần (14 câu) vì đoạn bằng chứng không có nguyên văn trong câu trả lời; v1 chấm lại 2 lần trên 24 câu. Ý vẫn không có bằng chứng nguyên văn sau hai lần chấm lại bị tính là thiếu.
 
-Các verdict sau theo tôi đọc là sai hoặc đáng ngờ. Đây không phải judge thứ hai, không chấm lại điểm, và chỉ xem các câu không đạt cùng nhóm D, nên không nói gì về verdict đạt bị chấm rộng.
+Các verdict sau có vẻ sai hoặc đáng ngờ (do agent Claude Code của tác giả đọc, chưa có người kiểm chứng). Đây không phải judge thứ hai, không chấm lại điểm, và chỉ xem các câu không đạt cùng nhóm D, nên không nói gì về verdict đạt bị chấm rộng.
 
 | câu | nhận xét |
 |---|---|
