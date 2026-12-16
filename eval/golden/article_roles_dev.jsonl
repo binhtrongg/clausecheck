@@ -60,3 +60,28 @@
 {"question_id": "q219", "article": 154, "role": "core", "reason": "Khoản 8a bổ sung bởi Luật 71/2025/QH15, hiệu lực 01/01/2026.", "reviewed": true}
 {"question_id": "q220", "article": 61, "role": "core", "reason": "Khoản 3 sửa đổi bởi Luật 124/2025/QH15, hiệu lực 01/01/2026.", "reviewed": true}
 {"question_id": "q221", "article": 59, "role": "core", "reason": "Khoản 2 điểm a sửa đổi bởi Luật 124/2025/QH15, hiệu lực 01/01/2026.", "reviewed": true}
+{"question_id": "q401", "article": 37, "role": "core", "reason": "Cấm đơn phương chấm dứt với lao động nữ mang thai (khoản 3).", "reviewed": false}
+{"question_id": "q401", "article": 137, "role": "core", "reason": "Cấm sa thải hoặc đơn phương chấm dứt vì mang thai (khoản 3).", "reviewed": false}
+{"question_id": "q401", "article": 48, "role": "supporting", "reason": "Thời hạn thanh toán 14 ngày làm việc sau khi chấm dứt.", "reviewed": false}
+{"question_id": "q401", "article": 41, "role": "supporting", "reason": "Hậu quả khi chấm dứt trái luật: nhận lại hoặc trả thêm ít nhất 02 tháng lương.", "reviewed": false}
+{"question_id": "q402", "article": 39, "role": "core", "reason": "Định nghĩa chấm dứt trái pháp luật.", "reviewed": false}
+{"question_id": "q402", "article": 41, "role": "core", "reason": "Quyền của người lao động khi bị chấm dứt trái luật.", "reviewed": false}
+{"question_id": "q402", "article": 188, "role": "supporting", "reason": "Bắt buộc hòa giải trước khi kiện.", "reviewed": false}
+{"question_id": "q402", "article": 190, "role": "supporting", "reason": "Thời hiệu yêu cầu hòa giải, trọng tài và Tòa án.", "reviewed": false}
+{"question_id": "q403", "article": 48, "role": "supporting", "reason": "Thời hạn 14 ngày làm việc để thanh toán khi chấm dứt.", "reviewed": false}
+{"question_id": "q403", "article": 98, "role": "core", "reason": "Phụ cấp làm việc và làm thêm giờ ban đêm.", "reviewed": false}
+{"question_id": "q403", "article": 113, "role": "core", "reason": "Thanh toán lương cho ngày phép chưa nghỉ khi thôi việc (khoản 3).", "reviewed": false}
+{"question_id": "q404", "article": 25, "role": "core", "reason": "Thời hạn thử việc tối đa theo nhóm công việc.", "reviewed": false}
+{"question_id": "q404", "article": 26, "role": "core", "reason": "Lương thử việc ít nhất 85%.", "reviewed": false}
+{"question_id": "q405", "article": 37, "role": "core", "reason": "Cấm đơn phương chấm dứt khi đang điều trị bệnh (khoản 1).", "reviewed": false}
+{"question_id": "q405", "article": 39, "role": "supporting", "reason": "Chấm dứt trái pháp luật.", "reviewed": false}
+{"question_id": "q405", "article": 41, "role": "supporting", "reason": "Trợ cấp thôi việc khi người lao động không muốn tiếp tục (khoản 2).", "reviewed": false}
+{"question_id": "q405", "article": 46, "role": "core", "reason": "Công thức trợ cấp thôi việc.", "reviewed": false}
+{"question_id": "q406", "article": 49, "role": "core", "reason": "Căn cứ vô hiệu toàn bộ: công việc bị pháp luật cấm (khoản 1 điểm c).", "reviewed": false}
+{"question_id": "q406", "article": 51, "role": "supporting", "reason": "Giải quyết quyền lợi khi vô hiệu toàn bộ.", "reviewed": false}
+{"question_id": "q407", "article": 98, "role": "core", "reason": "Mức trả làm thêm giờ ngày lễ 300% (khoản 1 điểm c).", "reviewed": false}
+{"question_id": "q408", "article": 46, "role": "core", "reason": "Công thức trợ cấp thôi việc, trừ thời gian bảo hiểm thất nghiệp.", "reviewed": false}
+{"question_id": "q408", "article": 48, "role": "supporting", "reason": "Thời hạn thanh toán 14 ngày làm việc.", "reviewed": false}
+{"question_id": "q409", "article": 25, "role": "core", "reason": "Thời hạn thử việc tối đa cho công việc khác (khoản 4).", "reviewed": false}
+{"question_id": "q410", "article": 115, "role": "core", "reason": "Nghỉ việc riêng khi ông nội chết (khoản 2).", "reviewed": false}
+{"question_id": "q411", "article": 62, "role": "core", "reason": "Yêu cầu hợp đồng đào tạo nghề riêng và nội dung chủ yếu.", "reviewed": false}

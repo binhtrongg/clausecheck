@@ -9,10 +9,16 @@ from eval.golden.calc.overtime import (
     HOLIDAY_RATE,
     WEEKDAY_RATE,
     daytime_overtime_pay,
+    q407,
     remaining_monthly_hours,
 )
 from eval.golden.calc.probation import minimum_probation_salary
-from eval.golden.calc.severance import countable_years, job_loss_allowance, severance_pay
+from eval.golden.calc.severance import (
+    countable_years,
+    job_loss_allowance,
+    q408,
+    severance_pay,
+)
 
 
 def test_severance_subtracts_unemployment_insured_years() -> None:
@@ -68,3 +74,8 @@ def test_reinstatement_payment_is_back_pay_plus_two_months() -> None:
 
 def test_holiday_overtime_for_a_daily_wage_is_three_times_the_hourly_rate() -> None:
     assert daytime_overtime_pay(400_000, 1, 8, 6, HOLIDAY_RATE) == 900_000
+
+
+def test_golden_q407_and_q408_match_the_labelled_answers() -> None:
+    assert q407() == 1_200_000
+    assert q408() == 30_000_000
