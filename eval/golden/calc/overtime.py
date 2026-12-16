@@ -37,6 +37,11 @@ def q210() -> int:
     return MONTHLY_CAP_HOURS
 
 
+def q407() -> int:
+    # Hourly-paid worker: 300% of the hourly wage for each holiday overtime hour (98(1)(c)).
+    return int(Decimal(100_000) * 4 * HOLIDAY_RATE)
+
+
 def hb03() -> int:
     # A daily wage of 400,000 over 8 hours: one "month" of one day.
     return daytime_overtime_pay(400_000, 1, 8, 6, HOLIDAY_RATE)

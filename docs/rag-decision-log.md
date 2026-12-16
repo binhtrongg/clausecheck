@@ -993,3 +993,44 @@ Chấm lại từ hai file answers, không sinh lại. Judge phụ là một mod
 - Chất lượng: không đổi trong phạm vi đo được.
 
 **Quyết định.** Mọi cờ giữ mặc định tắt, không bật ở profile nào hay ở demo. Giữ log thời gian và token trong eval runner. Muốn thử lại thì phải chặn luôn phần ngân sách dôi ra (ngân sách token hoặc số lần tìm) và đặt tiêu chí mới trước khi đo.
+
+## Cờ `planner_architecture=plan_once`: không đạt, giữ tắt (17/12/2026)
+
+**Tag mã đã đo:** `plan-once-measured-20261217` (trỏ tới commit ghi nhật ký này trên `feat/planner-plan-once`). Mã `plan_once` (`agent/plan_once.py` và các sửa ở graph, agentic, tuning, search_state, composition) **không merge vào `main`**; muốn xem lại thì checkout tag. Runner `planner_arch_*` cũng chỉ có trên tag, vì nó đọc cờ `planner_architecture`.
+
+**Phạm vi số liệu.** Tập dev 44 câu đóng băng (`eval/golden/DEV_FROZEN.md`; 11 câu q401–q411 đã duyệt), profile `shipping_v2`, sinh `deepseek-flash`, judge `cerebras/gpt-oss-120b`, embedder `@cf/baai/bge-m3`, rerank none. Một lượt mỗi nhánh. A và R đo đêm 16/12 (commit `e58f65e`); C1 và C2 đo đêm 17/12 trên `c64bebd` (lỗi vòng calc đã sửa). Judge chỉ chấm A và C1. Chi tiết: `eval/reports/dev-planner-arch-summary.md`.
+
+**Ngưỡng viết trước (mục 6 của báo cáo bước 1, không đổi):**
+1. p50 của C1 và C2 thấp hơn A ≥ 2,0 s.
+1b. Trung vị hiệu theo cặp (A trừ trung bình C) ≥ 2,0 s.
+2. p95 của C không cao hơn A quá 0,6 s.
+3. behavior_ok không thấp hơn A; điểm mềm ≥ A − 0,03; không có vi phạm mới.
+4. Chi phí/1000 câu ≤ 1,1 × A.
+5. Không câu nào quá 2 lời gọi planner.
+
+**Kết quả:**
+
+| nhánh | p50 (s) | p95 (s) | lời gọi planner tối đa | chi phí/1000 (USD) | độ phủ điều bắt buộc | behavior_ok | điểm mềm |
+|---|---|---|---|---|---|---|---|
+| A | 9,53 | 21,13 | 5 | 3,686 | 0,978 | 42/44 | 0,926 |
+| C1 | 7,80 | 14,75 | 2 | 2,931 | 0,939 | 41/44 | 0,880 |
+| C2 | 7,27 | 14,11 | 2 | 2,758 | 0,930 | không chấm | không chấm |
+| R | 8,34 | 14,57 | 3 | 2,833 | 0,908 | chưa chấm | — |
+
+Cổng tìm kiếm (chạy đêm 16/12, trước khi sửa lỗi; không chạy lại): độ phủ A 0,961, C1 0,952, tụt 0,009 < 0,05, qua.
+
+**Trượt tiêu chí nào:**
+- 1: C1 trượt 1,73 s (sát ngưỡng, cách 0,27 s); C2 đạt 2,26 s.
+- 1b: trượt rõ, 1,35 s.
+- 3: trượt. behavior_ok C1 41/44 so với A 42/44; điểm mềm C1 0,880 so với ngưỡng 0,896 (cách 0,016).
+- Đạt: 2, 4, 5.
+
+**Đánh đổi:** so với A, C1 giảm chi phí 20% và C2 giảm 25%; TTFT p50 giảm 1,7 s (C1) đến 2,3 s (C2). Đổi lại, chất lượng trên judge kém hơn A ở tiêu chí 3.
+
+**Về q402.** Trong lượt đo đầu (chưa sửa lỗi), C1 có cùng 1 vi phạm ở q402 nhưng vẫn behavior_ok. Trong lượt đo lại, judge đánh behavior_ok sai ở q402 (nói có thể kiện thẳng không cần hòa giải). Đây có thể là nhiễu của judge, vì chỉ có một lượt chấm và judge không chạy lại. Tôi không dựa vào q402 để kết luận; tiêu chí 3 chỉ trượt ở đúng câu này và điểm mềm.
+
+**Lỗi tìm thấy sau khi đo lượt đầu.** Vòng calc dự phòng chạy sau lượt planner thứ hai, nên có câu dùng 3 lời gọi (trần 2). Đã sửa ở `c64bebd`, có test hồi quy. A và R không đổi. Sau khi sửa, tiêu chí 5 đạt.
+
+**Quyết định: giữ nguyên, không bật `plan_once`** ở mọi profile. Kết quả không chứng minh được rằng đánh đổi chất lượng đáng với mức nhanh hơn. Không đổi ngưỡng để cho đạt. Không chạy held-out v2.
+
+**Ứng viên còn lại.** R (cờ `planner_round_cap_2` có sẵn) cho p50 nhanh hơn A 1,2 s và p95 nhanh hơn 6,6 s, rẻ hơn; nhưng R chỉ đo một lượt, cũng không đạt tiêu chí 1 và 1b, và chưa có chấm judge. Các hướng còn lại được ghi trong `docs/BACKLOG.md`, mục M.
