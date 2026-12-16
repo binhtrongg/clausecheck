@@ -129,6 +129,29 @@ dc start api
 
 Thử khôi phục vào một máy khác định kỳ; một bản backup chưa từng được khôi phục thì chưa chắc dùng được.
 
+### Máy Windows (Docker Desktop)
+
+Script ở `deploy/ops`, không chứa bí mật. Không chuyển hướng file dump qua PowerShell (hỏng dữ liệu nhị phân); script tạo dump trong container rồi `docker cp`.
+
+| File | Việc |
+|---|---|
+| `backup-postgres.ps1` | `pg_dump -Fc`, kiểm bằng `pg_restore -l`, lưu `daily-<yyyyMMdd-HHmm>.dump` ở `%USERPROFILE%\ops\backups` |
+| `register-backup-task.ps1` | đăng ký tác vụ `ClauseCheck Backup` chạy hằng ngày (mặc định 12:00 giờ máy) |
+| `test-restore.ps1` | khôi phục một bản vào Postgres tạm không có mạng, in phiên bản schema và số dòng |
+
+```powershell
+powershell -ExecutionPolicy Bypass -File deploy\ops\register-backup-task.ps1
+Start-ScheduledTask -TaskName 'ClauseCheck Backup'      # chạy thử ngay
+powershell -ExecutionPolicy Bypass -File deploy\ops\test-restore.ps1 -Dump <đường-dẫn-bản-dump>
+```
+
+- **Giữ 3 bản `daily-*`, và không bản nào quá 3 ngày.** Trang `/data-policy` hứa như vậy, nên bản quá hạn bị xóa cả khi lần dump hôm đó lỗi: lỗi liên tiếp 3 ngày thì không còn bản nào. Đổi số này thì sửa trang đó.
+- **`pre-*.dump`** (tạo tay trước khi deploy) script không bao giờ xóa. Chúng cũng chứa hội thoại; trang `/data-policy` nói rõ là chưa có thời hạn xóa.
+- **Lỗi không tự báo cho ai.** Xem `%USERPROFILE%\ops\backup.log`; khi lần gần nhất lỗi có file `ops\backup.FAILED`, và `Get-ScheduledTaskInfo 'ClauseCheck Backup'` cho mã lỗi khác 0.
+- Tác vụ chạy trong phiên của người đang đăng nhập (Docker Desktop cần vậy). Lỡ giờ thì chạy bù.
+- Bản sao nằm cùng ổ đĩa với Postgres: không cứu được khi hỏng ổ hay mất máy.
+- Khôi phục một bản cũ làm sống lại hội thoại đã xóa sau thời điểm dump.
+
 ## 6. Migration và rollback
 
 `alembic upgrade head` chạy mỗi lần API khởi động. Mọi migration (`apps/api/migrations/versions/`) đều có `downgrade`.
