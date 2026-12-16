@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from eval.runners.planner_arch_ab import _peak
+from eval.runners.planner_arch_ab import _alternate, _peak
 from eval.runners.planner_arch_arms import ARMS, Arm, arm_settings, trio_order
 from eval.runners.planner_arch_gate import MAX_COVERAGE_DROP, coverage, gate_stops
 from eval.runners.planner_arch_report import ArmMetrics, criteria
@@ -82,3 +82,9 @@ def test_the_peak_check_reads_vietnam_time_as_double_price_from_eight() -> None:
     assert not _peak(settings, datetime(2026, 12, 17, 7, 59, tzinfo=VIETNAM))
     assert _peak(settings, datetime(2026, 12, 17, 8, 0, tzinfo=VIETNAM))
     assert not _peak(settings, datetime(2026, 12, 17, 11, 0, tzinfo=VIETNAM))
+
+
+def test_two_arms_swap_their_order_from_one_question_to_the_next() -> None:
+    assert _alternate(("C1", "C2"), 0) == ("C1", "C2")
+    assert _alternate(("C1", "C2"), 1) == ("C2", "C1")
+    assert _alternate(("C1", "C2"), 2) == ("C1", "C2")

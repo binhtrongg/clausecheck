@@ -45,6 +45,7 @@ logger = logging.getLogger("eval.planner_arch")
 # and three arms, plus the gate and the control). The balance is checked against it before any run.
 ESTIMATE_USD = 0.7
 DEFAULT_SESSION_CAP_USD = 4.15
+C_ARMS: tuple[Arm, ...] = ("C1", "C2")
 
 
 def _peak(settings: Settings, now: datetime) -> bool:
@@ -126,7 +127,7 @@ async def _pass(
     for index, question in enumerate(questions):
         if _peak(settings, container.clock.now()):
             return results, "peak hours: stopped before this question"
-        order = trio_order(index) if arms == TRIO else tuple(arms)
+        order = trio_order(index) if arms == TRIO else _alternate(arms, index)
         try:
             found = await _ask(container, runs, question, order)
         except BudgetExceededError as exc:
@@ -141,7 +142,12 @@ async def _pass(
     return results, None
 
 
-async def run(settings: Settings, max_usd: float) -> list[Path]:
+def _alternate(arms: Sequence[Arm], index: int) -> tuple[Arm, ...]:
+    # Two arms swap their order from one question to the next, so neither always goes first.
+    return tuple(arms) if index % 2 == 0 else tuple(reversed(arms))
+
+
+async def _prepare(settings: Settings, max_usd: float) -> tuple[Container, str]:
     caps = Caps(max_usd, settings.max_session_usd, settings.max_daily_neurons)
     container = build_container(settings, caps)
     _ready(settings, container)
@@ -152,7 +158,19 @@ async def run(settings: Settings, max_usd: float) -> list[Path]:
         collection=container.collection,
         law_id=settings.law_id,
     )
-    stamp = f"{container.clock.now():%Y%m%dT%H%M%SZ}"
+    return container, f"{container.clock.now():%Y%m%dT%H%M%SZ}"
+
+
+async def run_c_only(settings: Settings, max_usd: float) -> list[Path]:
+    """C1 and C2 again on the current commit: no gate, no A, no control (the old numbers stand)."""
+    container, stamp = await _prepare(settings, max_usd)
+    questions = dev_questions(set())
+    found, stop = await _pass(container, settings, questions, C_ARMS, stamp)
+    return [_save(container, settings, arm, found[arm], stop) for arm in C_ARMS]
+
+
+async def run(settings: Settings, max_usd: float) -> list[Path]:
+    container, stamp = await _prepare(settings, max_usd)
     questions = dev_questions(set())
     if not await _gate(container, settings, questions, stamp):
         logger.info("gate failed: no answer was generated")
@@ -183,6 +201,9 @@ def main() -> None:
     parser.add_argument("--max-usd", type=float, help="cap of this invocation, with --run")
     parser.add_argument("--estimate-usd", type=float, default=ESTIMATE_USD)
     parser.add_argument("--balance-usd", type=float, required=True, help="DeepSeek balance now")
+    parser.add_argument(
+        "--c-only", action="store_true", help="only C1 and C2 again: no gate, no A, no control"
+    )
     parser.add_argument("--session-cap-usd", type=float, default=DEFAULT_SESSION_CAP_USD)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -195,7 +216,7 @@ def main() -> None:
         "questions: %d; arms: %s; ledger spent %.4f USD; estimate %.2f USD; balance %.2f USD; "
         "session cap %.2f USD",
         len(dev_questions(set())),
-        ", ".join(ARMS),
+        ", ".join(C_ARMS if args.c_only else ARMS),
         spent,
         args.estimate_usd,
         args.balance_usd,
@@ -210,7 +231,8 @@ def main() -> None:
         return
     if args.max_usd is None:
         raise SystemExit("--run needs --max-usd")
-    for path in asyncio.run(run(settings, args.max_usd)):
+    runner = run_c_only if args.c_only else run
+    for path in asyncio.run(runner(settings, args.max_usd)):
         logger.info("saved %s", path.name)
 
 
