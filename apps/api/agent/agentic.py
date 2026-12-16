@@ -230,6 +230,7 @@ class AgenticSearch:
             user_texts=user_texts,
             timings=run.timings,
             first_round_searches=0,
+            planning_calls=0,
             first_round_articles=0,
             has_attachment=attachment,
         )

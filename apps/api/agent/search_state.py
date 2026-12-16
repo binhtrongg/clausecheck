@@ -53,6 +53,8 @@ class SearchState(TypedDict):
     reserve_calc: bool
     # plan_once: what the first round did, and whether the question came with a file.
     first_round_searches: int
+    # Planning calls made so far, the ones that chose nothing included.
+    planning_calls: int
     first_round_articles: int
     has_attachment: bool
     found: tuple[RetrievedArticle, ...]

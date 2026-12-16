@@ -149,6 +149,7 @@ class _Nodes:
         planned["progressed"] = True
         planned["planner_tokens"] += response.input_tokens + response.output_tokens
         planned["reads"] = reads
+        planned["planning_calls"] = state["planning_calls"] + 1
         planned["discounted_tokens"] += discount
         return planned
 
@@ -259,6 +260,9 @@ class _Nodes:
 
     def _end(self, state: SearchState) -> Literal["calc_round", "__end__"]:
         """The calculators' own round, when a limit ends the loop before any of them ran."""
+        # With plan_once the two planning calls are the whole budget, a calculator round too.
+        if self._plan_once and state["planning_calls"] >= PLAN_ONCE_ROUNDS:
+            return "__end__"
         capped = (
             state["calls_used"] >= self._limits.max_tool_calls
             or self._out_of_tokens(state)

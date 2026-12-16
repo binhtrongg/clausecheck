@@ -12,7 +12,7 @@ from agent.plan_once import (
 from app.agent_tuning_config import AgentTuningSettings
 from app.composition.ai import _check_agent_flags
 from app.config import Settings
-from tests.slice.tuning_scenarios import ANSWER, SCENARIOS, capture, search
+from tests.slice.tuning_scenarios import ANSWER, MONEY, SCENARIOS, capture, search
 
 ONE_ROUND_QUESTION = "Tôi được nghỉ phép năm mấy ngày?"
 PLAN_ONCE: dict[str, object] = {"planner_architecture": "plan_once"}
@@ -101,3 +101,16 @@ async def test_a_planner_that_keeps_asking_gets_at_most_two_rounds(
     monkeypatch.setitem(SCENARIOS, "po_keeps", (ONE_ROUND_QUESTION, {}, replies))
     record = await capture("po_keeps", PLAN_ONCE)
     assert record["planner_calls"] <= 2
+
+
+async def test_the_calculator_round_never_adds_a_third_planning_call(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Two planning rounds are the whole budget with plan_once; the calculators' fallback round
+    # is a planning call too, so it must not run after a second round.
+    first = (search(1, "nghỉ hằng năm"), search(2, "phép năm"), search(3, "ngày nghỉ"))
+    replies: list[Reply] = [first, (search(4, "tiền lương ngày nghỉ"),), ANSWER]
+    monkeypatch.setitem(SCENARIOS, "po_calc_cap", (MONEY, {}, replies))
+    record = await capture("po_calc_cap", {**PLAN_ONCE, "reserve_calc_round": True})
+    assert record["planner_calls"] == 2
+    assert "calc_leave" not in [name for name, _, _ in record["tool_calls"]]
