@@ -1,17 +1,18 @@
 """Runs the tool calls of one planning round, one handler for each kind of call."""
 
+import asyncio
 import logging
 import sys
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from langgraph.config import get_stream_writer
 
 from agent.article_links import ArticleLinks
 from agent.calc.tools import CalcTool
-from agent.planner_budget import ToolRead
 from agent.planner_prompt import BAD_CALL, NO_CALLS_LEFT, UNKNOWN_IDS, tool_result_text
 from agent.progress import Expanded, ToolFinished, ToolStarted
+from agent.tool_read import ToolRead, render_reads
 from agent.tools import (
     READ_NAME,
     ReadArticlesTool,
@@ -37,6 +38,10 @@ class ActSettings:
     preview_chars: int
     xref: CrossReferences | None
     links: ArticleLinks | None
+    # Leave out of a result what an earlier one already sent.
+    dedupe: bool = False
+    # Start the searches of one round together instead of one after another.
+    parallel: bool = False
 
     def is_calc(self, call: ToolCall) -> bool:
         return isinstance(self.tools.get(call.name), CalcTool)
@@ -54,10 +59,16 @@ def parse_call(tools: Mapping[str, Tool], call: ToolCall) -> tuple[Tool, ToolReq
     return tool, request
 
 
-async def run_tool(tool: Tool, request: ToolRequest, context: ToolContext) -> ToolResult:
+async def run_tool(
+    tool: Tool,
+    request: ToolRequest,
+    context: ToolContext,
+    started: asyncio.Task[ToolResult] | None = None,
+) -> ToolResult:
+    """`started` is the same call, already running; the steps are still reported in order."""
     write = get_stream_writer()
     write(ToolStarted(request))
-    result = await tool.run(request, context)
+    result = await (tool.run(request, context) if started is None else started)
     write(ToolFinished(request, result.articles, result.calculation))
     return result
 
@@ -89,6 +100,39 @@ class ActRound:
     context: ToolContext
     # False while every call was refused.
     progressed: bool = False
+    # Searches started ahead of their turn, by call id.
+    _started: dict[str, asyncio.Task[ToolResult]] = field(default_factory=dict)
+
+    async def run(self, calls: tuple[ToolCall, ...]) -> None:
+        """Run the calls of one round; their results are taken in the order they were asked."""
+        if self.settings.parallel:
+            self._start_searches(calls)
+        try:
+            for call in calls:
+                await self.handle(call)
+        finally:
+            await self._cancel_started()
+
+    def _start_searches(self, calls: tuple[ToolCall, ...]) -> None:
+        """Only searches wait on a provider; the other tools read what is in memory."""
+        used = self.searches
+        for call in calls:
+            if self.settings.is_calc(call) or self.settings.is_read(call):
+                continue
+            if used >= self.settings.max_search_calls:
+                return
+            used += 1
+            tool = self.settings.tools.get(call.name)
+            request = tool.parse(call.arguments) if tool else None
+            if tool is not None and request is not None:
+                self._started[call.id] = asyncio.create_task(tool.run(request, self.context))
+
+    async def _cancel_started(self) -> None:
+        for task in self._started.values():
+            task.cancel()
+        # Collected so that a failure of one that was never awaited is not reported twice.
+        await asyncio.gather(*self._started.values(), return_exceptions=True)
+        self._started.clear()
 
     async def handle(self, call: ToolCall) -> None:
         if self.settings.is_calc(call):
@@ -126,7 +170,8 @@ class ActRound:
         parsed = parse_call(self.settings.tools, call)
         if parsed is None:
             return BAD_CALL
-        found = (await run_tool(*parsed, self.context)).articles
+        started = self._started.pop(call.id, None)
+        found = (await run_tool(*parsed, self.context, started)).articles
         if parsed[1].name == "get_article" and not found:
             logger.warning("get_article: refused unknown=[%s]", int(parsed[1].argument))
         text = tool_result_text(found, self.settings.preview_chars)
@@ -136,11 +181,15 @@ class ActRound:
         extra = self._expand()
         self.found += (*found, *extra)
         notes = self._link(parsed[1], found)
-        if self.settings.xref is None and self.settings.links is None:
+        untracked = self.settings.xref is None and self.settings.links is None
+        if untracked and not self.settings.dedupe:
             return text
-        read = ToolRead(call.id, found, extra, self.settings.preview_chars, notes=notes)
+        return self._keep(ToolRead(call.id, found, extra, self.settings.preview_chars, notes=notes))
+
+    def _keep(self, read: ToolRead) -> str:
+        """Remember a result, and return what the planner is sent of it."""
         self.reads += (read,)
-        return read.text()
+        return render_reads(self.reads, self.settings.dedupe)[-1]
 
     async def _read(self, call: ToolCall) -> str:
         """Whole articles by number, only ones this question has already come across."""
@@ -164,9 +213,7 @@ class ActRound:
         self.searched += tuple(a.article_no for a in found)
         self.found += found
         # No preview limit: the planner asked for the whole text.
-        read = ToolRead(call.id, found, (), sys.maxsize, footer=footer, whole=True)
-        self.reads += (read,)
-        return read.text()
+        return self._keep(ToolRead(call.id, found, (), sys.maxsize, footer=footer, whole=True))
 
     def _expand(self) -> tuple[RetrievedArticle, ...]:
         if self.settings.xref is None:

@@ -1,0 +1,3451 @@
+{
+ "calc_round": {
+  "articles": [
+   117,
+   18,
+   153,
+   143,
+   113,
+   34,
+   170,
+   121,
+   39,
+   114,
+   220,
+   37,
+   87,
+   163,
+   137,
+   79,
+   41,
+   154,
+   4,
+   146,
+   188,
+   194
+  ],
+  "events": [
+   {
+    "conversation_id": null,
+    "run_id": "calc_round",
+    "seq": 1,
+    "type": "run_start",
+    "v": 1
+   },
+   {
+    "block": {
+     "kind": "plan",
+     "label": "Đang chuẩn bị tra cứu",
+     "status": "running",
+     "type": "step"
+    },
+    "id": "b1",
+    "parent_id": null,
+    "run_id": "calc_round",
+    "seq": 2,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "article_ids": null,
+     "label": "Sẵn sàng tra cứu",
+     "step_status": "done",
+     "text": "cần tra 2 lượt",
+     "type": "status"
+    },
+    "id": "b1",
+    "run_id": "calc_round",
+    "seq": 3,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b1",
+    "run_id": "calc_round",
+    "seq": 4,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "kind": "search_law",
+     "label": "Đang dò trong luật: trợ cấp thôi việc",
+     "status": "running",
+     "type": "step"
+    },
+    "id": "b2",
+    "parent_id": null,
+    "run_id": "calc_round",
+    "seq": 5,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "article_ids": [
+      117,
+      34,
+      220,
+      137,
+      4
+     ],
+     "label": "Có 5 điều khớp",
+     "step_status": "done",
+     "text": "Điều 117, Điều 34 và 3 điều khác",
+     "type": "status"
+    },
+    "id": "b2",
+    "run_id": "calc_round",
+    "seq": 6,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b2",
+    "run_id": "calc_round",
+    "seq": 7,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "kind": "search_law",
+     "label": "Đang tìm: tiền lương bình quân",
+     "status": "running",
+     "type": "step"
+    },
+    "id": "b3",
+    "parent_id": null,
+    "run_id": "calc_round",
+    "seq": 8,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "article_ids": [
+      18,
+      170,
+      37,
+      79,
+      146
+     ],
+     "label": "Tìm được 5 điều",
+     "step_status": "done",
+     "text": "Điều 18, Điều 170 và 3 điều khác",
+     "type": "status"
+    },
+    "id": "b3",
+    "run_id": "calc_round",
+    "seq": 9,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b3",
+    "run_id": "calc_round",
+    "seq": 10,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "kind": "evaluate",
+     "label": "Đang xem các điều này nói gì",
+     "status": "running",
+     "type": "step"
+    },
+    "id": "b4",
+    "parent_id": null,
+    "run_id": "calc_round",
+    "seq": 11,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "article_ids": null,
+     "label": "Đã xem xong",
+     "step_status": "done",
+     "text": "cần tra thêm",
+     "type": "status"
+    },
+    "id": "b4",
+    "run_id": "calc_round",
+    "seq": 12,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b4",
+    "run_id": "calc_round",
+    "seq": 13,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "kind": "search_law",
+     "label": "Đang lật tìm: bảo hiểm thất nghiệp",
+     "status": "running",
+     "type": "step"
+    },
+    "id": "b5",
+    "parent_id": null,
+    "run_id": "calc_round",
+    "seq": 14,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "article_ids": [
+      153,
+      121,
+      87,
+      41,
+      188
+     ],
+     "label": "Lật ra 5 điều",
+     "step_status": "done",
+     "text": "Điều 153, Điều 121 và 3 điều khác",
+     "type": "status"
+    },
+    "id": "b5",
+    "run_id": "calc_round",
+    "seq": 15,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b5",
+    "run_id": "calc_round",
+    "seq": 16,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "kind": "search_law",
+     "label": "Đang lục lại luật: thời gian làm việc",
+     "status": "running",
+     "type": "step"
+    },
+    "id": "b6",
+    "parent_id": null,
+    "run_id": "calc_round",
+    "seq": 17,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "article_ids": [
+      143,
+      39,
+      163,
+      154,
+      194
+     ],
+     "label": "Thấy 5 điều đáng xem",
+     "step_status": "done",
+     "text": "Điều 143, Điều 39 và 3 điều khác",
+     "type": "status"
+    },
+    "id": "b6",
+    "run_id": "calc_round",
+    "seq": 18,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b6",
+    "run_id": "calc_round",
+    "seq": 19,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "kind": "evaluate",
+     "label": "Đang đọc các điều vừa tìm",
+     "status": "running",
+     "type": "step"
+    },
+    "id": "b7",
+    "parent_id": null,
+    "run_id": "calc_round",
+    "seq": 20,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "article_ids": null,
+     "label": "Đã đọc xong",
+     "step_status": "done",
+     "text": "đủ căn cứ",
+     "type": "status"
+    },
+    "id": "b7",
+    "run_id": "calc_round",
+    "seq": 21,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b7",
+    "run_id": "calc_round",
+    "seq": 22,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "kind": "calc",
+     "label": "Đang tính: ngày nghỉ phép",
+     "status": "running",
+     "type": "step"
+    },
+    "id": "b8",
+    "parent_id": null,
+    "run_id": "calc_round",
+    "seq": 23,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "article_ids": null,
+     "label": "Đã tính: ngày nghỉ phép",
+     "step_status": "done",
+     "text": "",
+     "type": "status"
+    },
+    "id": "b8",
+    "run_id": "calc_round",
+    "seq": 24,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b8",
+    "run_id": "calc_round",
+    "seq": 25,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "type": "text"
+    },
+    "id": "b9",
+    "parent_id": null,
+    "run_id": "calc_round",
+    "seq": 26,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": "Người",
+     "type": "text_delta"
+    },
+    "id": "b9",
+    "run_id": "calc_round",
+    "seq": 27,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": " lao ",
+     "type": "text_delta"
+    },
+    "id": "b9",
+    "run_id": "calc_round",
+    "seq": 28,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": "động ",
+     "type": "text_delta"
+    },
+    "id": "b9",
+    "run_id": "calc_round",
+    "seq": 29,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": "được ",
+     "type": "text_delta"
+    },
+    "id": "b9",
+    "run_id": "calc_round",
+    "seq": 30,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": "nghỉ ",
+     "type": "text_delta"
+    },
+    "id": "b9",
+    "run_id": "calc_round",
+    "seq": 31,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": "hằng ",
+     "type": "text_delta"
+    },
+    "id": "b9",
+    "run_id": "calc_round",
+    "seq": 32,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": "năm [",
+     "type": "text_delta"
+    },
+    "id": "b9",
+    "run_id": "calc_round",
+    "seq": 33,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": "Điều ",
+     "type": "text_delta"
+    },
+    "id": "b9",
+    "run_id": "calc_round",
+    "seq": 34,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": "113, ",
+     "type": "text_delta"
+    },
+    "id": "b9",
+    "run_id": "calc_round",
+    "seq": 35,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": "khoản",
+     "type": "text_delta"
+    },
+    "id": "b9",
+    "run_id": "calc_round",
+    "seq": 36,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": " 1].",
+     "type": "text_delta"
+    },
+    "id": "b9",
+    "run_id": "calc_round",
+    "seq": 37,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b9",
+    "run_id": "calc_round",
+    "seq": 38,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "article_no": 113,
+     "clause_no": "1",
+     "law_id": "lao-dong-2019",
+     "type": "citation"
+    },
+    "id": "b10",
+    "parent_id": null,
+    "run_id": "calc_round",
+    "seq": 39,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "id": "b10",
+    "run_id": "calc_round",
+    "seq": 40,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "run_id": "calc_round",
+    "seq": 41,
+    "stop_reason": "end_turn",
+    "type": "run_delta",
+    "usage": {
+     "input_tokens": 13829,
+     "output_tokens": 12
+    },
+    "v": 1
+   },
+   {
+    "run_id": "calc_round",
+    "seq": 42,
+    "type": "run_stop",
+    "v": 1
+   }
+  ],
+  "planner_calls": 4,
+  "sent": [
+   {
+    "choose": [
+     {
+      "content": {
+       "len": 3013,
+       "sha256": "1adae142e847a1d2"
+      },
+      "role": "system",
+      "tool_call_id": null,
+      "tool_calls": []
+     },
+     {
+      "content": "Lương 10 triệu, làm 8 năm, trợ cấp thôi việc được bao nhiêu?",
+      "role": "user",
+      "tool_call_id": null,
+      "tool_calls": []
+     }
+    ],
+    "tools": [
+     [
+      "search_law",
+      "Tìm trong Bộ luật Lao động các điều gần nghĩa nhất với truy vấn.",
+      {
+       "len": 244,
+       "sha256": "dcd21c920dfa4154"
+      }
+     ],
+     [
+      "get_article",
+      "Đọc nguyên văn một điều của Bộ luật Lao động theo số điều.",
+      {
+       "len": 422,
+       "sha256": "d7bb7b1c89438ed3"
+      }
+     ],
+     [
+      "calc_severance",
+      {
+       "len": 226,
+       "sha256": "984ab370c5771da6"
+      },
+      {
+       "len": 1832,
+       "sha256": "56413a520029e114"
+      }
+     ],
+     [
+      "calc_overtime",
+      {
+       "len": 203,
+       "sha256": "6b89c526843bd328"
+      },
+      {
+       "len": 1926,
+       "sha256": "fe0e81695410a757"
+      }
+     ],
+     [
+      "calc_leave",
+      {
+       "len": 154,
+       "sha256": "7f77c934e160e978"
+      },
+      {
+       "len": 1054,
+       "sha256": "2a7ffa19d9b6eb73"
+      }
+     ],
+     [
+      "read_articles",
+      "Đọc toàn văn các điều đã thấy trong kết quả tìm hoặc dòng Dẫn tới.",
+      {
+       "len": 308,
+       "sha256": "5f160708e7a0e779"
+      }
+     ],
+     [
+      "no_search_needed",
+      "Dùng khi tin nhắn không cần tra cứu luật; viết câu trả lời vào `reply`.",
+      {
+       "len": 347,
+       "sha256": "4f71b909218cf848"
+      }
+     ]
+    ]
+   },
+   {
+    "choose": [
+     {
+      "content": {
+       "len": 3013,
+       "sha256": "1adae142e847a1d2"
+      },
+      "role": "system",
+      "tool_call_id": null,
+      "tool_calls": []
+     },
+     {
+      "content": "Lương 10 triệu, làm 8 năm, trợ cấp thôi việc được bao nhiêu?",
+      "role": "user",
+      "tool_call_id": null,
+      "tool_calls": []
+     },
+     {
+      "content": "",
+      "role": "assistant",
+      "tool_call_id": null,
+      "tool_calls": [
+       [
+        "c1",
+        "search_law",
+        "{\"query\": \"trợ cấp thôi việc\"}"
+       ],
+       [
+        "c2",
+        "search_law",
+        "{\"query\": \"tiền lương bình quân\"}"
+       ]
+      ]
+     },
+     {
+      "content": {
+       "len": 4013,
+       "sha256": "3d8d6398840a0f42"
+      },
+      "role": "tool",
+      "tool_call_id": "c1",
+      "tool_calls": []
+     },
+     {
+      "content": {
+       "len": 4211,
+       "sha256": "aa20a7f574fab2b2"
+      },
+      "role": "tool",
+      "tool_call_id": "c2",
+      "tool_calls": []
+     }
+    ],
+    "tools": [
+     [
+      "search_law",
+      "Tìm trong Bộ luật Lao động các điều gần nghĩa nhất với truy vấn.",
+      {
+       "len": 244,
+       "sha256": "dcd21c920dfa4154"
+      }
+     ],
+     [
+      "get_article",
+      "Đọc nguyên văn một điều của Bộ luật Lao động theo số điều.",
+      {
+       "len": 422,
+       "sha256": "d7bb7b1c89438ed3"
+      }
+     ],
+     [
+      "calc_severance",
+      {
+       "len": 226,
+       "sha256": "984ab370c5771da6"
+      },
+      {
+       "len": 1832,
+       "sha256": "56413a520029e114"
+      }
+     ],
+     [
+      "calc_overtime",
+      {
+       "len": 203,
+       "sha256": "6b89c526843bd328"
+      },
+      {
+       "len": 1926,
+       "sha256": "fe0e81695410a757"
+      }
+     ],
+     [
+      "calc_leave",
+      {
+       "len": 154,
+       "sha256": "7f77c934e160e978"
+      },
+      {
+       "len": 1054,
+       "sha256": "2a7ffa19d9b6eb73"
+      }
+     ],
+     [
+      "read_articles",
+      "Đọc toàn văn các điều đã thấy trong kết quả tìm hoặc dòng Dẫn tới.",
+      {
+       "len": 308,
+       "sha256": "5f160708e7a0e779"
+      }
+     ]
+    ]
+   },
+   {
+    "choose": [
+     {
+      "content": {
+       "len": 3013,
+       "sha256": "1adae142e847a1d2"
+      },
+      "role": "system",
+      "tool_call_id": null,
+      "tool_calls": []
+     },
+     {
+      "content": "Lương 10 triệu, làm 8 năm, trợ cấp thôi việc được bao nhiêu?",
+      "role": "user",
+      "tool_call_id": null,
+      "tool_calls": []
+     },
+     {
+      "content": "",
+      "role": "assistant",
+      "tool_call_id": null,
+      "tool_calls": [
+       [
+        "c1",
+        "search_law",
+        "{\"query\": \"trợ cấp thôi việc\"}"
+       ],
+       [
+        "c2",
+        "search_law",
+        "{\"query\": \"tiền lương bình quân\"}"
+       ]
+      ]
+     },
+     {
+      "content": {
+       "len": 4013,
+       "sha256": "3d8d6398840a0f42"
+      },
+      "role": "tool",
+      "tool_call_id": "c1",
+      "tool_calls": []
+     },
+     {
+      "content": {
+       "len": 4211,
+       "sha256": "aa20a7f574fab2b2"
+      },
+      "role": "tool",
+      "tool_call_id": "c2",
+      "tool_calls": []
+     },
+     {
+      "content": "",
+      "role": "assistant",
+      "tool_call_id": null,
+      "tool_calls": [
+       [
+        "c3",
+        "search_law",
+        "{\"query\": \"bảo hiểm thất nghiệp\"}"
+       ],
+       [
+        "c4",
+        "search_law",
+        "{\"query\": \"thời gian làm việc\"}"
+       ]
+      ]
+     },
+     {
+      "content": {
+       "len": 3390,
+       "sha256": "44d92c115be9f595"
+      },
+      "role": "tool",
+      "tool_call_id": "c3",
+      "tool_calls": []
+     },
+     {
+      "content": {
+       "len": 4232,
+       "sha256": "aff294236ea8e4cb"
+      },
+      "role": "tool",
+      "tool_call_id": "c4",
+      "tool_calls": []
+     }
+    ],
+    "tools": [
+     [
+      "search_law",
+      "Tìm trong Bộ luật Lao động các điều gần nghĩa nhất với truy vấn.",
+      {
+       "len": 244,
+       "sha256": "dcd21c920dfa4154"
+      }
+     ],
+     [
+      "get_article",
+      "Đọc nguyên văn một điều của Bộ luật Lao động theo số điều.",
+      {
+       "len": 422,
+       "sha256": "d7bb7b1c89438ed3"
+      }
+     ],
+     [
+      "calc_severance",
+      {
+       "len": 226,
+       "sha256": "984ab370c5771da6"
+      },
+      {
+       "len": 1832,
+       "sha256": "56413a520029e114"
+      }
+     ],
+     [
+      "calc_overtime",
+      {
+       "len": 203,
+       "sha256": "6b89c526843bd328"
+      },
+      {
+       "len": 1926,
+       "sha256": "fe0e81695410a757"
+      }
+     ],
+     [
+      "calc_leave",
+      {
+       "len": 154,
+       "sha256": "7f77c934e160e978"
+      },
+      {
+       "len": 1054,
+       "sha256": "2a7ffa19d9b6eb73"
+      }
+     ],
+     [
+      "read_articles",
+      "Đọc toàn văn các điều đã thấy trong kết quả tìm hoặc dòng Dẫn tới.",
+      {
+       "len": 308,
+       "sha256": "5f160708e7a0e779"
+      }
+     ]
+    ]
+   },
+   {
+    "choose": [
+     {
+      "content": {
+       "len": 284,
+       "sha256": "886ed875701f3d5d"
+      },
+      "role": "system",
+      "tool_call_id": null,
+      "tool_calls": []
+     },
+     {
+      "content": {
+       "len": 8447,
+       "sha256": "32208f2fb1ec210e"
+      },
+      "role": "user",
+      "tool_call_id": null,
+      "tool_calls": []
+     }
+    ],
+    "tools": [
+     [
+      "calc_severance",
+      {
+       "len": 226,
+       "sha256": "984ab370c5771da6"
+      },
+      {
+       "len": 1832,
+       "sha256": "56413a520029e114"
+      }
+     ],
+     [
+      "calc_overtime",
+      {
+       "len": 203,
+       "sha256": "6b89c526843bd328"
+      },
+      {
+       "len": 1926,
+       "sha256": "fe0e81695410a757"
+      }
+     ],
+     [
+      "calc_leave",
+      {
+       "len": 154,
+       "sha256": "7f77c934e160e978"
+      },
+      {
+       "len": 1054,
+       "sha256": "2a7ffa19d9b6eb73"
+      }
+     ]
+    ]
+   },
+   {
+    "stream": [
+     {
+      "content": {
+       "len": 3127,
+       "sha256": "47a0297d26ce9dc8"
+      },
+      "role": "system",
+      "tool_call_id": null,
+      "tool_calls": []
+     },
+     {
+      "content": {
+       "len": 18075,
+       "sha256": "359563ca2ebe8adf"
+      },
+      "role": "user",
+      "tool_call_id": null,
+      "tool_calls": []
+     }
+    ]
+   }
+  ],
+  "stop_reason": "tool_limit",
+  "tool_calls": [
+   [
+    "search_law",
+    "trợ cấp thôi việc",
+    [
+     117,
+     34,
+     220,
+     137,
+     4
+    ]
+   ],
+   [
+    "search_law",
+    "tiền lương bình quân",
+    [
+     18,
+     170,
+     37,
+     79,
+     146
+    ]
+   ],
+   [
+    "search_law",
+    "bảo hiểm thất nghiệp",
+    [
+     153,
+     121,
+     87,
+     41,
+     188
+    ]
+   ],
+   [
+    "search_law",
+    "thời gian làm việc",
+    [
+     143,
+     39,
+     163,
+     154,
+     194
+    ]
+   ],
+   [
+    "calc_leave",
+    "{\"condition\": \"binh_thuong\", \"months_worked\": 96}",
+    [
+     113,
+     114
+    ]
+   ]
+  ]
+ },
+ "greeting": {
+  "articles": [],
+  "events": [
+   {
+    "conversation_id": null,
+    "run_id": "greeting",
+    "seq": 1,
+    "type": "run_start",
+    "v": 1
+   },
+   {
+    "block": {
+     "type": "text"
+    },
+    "id": "b1",
+    "parent_id": null,
+    "run_id": "greeting",
+    "seq": 2,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": "Chào bạn.",
+     "type": "text_delta"
+    },
+    "id": "b1",
+    "run_id": "greeting",
+    "seq": 3,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b1",
+    "run_id": "greeting",
+    "seq": 4,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "run_id": "greeting",
+    "seq": 5,
+    "stop_reason": "end_turn",
+    "type": "run_delta",
+    "usage": {
+     "input_tokens": 653,
+     "output_tokens": 0
+    },
+    "v": 1
+   },
+   {
+    "run_id": "greeting",
+    "seq": 6,
+    "type": "run_stop",
+    "v": 1
+   }
+  ],
+  "planner_calls": 1,
+  "sent": [
+   {
+    "choose": [
+     {
+      "content": {
+       "len": 3013,
+       "sha256": "1adae142e847a1d2"
+      },
+      "role": "system",
+      "tool_call_id": null,
+      "tool_calls": []
+     },
+     {
+      "content": "xin chào",
+      "role": "user",
+      "tool_call_id": null,
+      "tool_calls": []
+     }
+    ],
+    "tools": [
+     [
+      "search_law",
+      "Tìm trong Bộ luật Lao động các điều gần nghĩa nhất với truy vấn.",
+      {
+       "len": 244,
+       "sha256": "dcd21c920dfa4154"
+      }
+     ],
+     [
+      "get_article",
+      "Đọc nguyên văn một điều của Bộ luật Lao động theo số điều.",
+      {
+       "len": 422,
+       "sha256": "d7bb7b1c89438ed3"
+      }
+     ],
+     [
+      "calc_severance",
+      {
+       "len": 226,
+       "sha256": "984ab370c5771da6"
+      },
+      {
+       "len": 1832,
+       "sha256": "56413a520029e114"
+      }
+     ],
+     [
+      "calc_overtime",
+      {
+       "len": 203,
+       "sha256": "6b89c526843bd328"
+      },
+      {
+       "len": 1926,
+       "sha256": "fe0e81695410a757"
+      }
+     ],
+     [
+      "calc_leave",
+      {
+       "len": 154,
+       "sha256": "7f77c934e160e978"
+      },
+      {
+       "len": 1054,
+       "sha256": "2a7ffa19d9b6eb73"
+      }
+     ],
+     [
+      "read_articles",
+      "Đọc toàn văn các điều đã thấy trong kết quả tìm hoặc dòng Dẫn tới.",
+      {
+       "len": 308,
+       "sha256": "5f160708e7a0e779"
+      }
+     ],
+     [
+      "no_search_needed",
+      "Dùng khi tin nhắn không cần tra cứu luật; viết câu trả lời vào `reply`.",
+      {
+       "len": 347,
+       "sha256": "4f71b909218cf848"
+      }
+     ]
+    ]
+   }
+  ],
+  "stop_reason": "enough",
+  "tool_calls": []
+ },
+ "many_rounds": {
+  "articles": [
+   185,
+   113,
+   114,
+   73,
+   34,
+   49,
+   45,
+   197,
+   11,
+   76
+  ],
+  "events": [
+   {
+    "conversation_id": null,
+    "run_id": "many_rounds",
+    "seq": 1,
+    "type": "run_start",
+    "v": 1
+   },
+   {
+    "block": {
+     "kind": "plan",
+     "label": "Đang chuẩn bị tra cứu",
+     "status": "running",
+     "type": "step"
+    },
+    "id": "b1",
+    "parent_id": null,
+    "run_id": "many_rounds",
+    "seq": 2,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "article_ids": null,
+     "label": "Sẵn sàng tra cứu",
+     "step_status": "done",
+     "text": "cần tra 3 lượt",
+     "type": "status"
+    },
+    "id": "b1",
+    "run_id": "many_rounds",
+    "seq": 3,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b1",
+    "run_id": "many_rounds",
+    "seq": 4,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "kind": "search_law",
+     "label": "Đang tìm: nghỉ hằng năm",
+     "status": "running",
+     "type": "step"
+    },
+    "id": "b2",
+    "parent_id": null,
+    "run_id": "many_rounds",
+    "seq": 5,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "article_ids": [
+      185,
+      73,
+      49,
+      197,
+      76
+     ],
+     "label": "Tìm được 5 điều",
+     "step_status": "done",
+     "text": "Điều 185, Điều 73 và 3 điều khác",
+     "type": "status"
+    },
+    "id": "b2",
+    "run_id": "many_rounds",
+    "seq": 6,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b2",
+    "run_id": "many_rounds",
+    "seq": 7,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "kind": "search_law",
+     "label": "Đang tra: nghỉ hằng năm",
+     "status": "running",
+     "type": "step"
+    },
+    "id": "b3",
+    "parent_id": null,
+    "run_id": "many_rounds",
+    "seq": 8,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "article_ids": [
+      185,
+      73,
+      49,
+      197,
+      76
+     ],
+     "label": "Gom được 5 điều liên quan",
+     "step_status": "done",
+     "text": "Điều 185, Điều 73 và 3 điều khác",
+     "type": "status"
+    },
+    "id": "b3",
+    "run_id": "many_rounds",
+    "seq": 9,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b3",
+    "run_id": "many_rounds",
+    "seq": 10,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "kind": "calc",
+     "label": "Đang tính: ngày nghỉ phép",
+     "status": "running",
+     "type": "step"
+    },
+    "id": "b4",
+    "parent_id": null,
+    "run_id": "many_rounds",
+    "seq": 11,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "article_ids": null,
+     "label": "Đã tính: ngày nghỉ phép",
+     "step_status": "done",
+     "text": "",
+     "type": "status"
+    },
+    "id": "b4",
+    "run_id": "many_rounds",
+    "seq": 12,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b4",
+    "run_id": "many_rounds",
+    "seq": 13,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "kind": "evaluate",
+     "label": "Đang đối chiếu với câu hỏi",
+     "status": "running",
+     "type": "step"
+    },
+    "id": "b5",
+    "parent_id": null,
+    "run_id": "many_rounds",
+    "seq": 14,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "article_ids": null,
+     "label": "Đã đối chiếu xong",
+     "step_status": "done",
+     "text": "cần tra thêm",
+     "type": "status"
+    },
+    "id": "b5",
+    "run_id": "many_rounds",
+    "seq": 15,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b5",
+    "run_id": "many_rounds",
+    "seq": 16,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "kind": "get_article",
+     "label": "Đang đọc Điều 113",
+     "status": "running",
+     "type": "step"
+    },
+    "id": "b6",
+    "parent_id": null,
+    "run_id": "many_rounds",
+    "seq": 17,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "article_ids": [
+      113
+     ],
+     "label": "Đã đọc Điều 113",
+     "step_status": "done",
+     "text": "Điều 113",
+     "type": "status"
+    },
+    "id": "b6",
+    "run_id": "many_rounds",
+    "seq": 18,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b6",
+    "run_id": "many_rounds",
+    "seq": 19,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "kind": "read",
+     "label": "Đang đọc toàn văn Điều 113",
+     "status": "running",
+     "type": "step"
+    },
+    "id": "b7",
+    "parent_id": null,
+    "run_id": "many_rounds",
+    "seq": 20,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "article_ids": [
+      113
+     ],
+     "label": "Đã đọc toàn văn Điều 113",
+     "step_status": "done",
+     "text": "Điều 113",
+     "type": "status"
+    },
+    "id": "b7",
+    "run_id": "many_rounds",
+    "seq": 21,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b7",
+    "run_id": "many_rounds",
+    "seq": 22,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "kind": "evaluate",
+     "label": "Đang đọc các điều vừa tìm",
+     "status": "running",
+     "type": "step"
+    },
+    "id": "b8",
+    "parent_id": null,
+    "run_id": "many_rounds",
+    "seq": 23,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "article_ids": null,
+     "label": "Đã đọc xong",
+     "step_status": "done",
+     "text": "cần tra thêm",
+     "type": "status"
+    },
+    "id": "b8",
+    "run_id": "many_rounds",
+    "seq": 24,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b8",
+    "run_id": "many_rounds",
+    "seq": 25,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "kind": "search_law",
+     "label": "Đang lật tìm: tiền lương ngày nghỉ",
+     "status": "running",
+     "type": "step"
+    },
+    "id": "b9",
+    "parent_id": null,
+    "run_id": "many_rounds",
+    "seq": 26,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "article_ids": [
+      114,
+      34,
+      45,
+      11,
+      113
+     ],
+     "label": "Lật ra 5 điều",
+     "step_status": "done",
+     "text": "Điều 114, Điều 34 và 3 điều khác",
+     "type": "status"
+    },
+    "id": "b9",
+    "run_id": "many_rounds",
+    "seq": 27,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b9",
+    "run_id": "many_rounds",
+    "seq": 28,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "kind": "evaluate",
+     "label": "Đang xem các điều này nói gì",
+     "status": "running",
+     "type": "step"
+    },
+    "id": "b10",
+    "parent_id": null,
+    "run_id": "many_rounds",
+    "seq": 29,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "article_ids": null,
+     "label": "Đã xem xong",
+     "step_status": "done",
+     "text": "đủ căn cứ",
+     "type": "status"
+    },
+    "id": "b10",
+    "run_id": "many_rounds",
+    "seq": 30,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b10",
+    "run_id": "many_rounds",
+    "seq": 31,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "type": "text"
+    },
+    "id": "b11",
+    "parent_id": null,
+    "run_id": "many_rounds",
+    "seq": 32,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": "Người",
+     "type": "text_delta"
+    },
+    "id": "b11",
+    "run_id": "many_rounds",
+    "seq": 33,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": " lao ",
+     "type": "text_delta"
+    },
+    "id": "b11",
+    "run_id": "many_rounds",
+    "seq": 34,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": "động ",
+     "type": "text_delta"
+    },
+    "id": "b11",
+    "run_id": "many_rounds",
+    "seq": 35,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": "được ",
+     "type": "text_delta"
+    },
+    "id": "b11",
+    "run_id": "many_rounds",
+    "seq": 36,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": "nghỉ ",
+     "type": "text_delta"
+    },
+    "id": "b11",
+    "run_id": "many_rounds",
+    "seq": 37,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": "hằng ",
+     "type": "text_delta"
+    },
+    "id": "b11",
+    "run_id": "many_rounds",
+    "seq": 38,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": "năm [",
+     "type": "text_delta"
+    },
+    "id": "b11",
+    "run_id": "many_rounds",
+    "seq": 39,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": "Điều ",
+     "type": "text_delta"
+    },
+    "id": "b11",
+    "run_id": "many_rounds",
+    "seq": 40,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": "113, ",
+     "type": "text_delta"
+    },
+    "id": "b11",
+    "run_id": "many_rounds",
+    "seq": 41,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": "khoản",
+     "type": "text_delta"
+    },
+    "id": "b11",
+    "run_id": "many_rounds",
+    "seq": 42,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": " 1].",
+     "type": "text_delta"
+    },
+    "id": "b11",
+    "run_id": "many_rounds",
+    "seq": 43,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b11",
+    "run_id": "many_rounds",
+    "seq": 44,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "article_no": 113,
+     "clause_no": "1",
+     "law_id": "lao-dong-2019",
+     "type": "citation"
+    },
+    "id": "b12",
+    "parent_id": null,
+    "run_id": "many_rounds",
+    "seq": 45,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "id": "b12",
+    "run_id": "many_rounds",
+    "seq": 46,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "run_id": "many_rounds",
+    "seq": 47,
+    "stop_reason": "end_turn",
+    "type": "run_delta",
+    "usage": {
+     "input_tokens": 14711,
+     "output_tokens": 12
+    },
+    "v": 1
+   },
+   {
+    "run_id": "many_rounds",
+    "seq": 48,
+    "type": "run_stop",
+    "v": 1
+   }
+  ],
+  "planner_calls": 4,
+  "sent": [
+   {
+    "choose": [
+     {
+      "content": {
+       "len": 3013,
+       "sha256": "1adae142e847a1d2"
+      },
+      "role": "system",
+      "tool_call_id": null,
+      "tool_calls": []
+     },
+     {
+      "content": "Tôi được nghỉ phép năm mấy ngày?",
+      "role": "user",
+      "tool_call_id": null,
+      "tool_calls": []
+     }
+    ],
+    "tools": [
+     [
+      "search_law",
+      "Tìm trong Bộ luật Lao động các điều gần nghĩa nhất với truy vấn.",
+      {
+       "len": 244,
+       "sha256": "dcd21c920dfa4154"
+      }
+     ],
+     [
+      "get_article",
+      "Đọc nguyên văn một điều của Bộ luật Lao động theo số điều.",
+      {
+       "len": 422,
+       "sha256": "d7bb7b1c89438ed3"
+      }
+     ],
+     [
+      "calc_severance",
+      {
+       "len": 226,
+       "sha256": "984ab370c5771da6"
+      },
+      {
+       "len": 1832,
+       "sha256": "56413a520029e114"
+      }
+     ],
+     [
+      "calc_overtime",
+      {
+       "len": 203,
+       "sha256": "6b89c526843bd328"
+      },
+      {
+       "len": 1926,
+       "sha256": "fe0e81695410a757"
+      }
+     ],
+     [
+      "calc_leave",
+      {
+       "len": 154,
+       "sha256": "7f77c934e160e978"
+      },
+      {
+       "len": 1054,
+       "sha256": "2a7ffa19d9b6eb73"
+      }
+     ],
+     [
+      "read_articles",
+      "Đọc toàn văn các điều đã thấy trong kết quả tìm hoặc dòng Dẫn tới.",
+      {
+       "len": 308,
+       "sha256": "5f160708e7a0e779"
+      }
+     ],
+     [
+      "no_search_needed",
+      "Dùng khi tin nhắn không cần tra cứu luật; viết câu trả lời vào `reply`.",
+      {
+       "len": 347,
+       "sha256": "4f71b909218cf848"
+      }
+     ]
+    ]
+   },
+   {
+    "choose": [
+     {
+      "content": {
+       "len": 3013,
+       "sha256": "1adae142e847a1d2"
+      },
+      "role": "system",
+      "tool_call_id": null,
+      "tool_calls": []
+     },
+     {
+      "content": "Tôi được nghỉ phép năm mấy ngày?",
+      "role": "user",
+      "tool_call_id": null,
+      "tool_calls": []
+     },
+     {
+      "content": "",
+      "role": "assistant",
+      "tool_call_id": null,
+      "tool_calls": [
+       [
+        "c1",
+        "search_law",
+        "{\"query\": \"nghỉ hằng năm\"}"
+       ],
+       [
+        "c2",
+        "search_law",
+        "{\"query\": \"nghỉ hằng năm\"}"
+       ],
+       [
+        "c9",
+        "calc_leave",
+        "{\"condition\": \"binh_thuong\", \"months_worked\": 132}"
+       ]
+      ]
+     },
+     {
+      "content": {
+       "len": 5053,
+       "sha256": "1faecb62a2b1adf1"
+      },
+      "role": "tool",
+      "tool_call_id": "c1",
+      "tool_calls": []
+     },
+     {
+      "content": {
+       "len": 5053,
+       "sha256": "1faecb62a2b1adf1"
+      },
+      "role": "tool",
+      "tool_call_id": "c2",
+      "tool_calls": []
+     },
+     {
+      "content": {
+       "len": 367,
+       "sha256": "7ba1de1910b3547c"
+      },
+      "role": "tool",
+      "tool_call_id": "c9",
+      "tool_calls": []
+     }
+    ],
+    "tools": [
+     [
+      "search_law",
+      "Tìm trong Bộ luật Lao động các điều gần nghĩa nhất với truy vấn.",
+      {
+       "len": 244,
+       "sha256": "dcd21c920dfa4154"
+      }
+     ],
+     [
+      "get_article",
+      "Đọc nguyên văn một điều của Bộ luật Lao động theo số điều.",
+      {
+       "len": 422,
+       "sha256": "d7bb7b1c89438ed3"
+      }
+     ],
+     [
+      "calc_severance",
+      {
+       "len": 226,
+       "sha256": "984ab370c5771da6"
+      },
+      {
+       "len": 1832,
+       "sha256": "56413a520029e114"
+      }
+     ],
+     [
+      "calc_overtime",
+      {
+       "len": 203,
+       "sha256": "6b89c526843bd328"
+      },
+      {
+       "len": 1926,
+       "sha256": "fe0e81695410a757"
+      }
+     ],
+     [
+      "calc_leave",
+      {
+       "len": 154,
+       "sha256": "7f77c934e160e978"
+      },
+      {
+       "len": 1054,
+       "sha256": "2a7ffa19d9b6eb73"
+      }
+     ],
+     [
+      "read_articles",
+      "Đọc toàn văn các điều đã thấy trong kết quả tìm hoặc dòng Dẫn tới.",
+      {
+       "len": 308,
+       "sha256": "5f160708e7a0e779"
+      }
+     ]
+    ]
+   },
+   {
+    "choose": [
+     {
+      "content": {
+       "len": 3013,
+       "sha256": "1adae142e847a1d2"
+      },
+      "role": "system",
+      "tool_call_id": null,
+      "tool_calls": []
+     },
+     {
+      "content": "Tôi được nghỉ phép năm mấy ngày?",
+      "role": "user",
+      "tool_call_id": null,
+      "tool_calls": []
+     },
+     {
+      "content": "",
+      "role": "assistant",
+      "tool_call_id": null,
+      "tool_calls": [
+       [
+        "c1",
+        "search_law",
+        "{\"query\": \"nghỉ hằng năm\"}"
+       ],
+       [
+        "c2",
+        "search_law",
+        "{\"query\": \"nghỉ hằng năm\"}"
+       ],
+       [
+        "c9",
+        "calc_leave",
+        "{\"condition\": \"binh_thuong\", \"months_worked\": 132}"
+       ]
+      ]
+     },
+     {
+      "content": {
+       "len": 5053,
+       "sha256": "1faecb62a2b1adf1"
+      },
+      "role": "tool",
+      "tool_call_id": "c1",
+      "tool_calls": []
+     },
+     {
+      "content": {
+       "len": 5053,
+       "sha256": "1faecb62a2b1adf1"
+      },
+      "role": "tool",
+      "tool_call_id": "c2",
+      "tool_calls": []
+     },
+     {
+      "content": {
+       "len": 367,
+       "sha256": "7ba1de1910b3547c"
+      },
+      "role": "tool",
+      "tool_call_id": "c9",
+      "tool_calls": []
+     },
+     {
+      "content": "",
+      "role": "assistant",
+      "tool_call_id": null,
+      "tool_calls": [
+       [
+        "c3",
+        "get_article",
+        "{\"article_no\": 113}"
+       ],
+       [
+        "c4",
+        "read_articles",
+        "{\"article_ids\": [113]}"
+       ]
+      ]
+     },
+     {
+      "content": {
+       "len": 1500,
+       "sha256": "33aadb7e2a07b897"
+      },
+      "role": "tool",
+      "tool_call_id": "c3",
+      "tool_calls": []
+     },
+     {
+      "content": {
+       "len": 2236,
+       "sha256": "8e093c97d8b9322e"
+      },
+      "role": "tool",
+      "tool_call_id": "c4",
+      "tool_calls": []
+     }
+    ],
+    "tools": [
+     [
+      "search_law",
+      "Tìm trong Bộ luật Lao động các điều gần nghĩa nhất với truy vấn.",
+      {
+       "len": 244,
+       "sha256": "dcd21c920dfa4154"
+      }
+     ],
+     [
+      "get_article",
+      "Đọc nguyên văn một điều của Bộ luật Lao động theo số điều.",
+      {
+       "len": 422,
+       "sha256": "d7bb7b1c89438ed3"
+      }
+     ],
+     [
+      "calc_severance",
+      {
+       "len": 226,
+       "sha256": "984ab370c5771da6"
+      },
+      {
+       "len": 1832,
+       "sha256": "56413a520029e114"
+      }
+     ],
+     [
+      "calc_overtime",
+      {
+       "len": 203,
+       "sha256": "6b89c526843bd328"
+      },
+      {
+       "len": 1926,
+       "sha256": "fe0e81695410a757"
+      }
+     ],
+     [
+      "calc_leave",
+      {
+       "len": 154,
+       "sha256": "7f77c934e160e978"
+      },
+      {
+       "len": 1054,
+       "sha256": "2a7ffa19d9b6eb73"
+      }
+     ],
+     [
+      "read_articles",
+      "Đọc toàn văn các điều đã thấy trong kết quả tìm hoặc dòng Dẫn tới.",
+      {
+       "len": 308,
+       "sha256": "5f160708e7a0e779"
+      }
+     ]
+    ]
+   },
+   {
+    "choose": [
+     {
+      "content": {
+       "len": 3013,
+       "sha256": "1adae142e847a1d2"
+      },
+      "role": "system",
+      "tool_call_id": null,
+      "tool_calls": []
+     },
+     {
+      "content": "Tôi được nghỉ phép năm mấy ngày?",
+      "role": "user",
+      "tool_call_id": null,
+      "tool_calls": []
+     },
+     {
+      "content": "",
+      "role": "assistant",
+      "tool_call_id": null,
+      "tool_calls": [
+       [
+        "c1",
+        "search_law",
+        "{\"query\": \"nghỉ hằng năm\"}"
+       ],
+       [
+        "c2",
+        "search_law",
+        "{\"query\": \"nghỉ hằng năm\"}"
+       ],
+       [
+        "c9",
+        "calc_leave",
+        "{\"condition\": \"binh_thuong\", \"months_worked\": 132}"
+       ]
+      ]
+     },
+     {
+      "content": {
+       "len": 5053,
+       "sha256": "1faecb62a2b1adf1"
+      },
+      "role": "tool",
+      "tool_call_id": "c1",
+      "tool_calls": []
+     },
+     {
+      "content": {
+       "len": 5053,
+       "sha256": "1faecb62a2b1adf1"
+      },
+      "role": "tool",
+      "tool_call_id": "c2",
+      "tool_calls": []
+     },
+     {
+      "content": {
+       "len": 367,
+       "sha256": "7ba1de1910b3547c"
+      },
+      "role": "tool",
+      "tool_call_id": "c9",
+      "tool_calls": []
+     },
+     {
+      "content": "",
+      "role": "assistant",
+      "tool_call_id": null,
+      "tool_calls": [
+       [
+        "c3",
+        "get_article",
+        "{\"article_no\": 113}"
+       ],
+       [
+        "c4",
+        "read_articles",
+        "{\"article_ids\": [113]}"
+       ]
+      ]
+     },
+     {
+      "content": {
+       "len": 1500,
+       "sha256": "33aadb7e2a07b897"
+      },
+      "role": "tool",
+      "tool_call_id": "c3",
+      "tool_calls": []
+     },
+     {
+      "content": {
+       "len": 2236,
+       "sha256": "8e093c97d8b9322e"
+      },
+      "role": "tool",
+      "tool_call_id": "c4",
+      "tool_calls": []
+     },
+     {
+      "content": "",
+      "role": "assistant",
+      "tool_call_id": null,
+      "tool_calls": [
+       [
+        "c5",
+        "search_law",
+        "{\"query\": \"tiền lương ngày nghỉ\"}"
+       ]
+      ]
+     },
+     {
+      "content": {
+       "len": 3365,
+       "sha256": "83af76919b8893f3"
+      },
+      "role": "tool",
+      "tool_call_id": "c5",
+      "tool_calls": []
+     }
+    ],
+    "tools": [
+     [
+      "search_law",
+      "Tìm trong Bộ luật Lao động các điều gần nghĩa nhất với truy vấn.",
+      {
+       "len": 244,
+       "sha256": "dcd21c920dfa4154"
+      }
+     ],
+     [
+      "get_article",
+      "Đọc nguyên văn một điều của Bộ luật Lao động theo số điều.",
+      {
+       "len": 422,
+       "sha256": "d7bb7b1c89438ed3"
+      }
+     ],
+     [
+      "calc_severance",
+      {
+       "len": 226,
+       "sha256": "984ab370c5771da6"
+      },
+      {
+       "len": 1832,
+       "sha256": "56413a520029e114"
+      }
+     ],
+     [
+      "calc_overtime",
+      {
+       "len": 203,
+       "sha256": "6b89c526843bd328"
+      },
+      {
+       "len": 1926,
+       "sha256": "fe0e81695410a757"
+      }
+     ],
+     [
+      "calc_leave",
+      {
+       "len": 154,
+       "sha256": "7f77c934e160e978"
+      },
+      {
+       "len": 1054,
+       "sha256": "2a7ffa19d9b6eb73"
+      }
+     ],
+     [
+      "read_articles",
+      "Đọc toàn văn các điều đã thấy trong kết quả tìm hoặc dòng Dẫn tới.",
+      {
+       "len": 308,
+       "sha256": "5f160708e7a0e779"
+      }
+     ]
+    ]
+   },
+   {
+    "stream": [
+     {
+      "content": {
+       "len": 3127,
+       "sha256": "47a0297d26ce9dc8"
+      },
+      "role": "system",
+      "tool_call_id": null,
+      "tool_calls": []
+     },
+     {
+      "content": {
+       "len": 10669,
+       "sha256": "7d780a2bd4a96a0e"
+      },
+      "role": "user",
+      "tool_call_id": null,
+      "tool_calls": []
+     }
+    ]
+   }
+  ],
+  "stop_reason": "tool_limit",
+  "tool_calls": [
+   [
+    "search_law",
+    "nghỉ hằng năm",
+    [
+     185,
+     73,
+     49,
+     197,
+     76
+    ]
+   ],
+   [
+    "search_law",
+    "nghỉ hằng năm",
+    [
+     185,
+     73,
+     49,
+     197,
+     76
+    ]
+   ],
+   [
+    "calc_leave",
+    "{\"condition\": \"binh_thuong\", \"months_worked\": 132}",
+    [
+     113,
+     114
+    ]
+   ],
+   [
+    "get_article",
+    "113",
+    [
+     113
+    ]
+   ],
+   [
+    "read_articles",
+    "113",
+    [
+     113
+    ]
+   ],
+   [
+    "search_law",
+    "tiền lương ngày nghỉ",
+    [
+     114,
+     34,
+     45,
+     11,
+     113
+    ]
+   ]
+  ]
+ },
+ "trimmed": {
+  "articles": [
+   27,
+   117,
+   38,
+   34,
+   157,
+   62,
+   21,
+   158,
+   220,
+   147,
+   18,
+   42,
+   137,
+   160,
+   70,
+   4,
+   213,
+   127
+  ],
+  "events": [
+   {
+    "conversation_id": null,
+    "run_id": "trimmed",
+    "seq": 1,
+    "type": "run_start",
+    "v": 1
+   },
+   {
+    "block": {
+     "kind": "plan",
+     "label": "Đang xác định cần tra cứu gì",
+     "status": "running",
+     "type": "step"
+    },
+    "id": "b1",
+    "parent_id": null,
+    "run_id": "trimmed",
+    "seq": 2,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "article_ids": null,
+     "label": "Đã xác định xong",
+     "step_status": "done",
+     "text": "cần tra 2 lượt",
+     "type": "status"
+    },
+    "id": "b1",
+    "run_id": "trimmed",
+    "seq": 3,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b1",
+    "run_id": "trimmed",
+    "seq": 4,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "kind": "search_law",
+     "label": "Đang dò trong luật: đơn phương chấm dứt",
+     "status": "running",
+     "type": "step"
+    },
+    "id": "b2",
+    "parent_id": null,
+    "run_id": "trimmed",
+    "seq": 5,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "article_ids": [
+      27,
+      157,
+      158,
+      42,
+      4
+     ],
+     "label": "Có 5 điều khớp",
+     "step_status": "done",
+     "text": "Điều 27, Điều 157 và 3 điều khác",
+     "type": "status"
+    },
+    "id": "b2",
+    "run_id": "trimmed",
+    "seq": 6,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b2",
+    "run_id": "trimmed",
+    "seq": 7,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "kind": "search_law",
+     "label": "Đang tra: trợ cấp thôi việc",
+     "status": "running",
+     "type": "step"
+    },
+    "id": "b3",
+    "parent_id": null,
+    "run_id": "trimmed",
+    "seq": 8,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "article_ids": [
+      117,
+      34,
+      220,
+      137,
+      4
+     ],
+     "label": "Gom được 5 điều liên quan",
+     "step_status": "done",
+     "text": "Điều 117, Điều 34 và 3 điều khác",
+     "type": "status"
+    },
+    "id": "b3",
+    "run_id": "trimmed",
+    "seq": 9,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b3",
+    "run_id": "trimmed",
+    "seq": 10,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "kind": "evaluate",
+     "label": "Đang đọc kỹ các điều vừa tìm",
+     "status": "running",
+     "type": "step"
+    },
+    "id": "b4",
+    "parent_id": null,
+    "run_id": "trimmed",
+    "seq": 11,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "article_ids": null,
+     "label": "Đã đọc kỹ xong",
+     "step_status": "done",
+     "text": "cần tra thêm",
+     "type": "status"
+    },
+    "id": "b4",
+    "run_id": "trimmed",
+    "seq": 12,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b4",
+    "run_id": "trimmed",
+    "seq": 13,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "kind": "search_law",
+     "label": "Đang lật tìm: bồi thường",
+     "status": "running",
+     "type": "step"
+    },
+    "id": "b5",
+    "parent_id": null,
+    "run_id": "trimmed",
+    "seq": 14,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "article_ids": [
+      38,
+      62,
+      147,
+      160,
+      213
+     ],
+     "label": "Lật ra 5 điều",
+     "step_status": "done",
+     "text": "Điều 38, Điều 62 và 3 điều khác",
+     "type": "status"
+    },
+    "id": "b5",
+    "run_id": "trimmed",
+    "seq": 15,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b5",
+    "run_id": "trimmed",
+    "seq": 16,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "kind": "evaluate",
+     "label": "Đang đối chiếu với câu hỏi",
+     "status": "running",
+     "type": "step"
+    },
+    "id": "b6",
+    "parent_id": null,
+    "run_id": "trimmed",
+    "seq": 17,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "article_ids": null,
+     "label": "Đã đối chiếu xong",
+     "step_status": "done",
+     "text": "cần tra thêm",
+     "type": "status"
+    },
+    "id": "b6",
+    "run_id": "trimmed",
+    "seq": 18,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b6",
+    "run_id": "trimmed",
+    "seq": 19,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "kind": "search_law",
+     "label": "Đang tìm: thời hạn báo trước",
+     "status": "running",
+     "type": "step"
+    },
+    "id": "b7",
+    "parent_id": null,
+    "run_id": "trimmed",
+    "seq": 20,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "article_ids": [
+      34,
+      21,
+      18,
+      70,
+      127
+     ],
+     "label": "Tìm được 5 điều",
+     "step_status": "done",
+     "text": "Điều 34, Điều 21 và 3 điều khác",
+     "type": "status"
+    },
+    "id": "b7",
+    "run_id": "trimmed",
+    "seq": 21,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b7",
+    "run_id": "trimmed",
+    "seq": 22,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "kind": "evaluate",
+     "label": "Đang đọc các điều vừa tìm",
+     "status": "running",
+     "type": "step"
+    },
+    "id": "b8",
+    "parent_id": null,
+    "run_id": "trimmed",
+    "seq": 23,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "article_ids": null,
+     "label": "Đã đọc xong",
+     "step_status": "done",
+     "text": "đủ căn cứ",
+     "type": "status"
+    },
+    "id": "b8",
+    "run_id": "trimmed",
+    "seq": 24,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b8",
+    "run_id": "trimmed",
+    "seq": 25,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "type": "text"
+    },
+    "id": "b9",
+    "parent_id": null,
+    "run_id": "trimmed",
+    "seq": 26,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": "Người",
+     "type": "text_delta"
+    },
+    "id": "b9",
+    "run_id": "trimmed",
+    "seq": 27,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": " lao ",
+     "type": "text_delta"
+    },
+    "id": "b9",
+    "run_id": "trimmed",
+    "seq": 28,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": "động ",
+     "type": "text_delta"
+    },
+    "id": "b9",
+    "run_id": "trimmed",
+    "seq": 29,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": "được ",
+     "type": "text_delta"
+    },
+    "id": "b9",
+    "run_id": "trimmed",
+    "seq": 30,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": "nghỉ ",
+     "type": "text_delta"
+    },
+    "id": "b9",
+    "run_id": "trimmed",
+    "seq": 31,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": "hằng ",
+     "type": "text_delta"
+    },
+    "id": "b9",
+    "run_id": "trimmed",
+    "seq": 32,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": "năm [",
+     "type": "text_delta"
+    },
+    "id": "b9",
+    "run_id": "trimmed",
+    "seq": 33,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": "Điều ",
+     "type": "text_delta"
+    },
+    "id": "b9",
+    "run_id": "trimmed",
+    "seq": 34,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": "113, ",
+     "type": "text_delta"
+    },
+    "id": "b9",
+    "run_id": "trimmed",
+    "seq": 35,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": "khoản",
+     "type": "text_delta"
+    },
+    "id": "b9",
+    "run_id": "trimmed",
+    "seq": 36,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": " 1].",
+     "type": "text_delta"
+    },
+    "id": "b9",
+    "run_id": "trimmed",
+    "seq": 37,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "delta": {
+     "text": {
+      "len": 239,
+      "sha256": "1de1cd023084918f"
+     },
+     "type": "text_delta"
+    },
+    "id": "b9",
+    "run_id": "trimmed",
+    "seq": 38,
+    "type": "block_delta",
+    "v": 1
+   },
+   {
+    "id": "b9",
+    "run_id": "trimmed",
+    "seq": 39,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "block": {
+     "article_no": 113,
+     "clause_no": "1",
+     "law_id": "lao-dong-2019",
+     "type": "citation",
+     "unverified": true
+    },
+    "id": "b10",
+    "parent_id": null,
+    "run_id": "trimmed",
+    "seq": 40,
+    "type": "block_start",
+    "v": 1
+   },
+   {
+    "id": "b10",
+    "run_id": "trimmed",
+    "seq": 41,
+    "type": "block_stop",
+    "v": 1
+   },
+   {
+    "run_id": "trimmed",
+    "seq": 42,
+    "stop_reason": "end_turn",
+    "type": "run_delta",
+    "usage": {
+     "input_tokens": 12370,
+     "output_tokens": 12
+    },
+    "v": 1
+   },
+   {
+    "run_id": "trimmed",
+    "seq": 43,
+    "type": "run_stop",
+    "v": 1
+   }
+  ],
+  "planner_calls": 4,
+  "sent": [
+   {
+    "choose": [
+     {
+      "content": {
+       "len": 3013,
+       "sha256": "1adae142e847a1d2"
+      },
+      "role": "system",
+      "tool_call_id": null,
+      "tool_calls": []
+     },
+     {
+      "content": "Công ty cho tôi nghỉ việc thì tôi được gì?",
+      "role": "user",
+      "tool_call_id": null,
+      "tool_calls": []
+     }
+    ],
+    "tools": [
+     [
+      "search_law",
+      "Tìm trong Bộ luật Lao động các điều gần nghĩa nhất với truy vấn.",
+      {
+       "len": 244,
+       "sha256": "dcd21c920dfa4154"
+      }
+     ],
+     [
+      "get_article",
+      "Đọc nguyên văn một điều của Bộ luật Lao động theo số điều.",
+      {
+       "len": 422,
+       "sha256": "d7bb7b1c89438ed3"
+      }
+     ],
+     [
+      "calc_severance",
+      {
+       "len": 226,
+       "sha256": "984ab370c5771da6"
+      },
+      {
+       "len": 1832,
+       "sha256": "56413a520029e114"
+      }
+     ],
+     [
+      "calc_overtime",
+      {
+       "len": 203,
+       "sha256": "6b89c526843bd328"
+      },
+      {
+       "len": 1926,
+       "sha256": "fe0e81695410a757"
+      }
+     ],
+     [
+      "calc_leave",
+      {
+       "len": 154,
+       "sha256": "7f77c934e160e978"
+      },
+      {
+       "len": 1054,
+       "sha256": "2a7ffa19d9b6eb73"
+      }
+     ],
+     [
+      "read_articles",
+      "Đọc toàn văn các điều đã thấy trong kết quả tìm hoặc dòng Dẫn tới.",
+      {
+       "len": 308,
+       "sha256": "5f160708e7a0e779"
+      }
+     ],
+     [
+      "no_search_needed",
+      "Dùng khi tin nhắn không cần tra cứu luật; viết câu trả lời vào `reply`.",
+      {
+       "len": 347,
+       "sha256": "4f71b909218cf848"
+      }
+     ]
+    ]
+   },
+   {
+    "choose": [
+     {
+      "content": {
+       "len": 3013,
+       "sha256": "1adae142e847a1d2"
+      },
+      "role": "system",
+      "tool_call_id": null,
+      "tool_calls": []
+     },
+     {
+      "content": "Công ty cho tôi nghỉ việc thì tôi được gì?",
+      "role": "user",
+      "tool_call_id": null,
+      "tool_calls": []
+     },
+     {
+      "content": "",
+      "role": "assistant",
+      "tool_call_id": null,
+      "tool_calls": [
+       [
+        "c1",
+        "search_law",
+        "{\"query\": \"đơn phương chấm dứt\"}"
+       ],
+       [
+        "c2",
+        "search_law",
+        "{\"query\": \"trợ cấp thôi việc\"}"
+       ]
+      ]
+     },
+     {
+      "content": {
+       "len": 2923,
+       "sha256": "465b394543962a7d"
+      },
+      "role": "tool",
+      "tool_call_id": "c1",
+      "tool_calls": []
+     },
+     {
+      "content": {
+       "len": 3959,
+       "sha256": "8c161c7191f2cd9f"
+      },
+      "role": "tool",
+      "tool_call_id": "c2",
+      "tool_calls": []
+     }
+    ],
+    "tools": [
+     [
+      "search_law",
+      "Tìm trong Bộ luật Lao động các điều gần nghĩa nhất với truy vấn.",
+      {
+       "len": 244,
+       "sha256": "dcd21c920dfa4154"
+      }
+     ],
+     [
+      "get_article",
+      "Đọc nguyên văn một điều của Bộ luật Lao động theo số điều.",
+      {
+       "len": 422,
+       "sha256": "d7bb7b1c89438ed3"
+      }
+     ],
+     [
+      "calc_severance",
+      {
+       "len": 226,
+       "sha256": "984ab370c5771da6"
+      },
+      {
+       "len": 1832,
+       "sha256": "56413a520029e114"
+      }
+     ],
+     [
+      "calc_overtime",
+      {
+       "len": 203,
+       "sha256": "6b89c526843bd328"
+      },
+      {
+       "len": 1926,
+       "sha256": "fe0e81695410a757"
+      }
+     ],
+     [
+      "calc_leave",
+      {
+       "len": 154,
+       "sha256": "7f77c934e160e978"
+      },
+      {
+       "len": 1054,
+       "sha256": "2a7ffa19d9b6eb73"
+      }
+     ],
+     [
+      "read_articles",
+      "Đọc toàn văn các điều đã thấy trong kết quả tìm hoặc dòng Dẫn tới.",
+      {
+       "len": 308,
+       "sha256": "5f160708e7a0e779"
+      }
+     ]
+    ]
+   },
+   {
+    "choose": [
+     {
+      "content": {
+       "len": 3013,
+       "sha256": "1adae142e847a1d2"
+      },
+      "role": "system",
+      "tool_call_id": null,
+      "tool_calls": []
+     },
+     {
+      "content": "Công ty cho tôi nghỉ việc thì tôi được gì?",
+      "role": "user",
+      "tool_call_id": null,
+      "tool_calls": []
+     },
+     {
+      "content": "",
+      "role": "assistant",
+      "tool_call_id": null,
+      "tool_calls": [
+       [
+        "c1",
+        "search_law",
+        "{\"query\": \"đơn phương chấm dứt\"}"
+       ],
+       [
+        "c2",
+        "search_law",
+        "{\"query\": \"trợ cấp thôi việc\"}"
+       ]
+      ]
+     },
+     {
+      "content": {
+       "len": 2058,
+       "sha256": "8745a01e8b440faf"
+      },
+      "role": "tool",
+      "tool_call_id": "c1",
+      "tool_calls": []
+     },
+     {
+      "content": {
+       "len": 2337,
+       "sha256": "9a241374cade3726"
+      },
+      "role": "tool",
+      "tool_call_id": "c2",
+      "tool_calls": []
+     },
+     {
+      "content": "",
+      "role": "assistant",
+      "tool_call_id": null,
+      "tool_calls": [
+       [
+        "c3",
+        "search_law",
+        "{\"query\": \"bồi thường\"}"
+       ]
+      ]
+     },
+     {
+      "content": {
+       "len": 4258,
+       "sha256": "a75ea62656472861"
+      },
+      "role": "tool",
+      "tool_call_id": "c3",
+      "tool_calls": []
+     }
+    ],
+    "tools": [
+     [
+      "search_law",
+      "Tìm trong Bộ luật Lao động các điều gần nghĩa nhất với truy vấn.",
+      {
+       "len": 244,
+       "sha256": "dcd21c920dfa4154"
+      }
+     ],
+     [
+      "get_article",
+      "Đọc nguyên văn một điều của Bộ luật Lao động theo số điều.",
+      {
+       "len": 422,
+       "sha256": "d7bb7b1c89438ed3"
+      }
+     ],
+     [
+      "calc_severance",
+      {
+       "len": 226,
+       "sha256": "984ab370c5771da6"
+      },
+      {
+       "len": 1832,
+       "sha256": "56413a520029e114"
+      }
+     ],
+     [
+      "calc_overtime",
+      {
+       "len": 203,
+       "sha256": "6b89c526843bd328"
+      },
+      {
+       "len": 1926,
+       "sha256": "fe0e81695410a757"
+      }
+     ],
+     [
+      "calc_leave",
+      {
+       "len": 154,
+       "sha256": "7f77c934e160e978"
+      },
+      {
+       "len": 1054,
+       "sha256": "2a7ffa19d9b6eb73"
+      }
+     ],
+     [
+      "read_articles",
+      "Đọc toàn văn các điều đã thấy trong kết quả tìm hoặc dòng Dẫn tới.",
+      {
+       "len": 308,
+       "sha256": "5f160708e7a0e779"
+      }
+     ]
+    ]
+   },
+   {
+    "choose": [
+     {
+      "content": {
+       "len": 3013,
+       "sha256": "1adae142e847a1d2"
+      },
+      "role": "system",
+      "tool_call_id": null,
+      "tool_calls": []
+     },
+     {
+      "content": "Công ty cho tôi nghỉ việc thì tôi được gì?",
+      "role": "user",
+      "tool_call_id": null,
+      "tool_calls": []
+     },
+     {
+      "content": "",
+      "role": "assistant",
+      "tool_call_id": null,
+      "tool_calls": [
+       [
+        "c1",
+        "search_law",
+        "{\"query\": \"đơn phương chấm dứt\"}"
+       ],
+       [
+        "c2",
+        "search_law",
+        "{\"query\": \"trợ cấp thôi việc\"}"
+       ]
+      ]
+     },
+     {
+      "content": {
+       "len": 2058,
+       "sha256": "8745a01e8b440faf"
+      },
+      "role": "tool",
+      "tool_call_id": "c1",
+      "tool_calls": []
+     },
+     {
+      "content": {
+       "len": 2337,
+       "sha256": "9a241374cade3726"
+      },
+      "role": "tool",
+      "tool_call_id": "c2",
+      "tool_calls": []
+     },
+     {
+      "content": "",
+      "role": "assistant",
+      "tool_call_id": null,
+      "tool_calls": [
+       [
+        "c3",
+        "search_law",
+        "{\"query\": \"bồi thường\"}"
+       ]
+      ]
+     },
+     {
+      "content": {
+       "len": 1897,
+       "sha256": "9ca2c7e27397fcd9"
+      },
+      "role": "tool",
+      "tool_call_id": "c3",
+      "tool_calls": []
+     },
+     {
+      "content": "",
+      "role": "assistant",
+      "tool_call_id": null,
+      "tool_calls": [
+       [
+        "c4",
+        "search_law",
+        "{\"query\": \"thời hạn báo trước\"}"
+       ]
+      ]
+     },
+     {
+      "content": {
+       "len": 4610,
+       "sha256": "289d77bdbf619ac0"
+      },
+      "role": "tool",
+      "tool_call_id": "c4",
+      "tool_calls": []
+     }
+    ],
+    "tools": [
+     [
+      "search_law",
+      "Tìm trong Bộ luật Lao động các điều gần nghĩa nhất với truy vấn.",
+      {
+       "len": 244,
+       "sha256": "dcd21c920dfa4154"
+      }
+     ],
+     [
+      "get_article",
+      "Đọc nguyên văn một điều của Bộ luật Lao động theo số điều.",
+      {
+       "len": 422,
+       "sha256": "d7bb7b1c89438ed3"
+      }
+     ],
+     [
+      "calc_severance",
+      {
+       "len": 226,
+       "sha256": "984ab370c5771da6"
+      },
+      {
+       "len": 1832,
+       "sha256": "56413a520029e114"
+      }
+     ],
+     [
+      "calc_overtime",
+      {
+       "len": 203,
+       "sha256": "6b89c526843bd328"
+      },
+      {
+       "len": 1926,
+       "sha256": "fe0e81695410a757"
+      }
+     ],
+     [
+      "calc_leave",
+      {
+       "len": 154,
+       "sha256": "7f77c934e160e978"
+      },
+      {
+       "len": 1054,
+       "sha256": "2a7ffa19d9b6eb73"
+      }
+     ],
+     [
+      "read_articles",
+      "Đọc toàn văn các điều đã thấy trong kết quả tìm hoặc dòng Dẫn tới.",
+      {
+       "len": 308,
+       "sha256": "5f160708e7a0e779"
+      }
+     ]
+    ]
+   },
+   {
+    "stream": [
+     {
+      "content": {
+       "len": 3127,
+       "sha256": "47a0297d26ce9dc8"
+      },
+      "role": "system",
+      "tool_call_id": null,
+      "tool_calls": []
+     },
+     {
+      "content": {
+       "len": 15081,
+       "sha256": "78876f13bf3dc08f"
+      },
+      "role": "user",
+      "tool_call_id": null,
+      "tool_calls": []
+     }
+    ]
+   }
+  ],
+  "stop_reason": "tool_limit",
+  "tool_calls": [
+   [
+    "search_law",
+    "đơn phương chấm dứt",
+    [
+     27,
+     157,
+     158,
+     42,
+     4
+    ]
+   ],
+   [
+    "search_law",
+    "trợ cấp thôi việc",
+    [
+     117,
+     34,
+     220,
+     137,
+     4
+    ]
+   ],
+   [
+    "search_law",
+    "bồi thường",
+    [
+     38,
+     62,
+     147,
+     160,
+     213
+    ]
+   ],
+   [
+    "search_law",
+    "thời hạn báo trước",
+    [
+     34,
+     21,
+     18,
+     70,
+     127
+    ]
+   ]
+  ]
+ }
+}

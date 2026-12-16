@@ -165,6 +165,9 @@ def _deepseek(
         tool_step_reasoning=(
             None if settings.tool_step_reasoning == "default" else settings.tool_step_reasoning
         ),
+        answer_reasoning=(
+            None if settings.reasoning_answer == "default" else settings.reasoning_answer
+        ),
     )
 
 

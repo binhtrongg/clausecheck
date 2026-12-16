@@ -9,11 +9,13 @@ import json
 import logging
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import replace
 
 from agent.planner_prompt import tool_result_text
+from agent.tool_read import ToolRead, render_reads
 from ports.llm_client import ChatMessage, ToolSpec
-from retrieval.search import RetrievedArticle
+
+__all__ = ["PlannerBudget", "ToolRead"]
 
 logger = logging.getLogger(__name__)
 
@@ -25,40 +27,17 @@ SHORT_PREVIEW_CHARS = 400
 DISCOUNT_MARGIN = 1.1
 
 
-@dataclass(frozen=True)
-class ToolRead:
-    """One search or article result among the planner's messages."""
-
-    call_id: str
-    searched: tuple[RetrievedArticle, ...]
-    fetched: tuple[RetrievedArticle, ...]
-    preview_chars: int
-    # Fetched articles the planner is told about by title only.
-    hidden: frozenset[int] = frozenset()
-    # Lines shown under searched articles, and one after them all.
-    notes: Mapping[int, str] = field(default_factory=dict)
-    footer: str = ""
-    # The full text of articles the planner asked for.
-    whole: bool = False
-
-    def _fetched_text(self, article: RetrievedArticle) -> str:
-        if article.article_no not in self.hidden:
-            return tool_result_text((article,), self.preview_chars)
-        title = article.chunks[0].article_title
-        return f"Điều {article.article_no}. {title} (đã lấy thêm theo dẫn chiếu)"
-
-    def text(self) -> str:
-        parts = [tool_result_text(self.searched, self.preview_chars, self.notes)]
-        parts += [self._fetched_text(article) for article in self.fetched]
-        parts += [self.footer] if self.footer else []
-        return "\n\n".join(parts)
-
-
 class PlannerBudget:
     def __init__(
-        self, max_tokens: int, chars_per_token: float, *, keep_latest: bool = False
+        self,
+        max_tokens: int,
+        chars_per_token: float,
+        *,
+        keep_latest: bool = False,
+        dedupe: bool = False,
     ) -> None:
         """`keep_latest`: results the planner has not seen yet are never shortened."""
+        self._dedupe = dedupe
         self._keep_latest = keep_latest
         self._max_tokens = max_tokens
         self._chars_per_token = chars_per_token
@@ -100,7 +79,7 @@ class PlannerBudget:
         hidden = shortened = 0
         for index, number in candidates:
             kept[index] = replace(kept[index], hidden=kept[index].hidden | {number})
-            messages = _with_read(messages, kept[index])
+            messages = _with_reads(messages, kept, self._dedupe)
             hidden += 1
             if spent + self.estimate(messages, tools) <= limit:
                 break
@@ -114,7 +93,7 @@ class PlannerBudget:
                 continue
             if read.preview_chars > SHORT_PREVIEW_CHARS:
                 kept[index] = replace(read, preview_chars=SHORT_PREVIEW_CHARS)
-                messages = _with_read(messages, kept[index])
+                messages = _with_reads(messages, kept, self._dedupe)
                 shortened += 1
         logger.info(
             "planner context trimmed: %d fetched articles hidden, %d results shortened",
@@ -139,8 +118,14 @@ def _latest_calls(messages: Sequence[ChatMessage]) -> frozenset[str]:
     return frozenset(call.id for call in asked)
 
 
-def _with_read(messages: list[ChatMessage], read: ToolRead) -> list[ChatMessage]:
+def _with_reads(
+    messages: list[ChatMessage], reads: Sequence[ToolRead], dedupe: bool
+) -> list[ChatMessage]:
+    """Every result is written again: shortening one may bring back what a later one left out."""
+    texts = dict(zip((r.call_id for r in reads), render_reads(reads, dedupe), strict=True))
     return [
-        replace(message, content=read.text()) if message.tool_call_id == read.call_id else message
+        replace(message, content=texts[message.tool_call_id])
+        if message.tool_call_id in texts
+        else message
         for message in messages
     ]
