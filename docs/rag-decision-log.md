@@ -1003,3 +1003,5 @@ Chấm lại từ hai file answers, không sinh lại. Judge phụ là một mod
 **Lỗi tìm thấy sau khi đo.** Vòng calc dự phòng chạy sau lượt planner thứ hai, nên có câu dùng 3 lời gọi planner (trần 2). Đã sửa; nhánh A và R không đổi. C1 và C2 phải đo lại trên bản đã sửa trước khi kết luận lần cuối.
 
 **Quyết định.** Không bật `plan_once` ở profile nào. Cờ giữ mặc định tắt. R (cờ `planner_round_cap_2` có sẵn) nhanh hơn A ở p50 1,2 s và p95 6,6 s, rẻ hơn, và cũng có vòng calc sau trần 2; đây là một ứng viên riêng nếu muốn thử tiếp.
+
+**Cập nhật 17/12/2026 (đo lại C1, C2 trên `c64bebd`).** Kết quả nằm ở `eval/reports/dev-planner-arch-summary.md`. Không đổi ngưỡng. A và R là số đêm trước. Trung vị hiệu theo cặp 1,35 s (cần 2,0 s): trượt rõ, nên `plan_once` vẫn không đạt. p50 của C1 1,73 s sát ngưỡng. Tiêu chí 3 trượt: behavior_ok 41/44 so với A 42/44 (q402 vi phạm must_not_say), điểm mềm 0,880 so với ngưỡng 0,896. Tiêu chí 5 đạt sau khi sửa lỗi (tối đa 2 lời gọi). Cờ vẫn mặc định tắt. Chưa chạy thêm lượt A.
