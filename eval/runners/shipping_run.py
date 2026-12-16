@@ -14,6 +14,7 @@ import argparse
 import asyncio
 import logging
 import re
+from pathlib import Path
 from typing import Literal
 
 from adapters.providers.usage import Caps
@@ -33,10 +34,10 @@ logger = logging.getLogger("eval.shipping_run")
 
 REPORTS_DIR = EVAL_DIR / "reports"
 GOLDEN_DIR = EVAL_DIR / "golden"
-# The cumulative session ledger (data/cache/usage.json) already holds ~2.24 USD from the
-# 2026-12-09..14 dev and frozen-test runs; raised from 2.2 so the 0.30 USD post-amendment
-# shipping_v2 dev run is not blocked by prior spend while preserving a strict ceiling.
-SESSION_CAP_USD = 2.6
+# The cumulative session ledger (data/cache/usage.json) holds ~2.38 USD after the
+# 2026-12-09..15 dev and v1 frozen-test runs; raised from 2.6 so the 46-question
+# heldout_v2 run (HARD_CAP_USD = 0.40) is not blocked by prior spend.
+SESSION_CAP_USD = 3.0
 DEEPSEEK_LOGGER = "adapters.providers.deepseek"
 TOKEN_LINE = re.compile(
     r"estimated (?P<ei>\d+) in, (?P<eo>\d+) out; counted (?P<ci>\d+) in, (?P<co>\d+) out"
@@ -98,12 +99,12 @@ def dev_questions(groups: set[str]) -> list[DevQuestion]:
     return [q for q in load_dev(GOLDEN_DIR) if q.group not in groups]
 
 
-def _context_of(question: DevQuestion) -> RunContext | None:
+def _context_of(question: DevQuestion, golden_dir: Path = GOLDEN_DIR) -> RunContext | None:
     """The attachment text as the chat would hand it over (one page per file)."""
     if not question.attachments:
         return None
     texts = tuple(
-        AttachmentText(number, (PageText(1, (GOLDEN_DIR / name).read_text(encoding="utf-8")),))
+        AttachmentText(number, (PageText(1, (golden_dir / name).read_text(encoding="utf-8")),))
         for number, name in enumerate(question.attachments, start=1)
     )
     return RunContext(attachments=texts)
@@ -121,7 +122,9 @@ def _result(question: DevQuestion, ranked: list[int]) -> QuestionResult:
     )
 
 
-async def _one(container: Container, question: DevQuestion) -> QuestionResult:
+async def _one(
+    container: Container, question: DevQuestion, golden_dir: Path = GOLDEN_DIR
+) -> QuestionResult:
     found = await container.pipeline.retriever.search(question.question, DEPTH)
     result = _result(question, [a.article_no for a in found])
     tokens = _TokenLines()
@@ -129,7 +132,7 @@ async def _one(container: Container, question: DevQuestion) -> QuestionResult:
     watched.addHandler(tokens)
     try:
         await answer_question(
-            container, container.pipeline, question, result, _context_of(question)
+            container, container.pipeline, question, result, _context_of(question, golden_dir)
         )
     finally:
         watched.removeHandler(tokens)
@@ -144,6 +147,7 @@ async def run(
     max_usd: float,
     tag: str,
     split: str = "dev",
+    golden_dir: Path = GOLDEN_DIR,
 ) -> Report:
     caps = Caps(max_usd, settings.max_session_usd, settings.max_daily_neurons)
     container = build_container(settings, caps)
@@ -158,7 +162,7 @@ async def run(
     lines = REPORTS_DIR / f"{split}-shipping-{tag}-{stamp}.jsonl"
     results: list[QuestionResult] = []
     for question in questions:
-        results.append(await _one(container, question))
+        results.append(await _one(container, question, golden_dir))
         # One line per question as soon as it is done, so that a stop loses nothing.
         with lines.open("a", encoding="utf-8") as out:
             out.write(results[-1].model_dump_json() + "\n")
@@ -171,8 +175,9 @@ def _report(
 ) -> Report:
     config = _config(container, settings)
     config.split = split
+    unmeasured = "" if split != "dev" or settings.profile == "shipping" else UNMEASURED
     config.agent = (
-        f"{settings.profile} profile{'' if settings.profile == 'shipping' else UNMEASURED}, "
+        f"{settings.profile} profile{unmeasured}, "
         f"planner={settings.planner}, "
         f"tool_step_reasoning={settings.tool_step_reasoning}: {settings.agent_prompt_version}"
     )

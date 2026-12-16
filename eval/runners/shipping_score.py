@@ -29,7 +29,8 @@ REPORTS = EVAL_DIR / "reports"
 JUDGE_DIR = REPORTS / "shipping-judge"
 LEDGER_DIR = EVAL_DIR.parent / "data/cache"
 # One ledger and cap per graded report, apart from the generator's session budget.
-MAX_JUDGE_USD = 0.15
+# Raised from 0.15 to 0.25 to cover the 46-question heldout_v2 set (~0.115 USD est. + margin).
+MAX_JUDGE_USD = 0.25
 
 
 @dataclass(frozen=True)
@@ -40,7 +41,12 @@ class Page:
 
 
 async def run(
-    name: str, estimated_usd: float | None, split: str = "dev", *, allow_new_judge: bool = False
+    name: str,
+    estimated_usd: float | None,
+    split: str = "dev",
+    *,
+    allow_new_judge: bool = False,
+    golden_dir: Path | None = None,
 ) -> Page:
     judge = judge_identity(Settings())
     report = Report.model_validate_json((REPORTS / name).read_text(encoding="utf-8"))
@@ -51,7 +57,7 @@ async def run(
     ledger = LEDGER_DIR / f"judge_{name.removesuffix('.json')}{file_suffix(judge)}.json"
     settings = Settings(max_judge_usd=MAX_JUDGE_USD, judge_ledger_file=ledger)
     llm, meter = build_judge_llm(settings)
-    source = CaseSource(REPORTS / name, split=split)
+    source = CaseSource(REPORTS / name, golden_dir=golden_dir, split=split)
     cases = {i: source.case(i) for i, r in source.results.items() if r.answer}
     directory.mkdir(exist_ok=True)
     out = directory / name.replace(".json", ".jsonl")
@@ -65,7 +71,11 @@ async def run(
         logger.error("%s: %s", name, failure)
     records = read_records(out)
     report.config.judge = judge.id
-    judged = Judged(score(name, records, split), {r.question_id: r for r in records})
+    judged = Judged(
+        score(name, records, split, golden_dir),
+        {r.question_id: r for r in records},
+        source.group_b_checks(),
+    )
     text = render(report, judged, estimated_usd, meter.session_usd)
     if warnings:
         text = f"**{warnings[0]}**\n\n{text}"
@@ -76,7 +86,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
     parser.add_argument("--estimated-usd", type=float)
-    parser.add_argument("--split", choices=["dev", "test"], default="dev")
+    parser.add_argument("--split", choices=["dev", "test", "heldout_v2"], default="dev")
+    parser.add_argument("--dir", type=Path, default=None, help="golden set directory")
     add_allow_new_judge(parser)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -87,6 +98,7 @@ def main() -> None:
             args.estimated_usd,
             args.split,
             allow_new_judge=args.allow_new_judge,
+            golden_dir=args.dir,
         )
     )
     target = REPORTS / page.file_name

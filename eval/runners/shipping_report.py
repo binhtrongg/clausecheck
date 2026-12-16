@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from eval.judge.runs import JudgeRecord
+from eval.metrics.group_b import GroupBCheck
 from eval.runners.oracle_score import Scored
 from eval.runners.report import AnswerRecord, QuestionResult, Report, SearchRecord
 
@@ -20,6 +21,7 @@ CALC_PREFIX = "calc_"
 class Judged:
     scores: dict[str, Scored]
     records: dict[str, JudgeRecord]
+    group_b_checks: tuple[GroupBCheck, ...] = ()
 
 
 def _mean(values: Sequence[float]) -> str:
@@ -69,7 +71,30 @@ def _search_capped(search: SearchRecord) -> bool:
     return search.search_limit_reached or search.stop_reason == TOOL_LIMIT
 
 
-def _tools(report: Report) -> list[str]:
+def _group_b_code(checks: Sequence[GroupBCheck]) -> list[str]:
+    if not checks:
+        return []
+    numeric = [c for c in checks if c.kind == "numeric"]
+    clarify = [c for c in checks if c.kind == "no_money_amount"]
+    parts = [f"{c.question_id}={'ok' if c.passed else 'miss'}" for c in numeric]
+    lines: list[str] = []
+    if numeric:
+        ok = sum(c.passed for c in numeric)
+        lines.append(
+            f"- Kiểm tra số liệu nhóm B bằng code (không đổi điểm mềm/overall): "
+            f"{ok}/{len(numeric)} khớp đáp án chuẩn ({', '.join(parts)})."
+        )
+    if clarify:
+        flagged = [c.question_id for c in clarify if not c.passed]
+        lines.append(
+            f"- Cờ tiền ở câu thiếu dữ kiện (clarify): {len(flagged)}/{len(clarify)}"
+            + (f" ({', '.join(flagged)})" if flagged else "")
+            + "."
+        )
+    return lines
+
+
+def _tools(report: Report, group_b_checks: Sequence[GroupBCheck] = ()) -> list[str]:
     answers = [(r, r.answer) for r in report.results if r.answer]
     group_b = [(r, a) for r, a in answers if r.group == "B"]
     group_d = [(r, a) for r, a in answers if r.group == "D"]
@@ -78,6 +103,7 @@ def _tools(report: Report) -> list[str]:
         f"- Nhóm B: {sum(calc_calls(a) for _, a in group_b)} lần gọi công cụ tính, "
         f"{sum(calc_calls(a) > 0 for _, a in group_b)}/{len(group_b)} câu có gọi "
         f"({', '.join(f'{r.id}={calc_calls(a)}' for r, a in group_b)}).",
+        *_group_b_code(group_b_checks),
         f"- Nhóm D dùng pending_amendments: {sum(bool(a.amendment_ids) for _, a in group_d)}"
         f"/{len(group_d)} câu ({', '.join(f'{r.id}={a.amendment_ids}' for r, a in group_d)}).",
         f"- Chạm trần {TOOL_LIMIT}: {len(capped)}/{len(answers)} câu {capped}.",
@@ -158,6 +184,11 @@ def _overall(report: Report, judged: Judged) -> list[str]:
 
 def render(report: Report, judged: Judged, estimated_usd: float | None, judge_usd: float) -> str:
     config = report.config
+    unlawful_note = (
+        "`refuse_unlawful` (q311, q312) chưa được người hiệu chỉnh; hai câu này chưa duyệt. "
+        if config.split == "dev"
+        else ""
+    )
     parts = [
         f"Judge: `{config.judge}`",
         "",
@@ -170,8 +201,7 @@ def render(report: Report, judged: Judged, estimated_usd: float | None, judge_us
         f"Judge `{config.judge}`, chi phí chấm {judge_usd:.4f} USD.",
         "",
         "**Không so sánh trực tiếp với số đo trước PR 8** (đường không streaming, prompt "
-        "`answer-v1`). `refuse_unlawful` (q311, q312) chưa được người hiệu chỉnh; hai câu này "
-        "chưa duyệt. Chạy bằng `pipeline.run`, không qua lớp guard của chat.",
+        f"`answer-v1`). {unlawful_note}Chạy bằng `pipeline.run`, không qua lớp guard của chat.",
         "",
         "## Tổng",
         "",
@@ -183,7 +213,7 @@ def render(report: Report, judged: Judged, estimated_usd: float | None, judge_us
         "",
         "## Công cụ",
         "",
-        *_tools(report),
+        *_tools(report, judged.group_b_checks),
         "",
         "## Chi phí và độ trễ",
         "",

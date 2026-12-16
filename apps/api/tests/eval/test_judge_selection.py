@@ -120,7 +120,11 @@ async def test_resuming_a_file_with_another_judge_calls_nothing(tmp_path: Path) 
 
 @pytest.mark.parametrize(
     ("split", "agent"),
-    [("test", None), ("dev", "shipping profile, planner=False")],
+    [
+        ("test", None),
+        ("heldout_v2", "shipping_v2 profile"),
+        ("dev", "shipping profile, planner=False"),
+    ],
 )
 def test_a_frozen_set_needs_the_flag_for_another_judge(split: str, agent: str | None) -> None:
     with pytest.raises(JudgeRefused, match="--allow-new-judge"):

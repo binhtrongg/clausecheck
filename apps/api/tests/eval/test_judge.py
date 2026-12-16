@@ -2,10 +2,12 @@
 
 import json
 from collections.abc import Sequence
+from pathlib import Path
 
 import httpx
 import pytest
 from eval.judge.agreement import agreement
+from eval.judge.cases import CaseSource, default_golden_dir
 from eval.judge.grades import overall_of, soft_score
 from eval.judge.llm_judge import JudgeParseError, LLMJudge, parse_judgement, unquoted_points
 from eval.judge.rubric import user_prompt
@@ -182,3 +184,152 @@ def test_evidence_may_differ_only_in_list_markers_case_and_space(
 ) -> None:
     judgement = parse_judgement(_covered(evidence), CASE)
     assert (unquoted_points(judgement, answer) == []) is quoted
+
+
+def test_case_source_includes_clause_amendments_in_cited_articles(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    golden = tmp_path / "golden"
+    golden.mkdir()
+    (golden / "questions.jsonl").write_text(
+        json.dumps({"id": "q1", "group": "D", "question": "q", "split": "heldout_v2"}) + "\n",
+        encoding="utf-8",
+    )
+    (golden / "labels.jsonl").write_text(
+        json.dumps(
+            {
+                "id": "q1",
+                "expected_behavior": "answer",
+                "key_points": [{"text": "p", "required": True}],
+                "must_not_say": [],
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    articles = tmp_path / "articles.jsonl"
+    articles.write_text(
+        "\n".join(
+            [
+                json.dumps(
+                    {"article_no": 139, "article_title": "Thai sản", "text": "", "clauses": []}
+                ),
+                json.dumps(
+                    {
+                        "article_no": 220,
+                        "article_title": "Hiệu lực",
+                        "text": "Từ 2021.",
+                        "clauses": [],
+                    }
+                ),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    chunks = tmp_path / "chunks.jsonl"
+    chunks.write_text(
+        "\n".join(
+            [
+                json.dumps(
+                    {
+                        "chunk_id": "lao-dong-2019:139:1",
+                        "law_id": "lao-dong-2019",
+                        "article_no": 139,
+                        "clause_no": "1",
+                        "article_title": "Thai sản",
+                        "text": "07 tháng.",
+                        "amended_by": [
+                            {
+                                "amending_law": "Luật Dân số số 113/2025/QH15",
+                                "effective_dates": ["2026-07-01"],
+                                "scope": "clause",
+                            }
+                        ],
+                    }
+                ),
+                json.dumps(
+                    {
+                        "chunk_id": "lao-dong-2019:220",
+                        "law_id": "lao-dong-2019",
+                        "article_no": 220,
+                        "clause_no": None,
+                        "article_title": "Hiệu lực",
+                        "text": "Từ 2021.",
+                        "amended_by": [
+                            {
+                                "amending_law": "Luật 71/2025/QH15",
+                                "effective_dates": ["2026-01-01"],
+                                "scope": "chapter",
+                            }
+                        ],
+                    }
+                ),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    report = tmp_path / "report.json"
+    report.write_text(
+        json.dumps(
+            {
+                "started_at": "2026-12-16T00:00:00Z",
+                "config": {
+                    "embedder_provider": "none",
+                    "embedder_id": "e",
+                    "embedder_dim": 0,
+                    "generator_provider": "deepseek",
+                    "generator_model": "g",
+                    "reranker": "none",
+                    "vector_store": "none",
+                    "top_k": 5,
+                    "chunking": "c",
+                    "prompt_version": "answer-v4",
+                    "git_commit": "abc",
+                    "split": "heldout_v2",
+                },
+                "usage": {
+                    "estimated_usd": 0,
+                    "cost_usd": 0,
+                    "session_usd": 0,
+                    "requests": 0,
+                    "input_tokens": 0,
+                    "output_tokens": 0,
+                    "neurons": 0,
+                    "neurons_today": 0,
+                },
+                "stopped_early": None,
+                "summary": [],
+                "misses": [],
+                "results": [
+                    {
+                        "id": "q1",
+                        "group": "D",
+                        "expected": [139],
+                        "ranked": [139],
+                        "label_verified": True,
+                        "answer": {
+                            "id": "q1",
+                            "text": "a [Điều 139, khoản 1]",
+                            "citations": ["Điều 139 khoản 1", "Điều 220"],
+                            "ungrounded": [],
+                            "rejected_text": None,
+                            "llm_calls": 1,
+                            "input_tokens": 0,
+                            "output_tokens": 0,
+                            "attachment_ignored": False,
+                        },
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr("eval.judge.cases.ARTICLES_FILE", articles)
+    source = CaseSource(report, golden_dir=golden, split="heldout_v2", chunks_file=chunks)
+    cited = {c.article_no: c.text for c in source.case("q1").cited_articles}
+    assert "Amended by Luật Dân số số 113/2025/QH15, effective 2026-07-01" in cited[139]
+    assert "Amended by" not in cited[220]
+    assert default_golden_dir("heldout_v2").name == "heldout_v2"
+    assert default_golden_dir("dev").name == "golden"
