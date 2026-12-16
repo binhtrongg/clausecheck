@@ -5,6 +5,7 @@ from datetime import datetime
 from pydantic import BaseModel
 
 from eval.metrics.retrieval import GroupScore, Miss
+from ports.run_log import RunTimings
 
 
 class RunConfig(BaseModel):
@@ -71,6 +72,45 @@ class TokenCheck(BaseModel):
     counted_output: int
 
 
+class CallTrace(BaseModel):
+    """One model call as the runner saw it. Times are from the start of the question."""
+
+    step: str
+    # Planning calls of the question so far, this one included; None for the answer.
+    round: int | None = None
+    start_ms: int
+    duration_ms: int
+    # First piece of the reply, reasoning included, and first visible text. Only a streamed
+    # call has them: the calls that choose tools are not streamed.
+    first_token_ms: int | None = None
+    first_text_ms: int | None = None
+    input_tokens: int | None = None
+    cached_tokens: int | None = None
+    output_tokens: int | None = None
+    reasoning_tokens: int | None = None
+    # The error's type name when the call failed.
+    error: str | None = None
+
+
+class ToolTrace(BaseModel):
+    """`embed`, `qdrant`, `rerank`, or `step:<kind>` for a step the run showed."""
+
+    kind: str
+    start_ms: int
+    duration_ms: int
+    # An embedding served from the disk cache.
+    cached: bool = False
+
+
+class RepeatTrace(BaseModel):
+    """Articles one planning call was sent although an earlier place in it had them."""
+
+    same_round_articles: int
+    same_round_chars: int
+    earlier_rounds_articles: int
+    earlier_rounds_chars: int
+
+
 class AnswerRecord(BaseModel):
     id: str
     text: str
@@ -99,6 +139,14 @@ class AnswerRecord(BaseModel):
     steps: list[str] = []
     # Generation attempts, when a truncated reply was retried.
     attempts: int = 1
+    # Every model and tool call of every attempt; absent from older reports.
+    calls: list[CallTrace] = []
+    tool_traces: list[ToolTrace] = []
+    repeats: list[RepeatTrace] = []
+    # Where this answer came among the arms of a comparison, for the same question.
+    arm_position: int | None = None
+    # Stage durations of the attempt that answered, as the chat records them.
+    timings: RunTimings | None = None
 
 
 class QuestionResult(BaseModel):

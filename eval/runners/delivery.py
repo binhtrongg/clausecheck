@@ -11,7 +11,7 @@ import time
 
 from adapters.fakes.event_sink import RecordingEventSink
 from agent.answer import Answer
-from events.schema import BlockDelta, BlockStart, Event, StepBlock, TextDelta
+from events.schema import BlockDelta, BlockStart, BlockStop, Event, StepBlock, TextDelta
 
 WHOLE_ANSWER_HELP = (
     "legacy path: no streaming, the answer is checked whole and asked again once. "
@@ -52,13 +52,25 @@ def step_kinds(sink: RecordingEventSink) -> list[str]:
 
 
 class TimedSink(RecordingEventSink):
-    """Keeps the events and when the first text of the answer arrived."""
+    """Keeps the events, when the first text of the answer arrived, and how long each step
+    took."""
 
     def __init__(self) -> None:
         super().__init__()
         self.first_text_at: float | None = None
+        # Kind, start and end of each finished step, in `time.monotonic()` seconds.
+        self.steps: list[tuple[str, float, float]] = []
+        self._open: dict[str, tuple[str, float]] = {}
+
+    def _time_step(self, event: Event) -> None:
+        if isinstance(event, BlockStart) and isinstance(event.block, StepBlock):
+            self._open[event.id] = (event.block.kind, time.monotonic())
+        elif isinstance(event, BlockStop) and event.id in self._open:
+            kind, started = self._open.pop(event.id)
+            self.steps.append((kind, started, time.monotonic()))
 
     async def emit(self, event: Event) -> None:
+        self._time_step(event)
         is_text = isinstance(event, BlockDelta) and isinstance(event.delta, TextDelta)
         if is_text and self.first_text_at is None:
             self.first_text_at = time.monotonic()
