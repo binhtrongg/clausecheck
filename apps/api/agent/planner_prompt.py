@@ -3,6 +3,7 @@
 from collections.abc import Mapping, Sequence
 from typing import Literal
 
+from agent.prompts import chunk_amendment_lines
 from retrieval.search import RetrievedArticle
 
 PlanPromptVersion = Literal["plan-v0", "plan-v1", "plan-v2"]
@@ -76,6 +77,13 @@ def tool_result_text(
     texts: list[str] = []
     for article in articles:
         text = "\n".join(chunk.text for chunk in article.chunks)[:max_chars]
-        note = (notes or {}).get(article.article_no)
-        texts.append(f"{text}\n{note}" if note else text)
+        amendments = tuple(
+            dict.fromkeys(
+                line for chunk in article.chunks for line in chunk_amendment_lines(chunk)[:1]
+            )
+        )
+        extra = [*amendments]
+        if note := (notes or {}).get(article.article_no):
+            extra.append(note)
+        texts.append("\n".join([text, *extra]) if extra else text)
     return "\n\n".join(texts)

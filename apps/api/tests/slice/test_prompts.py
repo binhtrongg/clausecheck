@@ -10,16 +10,20 @@ from adapters.fakes.llm import ScriptedLLM
 from agent.answer import AnswerPipeline
 from agent.citations import find_citations
 from agent.draft import UNCITED_FALLBACK
+from agent.planner_prompt import tool_result_text
 from agent.prompts import (
     PROMPT_VERSION,
     REFUSAL_PREFIX,
     REFUSAL_PREFIXES,
     SYSTEM_PROMPT,
     UNLAWFUL_PREFIX,
+    chunk_amendment_lines,
     is_refusal,
     user_prompt,
 )
 from events.emitter import RunEmitter
+from retrieval.catalog import ChunkAmendment, LawChunk
+from retrieval.search import RetrievedArticle
 from tests.slice.support import build_pipeline
 
 EMITTER_CLOCK = FixedClock(datetime(2026, 12, 9, tzinfo=UTC))
@@ -104,7 +108,7 @@ def test_nothing_that_varies_is_in_the_system_prompt() -> None:
 
 
 def test_the_prompt_version_names_this_prompt() -> None:
-    assert PROMPT_VERSION == "answer-v3"
+    assert PROMPT_VERSION == "answer-v4"
 
 
 def test_a_refusal_stops_after_the_reason_and_a_partial_answer_names_the_gap() -> None:
@@ -112,3 +116,77 @@ def test_a_refusal_stops_after_the_reason_and_a_partial_answer_names_the_gap() -
     assert "Không kể thêm nội dung" in SYSTEM_PROMPT
     assert "không dùng giọng khẳng định tuyệt đối" in SYSTEM_PROMPT
     assert "phần nào chưa có căn cứ" in SYSTEM_PROMPT
+    assert "Điều 220" in SYSTEM_PROMPT
+
+
+def test_clause_scope_amendment_helper_renders_clause_only_without_raw_text() -> None:
+    clause_amend = ChunkAmendment(
+        amending_law="Luật Dân số số 113/2025/QH15",
+        effective_dates=("2026-07-01",),
+        scope="clause",
+    )
+    chapter_amend = ChunkAmendment(
+        amending_law="Luật Công nghiệp công nghệ số số 71/2025/QH15",
+        effective_dates=("2026-01-01",),
+        scope="chapter",
+    )
+    amended = LawChunk(
+        chunk_id="lao-dong-2019:139:1",
+        law_id="lao-dong-2019",
+        article_no=139,
+        clause_no="1",
+        article_title="Nghỉ thai sản",
+        text="1. Lao động nữ được nghỉ thai sản...",
+        amended_by=(clause_amend, chapter_amend),
+    )
+    chapter_only = LawChunk(
+        chunk_id="lao-dong-2019:218",
+        law_id="lao-dong-2019",
+        article_no=218,
+        clause_no=None,
+        article_title="Miễn, giảm thủ tục",
+        text="Người sử dụng lao động...",
+        amended_by=(chapter_amend,),
+    )
+    plain = LawChunk(
+        chunk_id="lao-dong-2019:1",
+        law_id="lao-dong-2019",
+        article_no=1,
+        clause_no=None,
+        article_title="Phạm vi",
+        text="Bộ luật này...",
+    )
+
+    assert chunk_amendment_lines(amended) == (
+        "Amended by Luật Dân số số 113/2025/QH15, effective 2026-07-01",
+    )
+    assert chunk_amendment_lines(chapter_only) == ()
+    assert chunk_amendment_lines(plain) == ()
+
+    prompt = user_prompt(
+        "hỏi",
+        [
+            RetrievedArticle(139, 1.0, (amended,)),
+            RetrievedArticle(218, 0.9, (chapter_only,)),
+            RetrievedArticle(1, 0.8, (plain,)),
+        ],
+    )
+    assert (
+        "1. Lao động nữ được nghỉ thai sản...\n"
+        "Amended by Luật Dân số số 113/2025/QH15, effective 2026-07-01"
+    ) in prompt
+    assert "71/2025/QH15" not in prompt
+    assert "raw_text" not in prompt
+
+    preview = tool_result_text(
+        [
+            RetrievedArticle(139, 1.0, (amended,)),
+            RetrievedArticle(218, 0.9, (chapter_only,)),
+            RetrievedArticle(1, 0.8, (plain,)),
+        ],
+        max_chars=15,
+    )
+    first, second, third = preview.split("\n\n")
+    assert first.endswith("Amended by Luật Dân số số 113/2025/QH15, effective 2026-07-01")
+    assert len(first.splitlines()) == 2  # truncated chunk text + 1 amendment line (< 2 lines/chunk)
+    assert "Amended by" not in second and "Amended by" not in third

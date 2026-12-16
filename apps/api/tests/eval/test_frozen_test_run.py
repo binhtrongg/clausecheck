@@ -16,12 +16,18 @@ def measured_settings() -> Settings:
     return Settings(profile="shipping", auto_title=False)
 
 
-def test_the_shipping_profile_is_the_frozen_configuration_but_for_the_neutral_flags() -> None:
+def test_the_shipping_profile_flags_match_the_frozen_configuration(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(frozen, "PROMPT_VERSION", frozen.FROZEN_PROMPT_VERSION)
     assert frozen.deviations(measured_settings()) == []
     assert set(frozen.BEHAVIOUR_NEUTRAL_FLAGS) == {"auto_title"}
 
 
-def test_a_measurement_with_conversation_naming_on_is_refused() -> None:
+def test_a_measurement_with_conversation_naming_on_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(frozen, "PROMPT_VERSION", frozen.FROZEN_PROMPT_VERSION)
     found = frozen.deviations(Settings(profile="shipping"))
     assert len(found) == 1 and found[0].startswith("auto_title")
 
@@ -50,19 +56,22 @@ def test_the_eval_runner_always_turns_conversation_naming_off(
     ],
 )
 def test_any_flag_that_is_not_the_frozen_value_is_named(
-    override: dict[str, object], name: str
+    override: dict[str, object], name: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(frozen, "PROMPT_VERSION", frozen.FROZEN_PROMPT_VERSION)
     settings = Settings(profile="shipping", auto_title=False, **override)  # type: ignore[arg-type]
     found = frozen.deviations(settings)
     assert len(found) == 1 and found[0].startswith(name)
 
 
 def test_a_changed_prompt_version_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(frozen, "PROMPT_VERSION", "answer-v4")
+    assert any("prompt_version" in r for r in frozen.deviations(measured_settings()))
+    monkeypatch.setattr(frozen, "PROMPT_VERSION", "answer-v5")
     assert any("prompt_version" in r for r in frozen.deviations(measured_settings()))
 
 
 def test_a_second_run_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(frozen, "PROMPT_VERSION", frozen.FROZEN_PROMPT_VERSION)
     monkeypatch.setattr(frozen, "REPORTS_DIR", tmp_path)
     monkeypatch.setattr(frozen, "tree_is_clean", lambda: True)
     assert frozen.refusals(measured_settings()) == []
@@ -71,6 +80,7 @@ def test_a_second_run_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 
 
 def test_a_dirty_tree_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(frozen, "PROMPT_VERSION", frozen.FROZEN_PROMPT_VERSION)
     monkeypatch.setattr(frozen, "REPORTS_DIR", tmp_path)
     monkeypatch.setattr(frozen, "tree_is_clean", lambda: False)
     assert "uncommitted" in frozen.refusals(measured_settings())[0]
