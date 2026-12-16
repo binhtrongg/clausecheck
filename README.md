@@ -86,7 +86,7 @@ Profile `shipping` (v1), commit `244750e`, generator `deepseek-flash`, embedder 
 | E | out of scope | 4 | 4/4 | 0.917 |
 | all | | 24 | 21/24 | 0.745 |
 
-`behavior_ok` asks whether the system did the right kind of thing: answer when it should answer, refuse when it should refuse. The soft score averages over required key points (covered 1, partial 0.5, missing 0). Fully passing (right behavior, no missing point, nothing forbidden said) was 15/24. Other numbers: 3.33 LLM calls per question, time to first text p50 7.9 s and p95 16.6 s, generation cost 3.60 USD per 1000 questions. That cost counts all input at the full price, including input the provider served from its cache, so it is an upper bound.
+`behavior_ok` asks whether the system did the right kind of thing: answer when it should answer, refuse when it should refuse. The soft score averages over required key points (covered 1, partial 0.5, missing 0). Fully passing (right behavior, no missing point, nothing forbidden said) was 15/24. Other numbers: 3.33 LLM calls per question, time to first text p50 7.9 s and p95 16.6 s, generation cost 3.60 USD per 1000 questions (judge not included, off-peak prices). That cost counts all input at the full price, including input the provider served from its cache, so it is an upper bound.
 
 The measured weak spot is group D: 0/3. My unverified guess is that the answer prompt does not see the effective date of an amendment. I did not rerun v1, because a test set is used once. A later change (`answer-v4`, PR #93) shows amendment metadata to the planner and answer prompts.
 
@@ -105,7 +105,22 @@ The deployed demo runs `shipping_v2`, which adds a persona, off-topic skipping, 
 | E | out of scope | 12 | 10/12 | 0.931 |
 | all | | 46 | 44/46 | 0.884 |
 
-Fully passing was 33/46, and `citations_ok` was 46/46 (see the note on `citations_ok` below before reading anything into it). The Wilson 95% interval for behavior_ok is 85.5% to 98.8%, again ignoring judge error. Groups are small, group D most of all (3 questions), so the per-group numbers are for reading, not for conclusions. Other numbers: 3.89 LLM calls per question, time to first text p50 10.7 s and p95 20.9 s, generation cost 3.80 USD per 1000 questions at off-peak prices with the cache discount (DeepSeek peak prices are twice as high). No second judge graded this run.
+Fully passing was 33/46, and `citations_ok` was 46/46 (see the note on `citations_ok` below before reading anything into it). The Wilson 95% interval for behavior_ok is 85.5% to 98.8%, again ignoring judge error. Groups are small, group D most of all (3 questions), so the per-group numbers are for reading, not for conclusions. Other numbers: 3.89 LLM calls per question, time to first text p50 10.7 s and p95 20.9 s. No second judge graded this run.
+
+Retries. The set was run once, but inside that run the runner regenerated two answers after a provider error: hE06 (`ReadTimeout`) and hE10 (cut at the 4000-token output cap). This is the automatic retry on provider errors (`ATTEMPTS = 3`); the attempt is not chosen by its result, and the scores are for the second attempt. The v1 run used the same mechanism, and all 24 of its answers succeeded on the first attempt.
+
+Cost of generation, judge not included:
+
+| USD per 1000 questions | off-peak | DeepSeek peak |
+|---|---|---|
+| v2, with the cache discount, dropped attempts excluded | 3.80 | about 7.6 |
+| v2, with the cache discount, dropped attempts included | 4.03 | about 8.1 |
+| v2, no cache discount, dropped attempts excluded | 5.84 | not computed |
+| v1, no cache discount (an upper bound) | 3.60 | not computed |
+
+3.60 and 3.80 are not a like-for-like comparison. On the same no-discount basis it is 3.60 for v1 against 5.84 for v2, on different question sets.
+
+Judge. It must quote the answer word for word as evidence for a point. When a quote was not found in the answer it re-graded the question: 18 re-grades in v2, against 2 over the 24 questions of v1. A point still without a verbatim quote after two re-grades counts as missing. In my reading some verdicts are wrong: hA18, hB02, hE02, hC01, hC03 and hC04 mark as missing something the answer does say, and hE03 and hE04 are debatable. The scores are not changed. Details are in [TEST_FROZEN](eval/golden/heldout_v2/TEST_FROZEN.md) (in Vietnamese).
 
 v1 and v2 are not directly comparable. The questions differ, the profile and prompt differ, and the judge input changed between the two runs (PR #94 adds the "Amended by" line to the articles the judge is shown), so they are not judged identically. In particular, group D going from 0/3 to 3/3 is not a before/after measurement of a fix.
 

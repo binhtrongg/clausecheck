@@ -67,7 +67,7 @@ sha256: 75e68eedd9c9c2bb7f5cb9546ba5d489d4ac1cea8ff2c9c6860ca3a5bd123f92
 
 ## Kết quả lần chạy duy nhất (v2, held-out)
 
-Chạy ngày 2026-12-16 (UTC 11:47 đến 12:01, ngoài giờ cao điểm), git `6b895db`, profile `shipping_v2`, prompt `answer-v4`, sinh `deepseek-flash`, embedder `@cf/baai/bge-m3`, không rerank, judge `cerebras/gpt-oss-120b`. Báo cáo: [`heldout_v2-shipping-v2-frozen-20261216T120126Z.md`](../../reports/heldout_v2-shipping-v2-frozen-20261216T120126Z.md). Không chạy lại phần sinh.
+Chạy ngày 2026-12-16 (UTC 11:47 đến 12:01, ngoài giờ cao điểm), git `6b895db`, profile `shipping_v2`, prompt `answer-v4`, sinh `deepseek-flash`, embedder `@cf/baai/bge-m3`, không rerank, judge `cerebras/gpt-oss-120b`. Báo cáo: [`heldout_v2-shipping-v2-frozen-20261216T120126Z.md`](../../reports/heldout_v2-shipping-v2-frozen-20261216T120126Z.md). Chỉ có một lần chạy; trong lần đó runner tự sinh lại hai câu (xem "Thử lại" bên dưới).
 
 | nhóm | n | behavior_ok | điểm mềm | citations_ok |
 |---|---|---|---|---|
@@ -81,8 +81,27 @@ Chạy ngày 2026-12-16 (UTC 11:47 đến 12:01, ngoài giờ cao điểm), git 
 - Đạt tổng thể: 33/46. Khoảng Wilson 95% của behavior_ok: 85,5% đến 98,8% (không tính sai số của judge).
 - Nhóm D theo câu (đạt tổng thể): hD03 không đạt (thiếu một ý bắt buộc), hD04 đạt, hD06 đạt; cả ba đúng hành vi.
 - Lý do dừng: `enough` 33, `token_budget` 11, `tool_limit` 1, `planner_error` 1 (hE04: phản hồi lập kế hoạch bị cắt ở giới hạn output).
-- Số lần gọi LLM mỗi câu: 3,89. Chữ đầu tiên: p50 10,7 giây, p95 20,9 giây. Sinh: 3,80 USD mỗi 1000 câu (ngoài giờ cao điểm, đã trừ giảm giá cache).
+- Số lần gọi LLM mỗi câu: 3,89. Chữ đầu tiên: p50 10,7 giây, p95 20,9 giây.
 - Kiểm tra số liệu nhóm B bằng code: 7/7 khớp; cờ tiền ở câu clarify: 0/3.
-- Chi phí: sinh 0,1854 USD (theo sổ phiên), chấm 0,1535 USD.
+- Chi phí cả lần chạy: sinh 0,1854 USD (theo sổ phiên, gồm cả lần bị bỏ), chấm 0,1535 USD.
+- Chi phí sinh mỗi 1000 câu, không gồm judge: 3,80 USD (ngoài giờ cao điểm, đã giảm giá cache, không tính lần bị bỏ); 4,03 nếu tính cả; giờ cao điểm khoảng 7,6 đến 8,1.
+- 3,60 của v1 là phần sinh, ngoài giờ cao điểm, không giảm giá cache (cận trên). Trên cùng cơ sở không giảm giá, v2 là 5,84. Không so 3,60 với 3,80 như hai số cùng cơ sở.
 - Đầu vào judge khác lần chạy v1 (PR #94: thêm dòng "Amended by" trong cited_articles), nên v1 và v2 không được chấm giống hệt nhau. Số v1 (điểm mềm 0,745, behavior_ok 21/24, nhóm D 0/3) giữ nguyên.
 - Câu bị loại trước khi đóng băng vì độ tin cậy thấp (6): hA15, hA16, hD02, hD05, hD07, hD08.
+
+### Thử lại
+
+Runner tự sinh lại hE06 (`ReadTimeout`) và hE10 (bị cắt ở trần 4000 token đầu ra) bằng cơ chế thử lại khi nhà cung cấp lỗi (`ATTEMPTS = 3`), không chọn theo kết quả. Điểm là của lần sinh thứ hai. Lần chạy v1 (`244750e`) dùng cùng cơ chế; cả 24 câu thành công ngay lần đầu.
+
+### Ghi chú về judge
+
+Judge chấm lại 18 lần (14 câu) vì đoạn bằng chứng không có nguyên văn trong câu trả lời; v1 chấm lại 2 lần trên 24 câu. Ý vẫn không có bằng chứng nguyên văn sau hai lần chấm lại bị tính là thiếu.
+
+Các verdict sau theo tôi đọc là sai hoặc đáng ngờ. Đây không phải judge thứ hai, không chấm lại điểm, và chỉ xem các câu không đạt cùng nhóm D, nên không nói gì về verdict đạt bị chấm rộng.
+
+| câu | nhận xét |
+|---|---|
+| hA18, hB02, hE02 | câu trả lời có nêu ý bắt buộc nhưng bị tính thiếu vì đoạn bằng chứng của judge không khớp nguyên văn |
+| hC01, hC03, hC04 | câu trả lời có nêu dữ kiện trong tài liệu đính kèm nhưng ý đó bị chấm thiếu |
+| hE03 | bị tính vi phạm, dù câu "công ty phải tham gia bảo hiểm" nằm sau điều kiện "nếu đúng như bạn mô tả" |
+| hE04 | bị chấm sai hành vi, dù đã nói không đủ căn cứ và chỉ sang Luật Bảo hiểm xã hội |

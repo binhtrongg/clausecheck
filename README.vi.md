@@ -86,7 +86,7 @@ Profile `shipping` (v1), commit `244750e`, generator `deepseek-flash`, embedder 
 | E | ngoài phạm vi | 4 | 4/4 | 0,917 |
 | tất cả | | 24 | 21/24 | 0,745 |
 
-`behavior_ok` hỏi hệ thống có làm đúng loại việc không: cần trả lời thì trả lời, cần từ chối thì từ chối. Điểm mềm là trung bình trên các ý bắt buộc (đủ ý 1, một phần 0,5, thiếu 0). Đạt tổng thể (đúng hành vi, không thiếu ý nào, không nói điều bị cấm) là 15/24. Các số khác: 3,33 lần gọi LLM mỗi câu, chữ đầu tiên p50 7,9 giây và p95 16,6 giây, chi phí sinh 3,60 USD mỗi 1000 câu. Chi phí này tính toàn bộ input theo giá đầy đủ, kể cả phần input nhà cung cấp lấy từ cache, nên là cận trên.
+`behavior_ok` hỏi hệ thống có làm đúng loại việc không: cần trả lời thì trả lời, cần từ chối thì từ chối. Điểm mềm là trung bình trên các ý bắt buộc (đủ ý 1, một phần 0,5, thiếu 0). Đạt tổng thể (đúng hành vi, không thiếu ý nào, không nói điều bị cấm) là 15/24. Các số khác: 3,33 lần gọi LLM mỗi câu, chữ đầu tiên p50 7,9 giây và p95 16,6 giây, chi phí sinh 3,60 USD mỗi 1000 câu (không gồm judge, giá ngoài giờ cao điểm). Chi phí này tính toàn bộ input theo giá đầy đủ, kể cả phần input nhà cung cấp lấy từ cache, nên là cận trên.
 
 Điểm yếu đã đo là nhóm D: 0/3. Giả thuyết của tôi, chưa kiểm chứng, là prompt trả lời không thấy ngày hiệu lực của phần sửa đổi. Tôi không chạy lại v1, vì tập test chỉ dùng một lần. Một thay đổi sau đó (`answer-v4`, PR #93) cho prompt lập kế hoạch và prompt trả lời thấy thông tin sửa đổi.
 
@@ -105,7 +105,22 @@ Bản demo chạy `shipping_v2`: thêm persona, bỏ tra cứu với câu lạc 
 | E | ngoài phạm vi | 12 | 10/12 | 0,931 |
 | tất cả | | 46 | 44/46 | 0,884 |
 
-Đạt tổng thể là 33/46, `citations_ok` là 46/46 (đọc ghi chú về `citations_ok` bên dưới trước khi suy ra điều gì). Khoảng Wilson 95% của behavior_ok là 85,5% đến 98,8%, cũng không tính sai số của judge. Các nhóm đều nhỏ, nhất là nhóm D (3 câu), nên số theo nhóm chỉ để đọc, không để kết luận. Các số khác: 3,89 lần gọi LLM mỗi câu, chữ đầu tiên p50 10,7 giây và p95 20,9 giây, chi phí sinh 3,80 USD mỗi 1000 câu theo giá ngoài giờ cao điểm, đã trừ giảm giá cache (giờ cao điểm DeepSeek giá gấp đôi). Lần chạy này không có judge phụ chấm.
+Đạt tổng thể là 33/46, `citations_ok` là 46/46 (đọc ghi chú về `citations_ok` bên dưới trước khi suy ra điều gì). Khoảng Wilson 95% của behavior_ok là 85,5% đến 98,8%, cũng không tính sai số của judge. Các nhóm đều nhỏ, nhất là nhóm D (3 câu), nên số theo nhóm chỉ để đọc, không để kết luận. Các số khác: 3,89 lần gọi LLM mỗi câu, chữ đầu tiên p50 10,7 giây và p95 20,9 giây. Lần chạy này không có judge phụ chấm.
+
+Thử lại. Tập này chỉ chạy một lần, nhưng trong lần đó runner đã sinh lại hai câu sau lỗi của nhà cung cấp: hE06 (`ReadTimeout`) và hE10 (bị cắt ở trần 4000 token đầu ra). Đây là cơ chế tự thử lại khi nhà cung cấp lỗi (`ATTEMPTS = 3`); lần sinh không được chọn theo kết quả, và điểm là của lần sinh thứ hai. Lần chạy v1 dùng cùng cơ chế, và cả 24 câu đều thành công ngay lần đầu.
+
+Chi phí sinh, không gồm judge:
+
+| USD mỗi 1000 câu | ngoài giờ cao điểm | giờ cao điểm DeepSeek |
+|---|---|---|
+| v2, đã giảm giá cache, không tính lần bị bỏ | 3,80 | khoảng 7,6 |
+| v2, đã giảm giá cache, tính cả lần bị bỏ | 4,03 | khoảng 8,1 |
+| v2, không giảm giá cache, không tính lần bị bỏ | 5,84 | chưa tính |
+| v1, không giảm giá cache (cận trên) | 3,60 | chưa tính |
+
+Không so sánh 3,60 với 3,80 như hai số cùng cơ sở. Trên cùng cơ sở không giảm giá, v1 là 3,60 còn v2 là 5,84, trên hai bộ câu hỏi khác nhau.
+
+Judge. Judge phải chép nguyên văn một đoạn trong câu trả lời làm bằng chứng cho mỗi ý. Khi đoạn chép không có trong câu trả lời, câu đó được chấm lại: v2 có 18 lần chấm lại, v1 có 2 lần trên 24 câu. Ý vẫn không có bằng chứng nguyên văn sau hai lần chấm lại bị tính là thiếu. Theo tôi đọc thì một số verdict sai: hA18, hB02, hE02, hC01, hC03 và hC04 chấm thiếu điều mà câu trả lời có nói, còn hE03 và hE04 có thể tranh cãi. Điểm giữ nguyên. Chi tiết ở [TEST_FROZEN](eval/golden/heldout_v2/TEST_FROZEN.md).
 
 Không so sánh trực tiếp được v1 với v2. Câu hỏi khác nhau, profile và prompt khác nhau, và đầu vào của judge đã đổi giữa hai lần chạy (PR #94 thêm dòng "Amended by" vào các điều luật đưa cho judge), nên hai lần không được chấm giống hệt nhau. Riêng việc nhóm D đi từ 0/3 lên 3/3 không phải là phép đo trước/sau của một bản sửa.
 
