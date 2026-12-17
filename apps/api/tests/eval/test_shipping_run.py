@@ -58,7 +58,7 @@ def test_a_run_cannot_be_given_more_than_the_hard_cap(tmp_path: Path) -> None:
 def test_the_questions_are_the_dev_ones_and_a_group_can_be_left_out() -> None:
     everything = dev_questions(set())
     without_e = dev_questions({"E"})
-    assert len(everything) == 33 and len(without_e) < len(everything)
+    assert len(everything) == 44 and len(without_e) < len(everything)
     assert all(q.group != "E" for q in without_e)
 
 
