@@ -98,6 +98,11 @@ export function DataPolicyPage() {
           tin cá nhân vào tên file.
         </p>
         <p>
+          Máy chủ sao lưu cơ sở dữ liệu hằng ngày; bản sao lưu giữ hội thoại tối đa 3 ngày sau
+          khi bạn xóa hoặc hội thoại hết hạn. Riêng bản chụp tạo trước mỗi lần nâng cấp hệ thống
+          được giữ riêng và chưa có thời hạn xóa.
+        </p>
+        <p>
           Bản ghi đồng ý với thông báo này (mã khách hoặc tài khoản, phiên bản thông báo, thời
           điểm) chưa có thời hạn xóa.
         </p>

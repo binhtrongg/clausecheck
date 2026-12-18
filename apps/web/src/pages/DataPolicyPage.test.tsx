@@ -24,6 +24,8 @@ describe("data policy page", () => {
     expect(screen.getByText(/Tên, loại và dung lượng file được giữ cùng tin nhắn/)).toBeVisible();
     expect(screen.getByText(/không ghi vào log và không gửi cho model/)).toBeVisible();
     expect(screen.getByText(/Đừng đặt tên người/)).toBeVisible();
+    expect(screen.getByText(/bản sao lưu giữ hội thoại tối đa 3 ngày/)).toBeVisible();
+    expect(screen.getByText(/bản chụp tạo trước mỗi lần nâng cấp hệ thống/)).toBeVisible();
     expect(screen.getByRole("link", { name: "Quay lại trò chuyện" })).toHaveAttribute("href", "/");
     expect(fetchMock).not.toHaveBeenCalled();
   });
